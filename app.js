@@ -1,0 +1,293 @@
+/* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses. */
+const E=Engine,KEY="vastudraw.app",$=s=>document.querySelector(s),svg=$("#board");
+const STEPS=["Details","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
+const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area"];
+const COUNTABLE=["Balcony","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
+const TINT={"Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6"};
+/* name: [length ft, width ft, colour] */
+const ITEMS={
+ Kitchen:{"Cooking gas":[2.5,1.5,"#555555"],"Gas cylinder":[1,1,"#b3362c"],"Kitchen sink":[2,1.5,"#6fb7c9"],Refrigerator:[2.5,2.5,"#9fb4c4"],Microwave:[1.8,1.2,"#666666"],"Water purifier":[1,.6,"#4a90c2"],Chimney:[2.5,1,"#777777"],"Mixer grinder":[1,1,"#888888"],Dustbin:[1,1,"#5f6b5f"],"Counter slab":[6,2,"#b8b2a8"]},
+ Utility:{"Washing machine":[2,2,"#b8c4cc"],AC:[3,.8,"#cfe3ea"],Cooler:[2,1.5,"#8fb8a8"],Fan:[2,2,"#c9c2b4"],Geyser:[1.5,1,"#dddddd"],Inverter:[2,1,"#444444"],Machine:[4,3,"#7a7f87"],"Broom stand":[1,1,"#a8854f"]},
+ Storage:{Almirah:[3,2,"#7d8791"],Wardrobe:[5,2,"#8a6d52"],Cupboard:[3,1.5,"#8a6d52"],Shelf:[3,1,"#a8854f"],"Cash locker":[1.5,1.5,"#4a4a4a"],"Shoe rack":[3,1.2,"#8a6d52"],Bookshelf:[3,1,"#8a6d52"]},
+ Living:{Sofa:[6,3,"#8a6d52"],Chair:[1.8,1.8,"#a8854f"],Table:[3,2,"#a8854f"],"Dining table":[5,3,"#a8854f"],TV:[4,.6,"#333333"],"Plant pot":[1.2,1.2,"#4f8a4c"],Aquarium:[3,1.2,"#3f9fb5"],Mirror:[2,.4,"#9ad0e0"],Clock:[1,.4,"#333333"],Painting:[3,.4,"#b5651d"]},
+ "Bed & study":{Bed:[6.5,5,"#b9826a"],"Dressing table":[3,1.5,"#a8854f"],"Study table":[3.5,2,"#a8854f"],"Temple (pooja)":[2.5,1.5,"#d4a24c"]},
+ Bath:{WC:[2,2.5,"#c9c9c9"],Washbasin:[2,1.5,"#6fb7c9"],Shower:[3,3,"#bbccdd"],Bathtub:[5.5,2.5,"#cfe3ea"]},
+ "Water & tanks":{"Underground tank":[5,5,"#2f6f9f"],Borewell:[1.5,1.5,"#1f5f8b"],"Septic tank":[6,4,"#6b5a45"],"Overhead tank":[4,4,"#5a93c4"],"Water tank":[3,3,"#3f7fb5"]},
+ Outside:{"Main gate":[8,1,"#444444"],Road:[20,6,"#8b8b8b"],"Water body":[8,6,"#5fa8d3"],"Big tree":[5,5,"#3d7a3a"],"Electric pole":[1.2,1.2,"#555555"],"Taller building":[12,10,"#9a8f86"],"Temple nearby":[6,6,"#d4a24c"],"Compound wall":[10,.6,"#777777"]}};
+const SPEC=Object.assign({},...Object.values(ITEMS));
+const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
+const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,"Open area":true,Garage:true},confirmed:false,north:0,
+ info:{client:"",house:"",type:"House",floor:"Ground",concern:[],slope:"",expert:"",notes:"",ceiling:10,readings:["","",""]}});
+let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
+
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2500)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch{toast("This browser could not save. Please download your drawing.")}}
+const snapshot=()=>JSON.stringify(D);
+function commit(before){if(before!==snapshot()){past.push(before);if(past.length>40)past.shift();future=[]}save()}
+const change=f=>{const b=snapshot();f();commit(b);draw()};
+function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse(from.pop());start=ask=sel=null;save();draw()}
+
+/* photos are large, so they live in the browser's database */
+const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos",mode),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})};
+const loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
+function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok({src:c.toDataURL("image/jpeg",.7),w:c.width,h:c.height})};img.onerror=no;img.src=url})}
+
+/* ---- facts about the drawing ---- */
+const P=()=>D.plan,rooms=()=>E.rooms(P()),skip=f=>!!D.leaveOut[f.name];
+const centre=r=>E.gravity(r,skip);
+/* something standing on the centre has no direction */
+const dirAt=(c,q)=>E.dist(c,q)<D.perFt?"Centre":E.zone(E.bearing(c,q,D.north));
+const ft=u=>{let i=Math.round(u/D.perFt*12);const f=Math.floor(i/12);i%=12;return`${f}'${i?i+'"':""}`};
+const sqft=a=>Math.round(a/D.perFt/D.perFt);
+const roomName=(f,i)=>f.name||"Room "+(i+1);
+/* 0 up, 1 right, 2 down, 3 left of the drawing */
+const sideName=i=>E.zone((i*90+D.north+360)%360);
+const wallNo=id=>"W"+(P().walls.findIndex(w=>w.id===id)+1);
+const doors=()=>D.openings.filter(o=>o.type==="door"&&E.openingPoint(P(),o));
+const label=o=>(o.type==="door"?"D":"WN")+o.no;
+/* where a photo is: "w12" wall, "c5" corner, "i3" item */
+function spot(key){const id=+key.slice(1);if(key[0]==="w")return E.openingPoint(P(),{wall:id,t:.5});if(key[0]==="c")return E.node(P(),id)||null;const it=D.items.find(x=>x.id===id);return it?{x:it.x,y:it.y}:null}
+function spotName(key){const id=+key.slice(1);if(key[0]==="w")return P().walls.some(w=>w.id===id)?wallNo(id):"Removed wall";if(key[0]==="c"){const i=P().nodes.findIndex(n=>n.id===id);return i<0?"Removed corner":"C"+(i+1)}const it=D.items.find(x=>x.id===id);return it?`O${it.no} ${it.name}`:"Removed item"}
+
+/* ---- drawing ---- */
+const scale=()=>svg.clientWidth/view.w,tol=()=>16/scale();
+function at(e){const r=svg.getBoundingClientRect();return{x:view.x+(e.clientX-r.left)/scale(),y:view.y+(e.clientY-r.top)/scale()}}
+/* k is plan units per screen pixel */
+function text(x,y,t,size,fill,weight,k){return`<text x="${x}" y="${y}" font-size="${size*k}" fill="${fill}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central" stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${t}</text>`}
+const line=(a,b,col,w,extra="")=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-width="${w}" ${extra}/>`;
+function planSvg(r,k,o={}){
+ let s="";const traced=o.photo&&D.photo&&showPhoto;
+ if(traced)s+=`<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".55"/>`;
+ r.forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.5:.95}"/>`);
+ P().walls.forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on?"#c8650a":"#1c2b3a",(on?8:5)*k,'stroke-linecap="round"')});
+ D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q)return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
+  s+=line({x:q.x-u.x*half,y:q.y-u.y*half},{x:q.x+u.x*half,y:q.y+u.y*half},on?"#c8650a":op.type==="door"?"#8a5a2b":"#3b8fd0",9*k)+text(q.x,q.y-12*k,label(op)+(op.main?" main":""),10,"#1c2b3a",700,k)});
+ if(o.names!==false)r.forEach((f,i)=>s+=text(f.centre.x,f.centre.y,esc(roomName(f,i)),13,"#1c2b3a",600,k));
+ if(o.items!==false)D.items.forEach(it=>{const w=it.l*D.perFt,h=it.w*D.perFt,on=sel?.t==="item"&&sel.id===it.id;
+  s+=`<rect transform="rotate(${+it.rot} ${it.x} ${it.y})" x="${it.x-w/2}" y="${it.y-h/2}" width="${w}" height="${h}" rx="${3*k}" fill="${esc(it.colour)}" fill-opacity=".75" stroke="${on?"#c8650a":"#444"}" stroke-width="${(on?4:1)*k}"/>`+text(it.x,it.y,"O"+(+it.no),10,"#1c2b3a",700,k);
+  if(it.face!=null){const v=[[0,-1],[1,0],[0,1],[-1,0]][it.face],e={x:it.x+v[0]*26*k,y:it.y+v[1]*26*k};s+=line(it,e,"#d11f1f",2*k)+`<circle cx="${e.x}" cy="${e.y}" r="${4*k}" fill="#d11f1f"/>`}});
+ if(o.wallNo)P().walls.forEach((w,i)=>{const a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b);if(L/k>46)s+=text(a.x+(b.x-a.x)*.3,a.y+(b.y-a.y)*.3,"W"+(i+1)+(o.lengths?" "+ft(L):""),11,"#8a4a0c",600,k)});
+ if(o.corners)P().nodes.forEach((n,i)=>s+=`<circle cx="${n.x}" cy="${n.y}" r="${6*k}" fill="#0e7c6e"/>`+text(n.x,n.y-14*k,"C"+(i+1),10,"#0e7c6e",700,k));
+ return s}
+const dot=(c,k)=>`<circle cx="${c.x}" cy="${c.y}" r="${6*k}" fill="#c8650a" stroke="#fff" stroke-width="${2*k}"/>`;
+/* the chakra stands still with north at the top; the drawing turns under it */
+function chakraSvg(r,c,size){
+ const R=Math.max(...P().nodes.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size;
+ const on=(rad,deg)=>({x:c.x+rad*Math.sin(deg*Math.PI/180),y:c.y-rad*Math.cos(deg*Math.PI/180)});
+ let s=`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="#fffaf2"/>`;
+ s+=`<g transform="rotate(${D.north} ${c.x} ${c.y})">${planSvg(r,k,{faint:true,names:size>500})}</g>`;
+ s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-width="${k}"/>`).join("");
+ for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
+ for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
+ return{box:`${c.x-R*1.05} ${c.y-R*1.05} ${R*2.1} ${R*2.1}`,body:s+dot(c,k)}}
+function chartSvg(r,c){
+ const a=E.shares(r,c,D.north,skip),total=a.reduce((x,y)=>x+y,0)||1,top=Math.max(...a)*1.15||1,y=v=>330-v/top*280;
+ let g=text(375,18,"Floor area in each of the 16 zones (% of total)",15,"#1c2b3a",700,1);
+ a.forEach((v,i)=>{const x=30+i*44;g+=`<rect x="${x}" y="${y(v)}" width="30" height="${330-y(v)}" fill="#6b8299"/>`+text(x+15,y(v)-9,(v/total*100).toFixed(1),11,"#1c2b3a",400,1)+text(x+15,346,E.DIRS[i],11,"#1c2b3a",400,1)});
+ return{a,total,body:g}}
+function draw(){
+ if(!svg.clientWidth)return;
+ const r=rooms(),c=centre(r),k=1/scale(),h=view.w*svg.clientHeight/svg.clientWidth;
+ let box=`${view.x} ${view.y} ${view.w} ${h}`,body="",par="xMinYMin meet";
+ if(stepNo===5&&c){const ch=chakraSvg(r,c,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
+ else if(stepNo===7&&c){box="0 0 750 360";body=chartSvg(r,c).body;par="xMidYMid meet"}
+ else{
+  const grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);
+  for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
+  for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
+  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===8,items:stepNo>=3});
+  if(stepNo===1)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${(tool==="move"?8:4)*k}" fill="#0e7c6e"/>`);
+  if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
+  if(stepNo===8)photos.forEach(ph=>{const q=spot(ph.at);if(q)body+=`<circle cx="${q.x+14*k}" cy="${q.y+12*k}" r="${6*k}" fill="#d11f1f"/>`});
+  if(start&&stepNo===1){body+=`<circle cx="${start.x}" cy="${start.y}" r="${8*k}" fill="none" stroke="#c8650a" stroke-width="${3*k}"/>`;
+   if(hover){const e=E.snap(P(),E.straighten(start,hover),tol());body+=line(start,e,"#c8650a",3*k,`stroke-dasharray="${8*k} ${5*k}"`)+text((start.x+e.x)/2,(start.y+e.y)/2-14*k,ft(E.dist(start,e)),12,"#c8650a",700,k)}}
+ }
+ svg.setAttribute("viewBox",box);svg.setAttribute("preserveAspectRatio",par);svg.innerHTML=body;
+ chrome_(r,c)}
+
+/* ---- tool bar and side panel ---- */
+const opt=(list,cur)=>list.map(v=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(v)||"-"}</option>`).join("");
+const field=(k,l)=>`<label>${l}</label><input data-info="${k}" value="${esc(D.info[k])}">`;
+const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
+const HINTS=["Fill in the client and property details. Then press Next.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","North stays at the top. Turn the drawing to match the site.","Each door with its gate and zone.","Floor share in each direction.","Tap a wall, corner or item, then add its photo.","Open the report, print it, or keep your drawing."];
+const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move corner"],["erase","🗑 Delete wall"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
+let shownStep=-1,held=false;
+/* a button must not be rebuilt while it is being pressed, or the first tap after typing is lost */
+document.addEventListener("pointerdown",e=>{if(e.target.closest("#side,#steps,#tools,footer"))held=true},true);
+/* on a phone the field loses focus after the finger lifts, so wait for the click itself */
+let holdTimer;const letGo=()=>{clearTimeout(holdTimer);if(held){held=false;setTimeout(draw)}};
+document.addEventListener("click",letGo,true);document.addEventListener("pointercancel",letGo,true);
+document.addEventListener("pointerup",()=>{clearTimeout(holdTimer);holdTimer=setTimeout(letGo,500)},true);
+function chrome_(r,c){
+ if(held)return;
+ const nav=$("#steps"),bar=$("#tools"),navX=nav.scrollLeft,barX=bar.scrollLeft;
+ nav.innerHTML=STEPS.map((s,i)=>`<button data-go="${i}" class="${i===stepNo?"sel":""}">${i+1} ${s}</button>`).join("");
+ let t=(TOOLS[stepNo]||[]).map(([k,l])=>`<button data-tool="${k}" class="${tool===k?"sel":""}">${l}</button>`).join("");
+ if(stepNo===1)t+=`<label class="btn">🖼 Plan photo<input data-planphoto type="file" accept="image/*" hidden></label>`+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
+ if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
+ bar.innerHTML=t;bar.style.display=t?"flex":"none";
+ nav.scrollLeft=navX;bar.scrollLeft=barX;
+ if(shownStep!==stepNo){shownStep=stepNo;nav.querySelector(".sel").scrollIntoView({block:"nearest",inline:"center"});$("#side").scrollTop=0}
+ $("#hint").textContent=HINTS[stepNo];
+ $("#back").disabled=stepNo===0;$("#next").disabled=stepNo===9;$("#undo").disabled=!past.length;$("#redo").disabled=!future.length;
+ /* do not rebuild a panel while the user is typing in it */
+ if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea"))return;
+ $("#side").innerHTML=panel(r,c)}
+function roomTable(r,c){return r.length?`<table><tr><th>Room</th><th>Sq ft</th>${c?"<th>Zone</th>":""}</tr>${r.map((f,i)=>`<tr><td>${esc(roomName(f,i))}</td><td>${sqft(f.net)}</td>${c?`<td>${dirAt(c,f.centre)}</td>`:""}</tr>`).join("")}</table>`:""}
+function itemTable(c){return D.items.length?`<table><tr><th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${D.items.map(it=>`<tr><td>O${+it.no}</td><td>${esc(it.name)}</td><td>${c?dirAt(c,it):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items yet.</p>"}
+function doorTable(c){const d=doors();return d.length?`<table><tr><th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${d.map(o=>{const b=E.bearing(c,E.openingPoint(P(),o),D.north);return`<tr><td>${label(o)}${o.main?" (main)":""}</td><td>${wallNo(o.wall)}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors yet. Add them in step 3.</p>"}
+function panel(r,c){const i=D.info;
+ if(stepNo===0)return field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select><label>Concern</label><div class="row">${["Money","Health","Work","Marriage","Studies","Peace at home"].map(x=>`<button data-concern="${x}" class="${i.concern.includes(x)?"sel":""}">${x}</button>`).join("")}</div><label>Floor slopes down towards</label><select data-info="slope">${opt(["","N","NE","E","SE","S","SW","W","NW","Level"],i.slope)}</select>`+field("expert","Astrologer / Vastu expert");
+ if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
+ if(stepNo===2){
+  if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div>`;
+  if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Feet</label><input id="real" type="number" step="0.1" min="0.5" value="${+(ask.len/D.perFt).toFixed(1)}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
+  const op=sel?.t==="op"&&D.openings.find(o=>o.id===sel.id);
+  if(op)return`<b>${label(op)} on ${wallNo(op.wall)}</b><div class="row">${op.type==="door"?`<button data-main class="${op.main?"sel":""}">Main door</button>`:""}<button data-delop>🗑 Delete</button><button class="primary" data-done>✓ Done</button></div><label>Width (ft)</label><input data-op="width" type="number" step="0.25" min="0.5" value="${+op.width}"><label>Height (ft)</label><input data-op="height" type="number" step="0.25" min="0.5" value="${+op.height}"><label>Position along the wall (%)</label><input data-op="t" type="number" min="2" max="98" value="${Math.round(op.t*100)}">`;
+  return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${roomTable(r)}<label>Ceiling height (ft)</label><input data-info="ceiling" type="number" step="0.5" value="${esc(i.ceiling)}">`}
+ if(stepNo===3){const it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
+  if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
+   return`<b>O${+it.no} ${esc(it.name)}</b>${c?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
+  return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="${placing===n?"sel":""}">+ ${esc(n)}</button>`).join("")}</div>${itemTable(c)}`}
+ if(stepNo===8){const key=sel?.t==="spot"?sel.key:null,mine=photos.filter(p=>p.at===key);
+  return key?`<b>${esc(spotName(key))}</b><div class="row"><label class="btn">📷 Add photo<input data-addphoto type="file" accept="image/*" hidden></label></div><div class="thumbs">${mine.map(p=>`<div><img src="${imgSrc(p.src)}" alt=""><button data-delphoto="${esc(p.id)}">Delete</button></div>`).join("")||"No photo here yet."}</div>`:`<p>Tap a wall, a corner or an item.</p><p>${photos.length} photo(s) added.</p>`}
+ if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
+ if(!c)return need;
+ if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>`;
+ if(stepNo===5)return`<label>Direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><label>Compass readings</label><div class="two">${i.readings.map((v,n)=>`<div><input data-read="${n}" type="number" step="0.1" value="${esc(v)}" placeholder="${n+1}"></div>`).join("")}</div><div class="row"><button data-average>Use the average</button></div>`;
+ if(stepNo===6)return doorTable(c)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
+ const ch=chartSvg(r,c);return`<table><tr><th>Zone</th><th>Sq ft</th><th>Share</th></tr>${ch.a.map((v,n)=>`<tr><td>${E.DIRS[n]}</td><td>${sqft(v)}</td><td>${(v/ch.total*100).toFixed(1)}%</td></tr>`).join("")}</table>`}
+
+function report(){
+ const r=rooms(),c=centre(r),i=D.info;if(!c){toast("Close the outer walls first");return}
+ const keep=sel;sel=null;
+ const ch=chakraSvg(r,c,800),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
+  box=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m],k=box[2]/800,
+  plain=planSvg(r,k,{wallNo:true,lengths:true,corners:true});
+ sel=keep;
+ const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
+ $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
+ <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Concern: ${esc(i.concern.join(", "))||"-"} · Floor slopes down towards: ${esc(i.slope)||"-"} · Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
+ <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg><h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>
+ <p>Top of drawing points to ${D.north}°. Compass readings: ${esc(i.readings.filter(Boolean).join(", "))||"not recorded"}.<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
+ <h3>Entrances</h3>${doorTable(c)}<h3>Rooms</h3>${roomTable(r,c)}<h3>Items</h3>${itemTable(c)}<p>${sizes}</p>
+ ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
+ <h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>
+ ${photos.length?`<h3>Photos</h3>${photos.map(p=>`<figure><img src="${imgSrc(p.src)}" alt=""><figcaption>${esc(spotName(p.at))}</figcaption></figure>`).join("")}`:""}
+ <h3>Astrologer's notes</h3><p style="white-space:pre-wrap">${esc(i.notes)||"<br><br><br>"}</p><p style="margin-top:30px">${esc(i.expert)||"______________"}<br><br>Signature: ______________</p>`;
+ $("#sheet").hidden=false;$("#sheet").scrollTop=0}
+
+/* ---- taps on the drawing ---- */
+const wallAt=p=>{const n=E.nearestWall(P(),p);return n&&n.d<=tol()?n:null};
+const itemAt=p=>[...D.items].reverse().find(it=>{const a=-it.rot*Math.PI/180,dx=p.x-it.x,dy=p.y-it.y,x=dx*Math.cos(a)-dy*Math.sin(a),y=dx*Math.sin(a)+dy*Math.cos(a),pad=tol()*.5;return Math.abs(x)<=it.l*D.perFt/2+pad&&Math.abs(y)<=it.w*D.perFt/2+pad});
+const openingAt=p=>D.openings.find(o=>{const q=E.openingPoint(P(),o);return q&&E.dist(q,p)<=tol()*1.3});
+const newId=()=>D.plan.next++;
+/* doors and windows stay where they were when walls are split or joined */
+const walls=f=>{E.keepOpenings(P(),D.openings,f);D.openings=D.openings.filter(o=>o.wall!==null)};
+function addWall(a,b){let end;walls(()=>end=E.addWall(P(),a,b,tol()));return end}
+function tap(p){
+ if(stepNo===1){
+  if(tool==="wall"){if(!start){start=E.snap(P(),p,tol());return}
+   const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);commit(before);start=!end||closing?null:{x:end.x,y:end.y}}
+  else if(tool==="erase"){const w=wallAt(p);if(w)change(()=>{E.deleteWall(P(),w.wall.id);D.openings=D.openings.filter(o=>o.wall!==w.wall.id)})}}
+ else if(stepNo===2){
+  const op=openingAt(p);ask=null;
+  if(tool==="name"){const f=rooms().filter(f=>E.inside(p,f.pts)).sort((a,b)=>a.area-b.area)[0];sel=null;if(f)ask={room:f};else toast("That space is not closed yet")}
+  else if(tool==="length"){const w=wallAt(p);if(w){ask={len:E.dist(E.node(P(),w.wall.a),E.node(P(),w.wall.b)),wall:w.wall.id};sel={t:"wall",id:w.wall.id}}}
+  else if(op)sel={t:"op",id:op.id};
+  else if(tool==="door"||tool==="window"){const w=wallAt(p);if(!w){sel=null;toast("Tap on a wall");return}
+   change(()=>{const door=tool==="door",o={id:newId(),type:tool,no:D.nextNo[door?"d":"w"]++,wall:w.wall.id,t:Math.min(.98,Math.max(.02,w.t)),width:door?3:4,height:door?7:4,main:door&&!D.openings.some(x=>x.main)};D.openings.push(o);sel={t:"op",id:o.id}})}
+  else sel=null}
+ else if(stepNo===3){
+  if(placing){const name=placing,[l,w,colour]=SPEC[name];placing=null;change(()=>{const it={id:newId(),no:D.nextNo.o++,name,x:p.x,y:p.y,l,w,h:3,rot:0,face:null,colour,note:""};D.items.push(it);sel={t:"item",id:it.id}})}
+  else{const it=itemAt(p);sel=it?{t:"item",id:it.id}:null}}
+ else if(stepNo===8){const it=itemAt(p),n=P().nodes.find(n=>E.dist(n,p)<=tol()),w=wallAt(p);sel=n?{t:"spot",key:"c"+n.id}:it?{t:"spot",key:"i"+it.id}:w?{t:"spot",key:"w"+w.wall.id}:null}}
+
+/* one finger draws or moves, two fingers zoom */
+const fingers=new Map();let pinch=null,press=null;
+const flat=()=>stepNo!==5&&stepNo!==7;
+const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+svg.addEventListener("pointerdown",e=>{
+ document.activeElement?.blur();
+ if(!flat())return;try{svg.setPointerCapture(e.pointerId)}catch{}
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(fingers.size===2){const n=two(),r=svg.getBoundingClientRect();pinch={...n,w:view.w,anchor:{x:view.x+(n.x-r.left)/scale(),y:view.y+(n.y-r.top)/scale()}};press=null;if(drag){D=JSON.parse(drag.before);drag=null}return}
+ const p=at(e);press={x:e.clientX,y:e.clientY,from:p,view:{...view},moved:false};drag=null;
+ if(stepNo===1&&tool==="move"){const n=P().nodes.find(m=>E.dist(m,p)<=tol()*1.5);if(n)drag={node:n.id,before:snapshot()}}
+ if(stepNo===3&&!placing){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}});
+svg.addEventListener("pointermove",e=>{
+ if(!fingers.has(e.pointerId)){if(start&&stepNo===1){hover=at(e);draw()}return}
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch){if(fingers.size<2)return;const n=two(),r=svg.getBoundingClientRect();view.w=Math.min(8000,Math.max(120,pinch.w*pinch.d/n.d));view.x=pinch.anchor.x-(n.x-r.left)/scale();view.y=pinch.anchor.y-(n.y-r.top)/scale();draw();return}
+ if(!press)return;if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;if(!press.moved)return;const p=at(e);
+ if(drag?.node){E.moveNode(P(),drag.node,p);draw()}
+ else if(drag?.item){const it=D.items.find(x=>x.id===drag.item);it.x=p.x+drag.dx;it.y=p.y+drag.dy;sel={t:"item",id:it.id};draw()}
+ else if(stepNo===1&&tool==="wall"){start||=E.snap(P(),press.from,tol());hover=p;draw()}
+ else{view.x=press.view.x-(e.clientX-press.x)/scale();view.y=press.view.y-(e.clientY-press.y)/scale();draw()}});
+function release(e){
+ if(!fingers.delete(e.pointerId))return;
+ if(pinch){if(!fingers.size)pinch=null;return}
+ if(press&&e.type==="pointerup"){
+  if(drag&&press.moved){if(drag.node)walls(()=>E.mergeNode(P(),drag.node,tol()));commit(drag.before)}
+  else if(press.moved&&stepNo===1&&tool==="wall"&&start){const b=snapshot();addWall(start,at(e));commit(b);start=null}
+  else if(!press.moved)tap(at(e))}
+ drag=press=hover=null;draw()}
+svg.addEventListener("pointerup",release);svg.addEventListener("pointercancel",release);
+svg.addEventListener("wheel",e=>{e.preventDefault();if(flat())zoom(e.deltaY<0?1.15:1/1.15,at(e))},{passive:false});
+function zoom(f,c){const h=view.w*svg.clientHeight/svg.clientWidth;c||={x:view.x+view.w/2,y:view.y+h/2};const w=Math.min(8000,Math.max(120,view.w/f)),r=w/view.w;view={x:c.x-(c.x-view.x)*r,y:c.y-(c.y-view.y)*r,w};draw()}
+function fit(){
+ const xs=P().nodes.map(n=>n.x).concat(D.items.map(i=>i.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(i=>i.y));if(D.photo){xs.push(0,D.photo.w);ys.push(0,D.photo.h)}
+ if(!xs.length){view={x:-40,y:-40,w:Math.max(500,svg.clientWidth)};return draw()}
+ const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
+/* the tool bar can change the board's height, so draw first and then fit */
+function go(n){document.activeElement?.blur();stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
+const setNorth=v=>{D.north=Math.round(((+v%360)+360)%360*10)/10%360;document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});save();draw()};
+
+document.addEventListener("click",async e=>{
+ const t=e.target.closest("button");if(!t)return;const d=t.dataset,it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
+ if(t.id==="back")go(stepNo-1);else if(t.id==="next")go(stepNo+1);else if(d.go!==undefined)go(+d.go);
+ else if(t.id==="undo")travel(past,future);else if(t.id==="redo")travel(future,past);
+ else if(t.id==="zin")zoom(1.3);else if(t.id==="zout")zoom(1/1.3);else if(t.id==="fit")fit();
+ else if(d.tool){tool=d.tool;start=ask=sel=null;draw()}
+ else if(d.group){group=d.group;placing=sel=null;draw()}
+ else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
+ else if(d.concern)change(()=>{const c=D.info.concern,i=c.indexOf(d.concern);i<0?c.push(d.concern):c.splice(i,1)});
+ else if(d.name!==undefined){const room=ask.room;ask=null;change(()=>E.setName(P(),room,d.name))}
+ else if("real" in d){const v=+$("#real").value;if(!(v>=.5)){toast("Type the length in feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
+ else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
+ else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
+ else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
+ else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
+ else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
+ else if("done" in d){sel=null;draw()}
+ else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
+ else if("average" in d){const v=D.info.readings.filter(x=>x!=="").map(Number);if(!v.length){toast("Enter at least one reading");return}const sum=f=>v.reduce((s,x)=>s+f(x*Math.PI/180),0),m=Math.atan2(sum(Math.sin),sum(Math.cos))*180/Math.PI;setNorth(m);if(v.some(x=>Math.abs(((x-m+540)%360)-180)>5))toast("The readings differ by more than 5°. Please measure again.")}
+ else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
+ else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
+ else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
+ else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
+ else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
+/* typing is kept at once */
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
+ if(d.info){D.info[d.info]=t.value;save()}
+ else if(d.read!==undefined){D.info.readings[+d.read]=t.value;save()}
+ else if("north" in d&&t.value!=="")setNorth(t.value)});
+async function openFile(f){
+ const x=JSON.parse(await f.text());
+ if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
+ D=x.drawing;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
+document.addEventListener("change",async e=>{const t=e.target,d=t.dataset,f=t.files?.[0];
+ if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
+ else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
+ else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
+ else if("planphoto" in d&&f){try{const ph=await shrink(f,1400);showPhoto=true;change(()=>D.photo=ph);fit();toast("Trace over your photo, then set one real length")}catch{toast("This file is not a picture")}}
+ else if("addphoto" in d&&f){const key=sel.key;try{const ph=await shrink(f,1200);await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),at:key,src:ph.src}));await loadPhotos();draw()}catch{toast("This photo could not be added")}}
+ else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}});
+addEventListener("keydown",e=>{if(e.key==="Escape"){start=hover=placing=null;draw()}});
+new ResizeObserver(()=>draw()).observe(svg);
+try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=x}}catch{toast("The saved drawing could not be opened")}
+go(0);
+loadPhotos().then(draw);

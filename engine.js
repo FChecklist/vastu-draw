@@ -169,6 +169,43 @@
     p.names.push({ x: q.x, y: q.y, name });
   }
 
-  const api = { empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
+  /* ---- doors and windows live on a wall at position t ---- */
+  function openingPoint(p, o) {
+    const w = p.walls.find(x => x.id === o.wall); if (!w) return null;
+    const a = node(p, w.a), b = node(p, w.b);
+    return { x: a.x + (b.x - a.x) * o.t, y: a.y + (b.y - a.y) * o.t };
+  }
+  function nearestWall(p, q) {
+    let best = null;
+    for (const w of p.walls) {
+      const h = onSegment(q, node(p, w.a), node(p, w.b)), d = dist(h, q);
+      if (!best || d < best.d) best = { d, wall: w, t: h.t };
+    }
+    return best;
+  }
+  /* after walls are cut or joined, put each opening back where it was */
+  function keepOpenings(p, openings, change) {
+    const at = openings.map(o => openingPoint(p, o));
+    const result = change();
+    openings.forEach((o, i) => { const n = at[i] && nearestWall(p, at[i]); o.wall = n && n.d < 3 ? n.wall.id : null; if (o.wall !== null) o.t = n.t; });
+    return result;
+  }
+  /* ---- directions: north is the compass bearing of the top of the drawing ---- */
+  const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  const bearing = (c, q, north) => ((Math.atan2(q.x - c.x, c.y - q.y) * 180 / Math.PI + north) % 360 + 360) % 360;
+  const zone = deg => DIRS[Math.round(deg / 22.5) % 16];
+  const gate = deg => { const k = Math.floor(((deg + 45) % 360) / 11.25); return 'NESW'[Math.floor(k / 8)] + (k % 8 + 1); };
+  /* floor area in each of the 16 zones seen from the centre */
+  function shares(faces, c, north, skip = () => false) {
+    const clip = (poly, deg, keep) => {
+      const a = (deg - north) * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), side = q => keep * (ux * (q.y - c.y) - uy * (q.x - c.x)), out = [];
+      poly.forEach((q, i) => { const r = poly[(i + 1) % poly.length], s = side(q), t = side(r); if (s >= 0) out.push(q); if (s * t < 0) { const k = s / (s - t); out.push({ x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k }); } });
+      return out;
+    };
+    const used = faces.filter(f => !skip(f) && !(f.within && !skip(f.within)));
+    return DIRS.map((_, k) => used.reduce((sum, f) => sum + Math.abs(signed(clip(clip(f.pts, k * 22.5 - 11.25, 1), k * 22.5 + 11.25, -1))), 0));
+  }
+
+  const api = { openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
   if (typeof module !== 'undefined') module.exports = api; else g.Engine = api;
 })(this);

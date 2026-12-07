@@ -69,3 +69,20 @@ test('the closing wall of a rough rectangle is straight too', () => {
   const p = draw(P(0, 0), P(400, 5), P(396, 305), P(14, 298), P(0, 0));
   for (const w of p.walls) { const a = E.node(p, w.a), b = E.node(p, w.b); assert.ok(a.x === b.x || a.y === b.y, 'slanted wall'); }
 });
+test('a door stays in place when its wall is cut by a new wall', () => {
+  const p = square(); const top = E.nearestWall(p, P(300, 0));
+  const door = { wall: top.wall.id, t: top.t };
+  E.keepOpenings(p, [door], () => E.addWall(p, P(200, 0), P(200, 300)));
+  const q = E.openingPoint(p, door); near(q.x, 300); near(q.y, 0);
+});
+test('zones and gates follow north', () => {
+  const c = P(0, 0);
+  assert.equal(E.zone(E.bearing(c, P(0, -10), 0)), 'N');
+  assert.equal(E.zone(E.bearing(c, P(0, -10), 90)), 'E');
+  assert.equal(E.gate(0), 'N5'); assert.equal(E.gate(315), 'N1'); assert.equal(E.gate(90), 'E5');
+});
+test('area shares add up to the floor and are even for a square', () => {
+  const r = E.rooms(square(0, 0, 400, 400)), c = E.gravity(r), s = E.shares(r, c, 0);
+  near(s.reduce((a, b) => a + b), 160000, 1); near(s[0], s[8], 1); near(s[4], s[12], 1);
+  const turned = E.shares(r, c, 90); near(turned[4], s[0], 1);
+});

@@ -1,5 +1,17 @@
 # Version notes
 
+## 0.4.0 - 2026-12-07
+
+All 10 steps now work on the user's own drawing.
+
+- Doors and windows on walls; items with size, rotation, colour, facing, description
+- Centre of gravity, chakra with North, 32 gates, 16 zones, area shares
+- Photos on walls, corners and items; printable report; download and open
+- No rules, findings or verdicts. The astrologer analyses and advises
+- The older sample is kept at sample.html for the door and outside views
+
+Not yet: door and outside views on your own plan, several floors, PDF and CAD files, login, payment.
+
 ## 0.3.0 - 2026-12-07
 
 Drawing engine, first stage, on a new screen "My own plan".
