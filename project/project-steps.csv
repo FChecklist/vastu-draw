@@ -1,0 +1,1241 @@
+﻿No,Phase,Module,What I will do,Where,How I check,Status
+1,1 Setup,Foundation,Design code repository,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+2,1 Setup,Foundation,Build code repository,Developer laptop + GitHub,Works from laptop and phone,Not started
+3,1 Setup,Foundation,Block misuse of code repository,Developer laptop + GitHub,Another user cannot read or change it,Not started
+4,1 Setup,Foundation,Rate limit code repository,Developer laptop + GitHub,Repeated calls are refused,Not started
+5,1 Setup,Foundation,Handle network loss in code repository,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+6,1 Setup,Foundation,Check free-tier use of code repository,Developer laptop + GitHub,Usage per user measured and written down,Not started
+7,1 Setup,Foundation,Log errors of code repository,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+8,1 Setup,Foundation,Automated test for code repository,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+9,1 Setup,Foundation,Design automatic build and test,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+10,1 Setup,Foundation,Build automatic build and test,Developer laptop + GitHub,Works from laptop and phone,Not started
+11,1 Setup,Foundation,Block misuse of automatic build and test,Developer laptop + GitHub,Another user cannot read or change it,Not started
+12,1 Setup,Foundation,Rate limit automatic build and test,Developer laptop + GitHub,Repeated calls are refused,Not started
+13,1 Setup,Foundation,Handle network loss in automatic build and test,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+14,1 Setup,Foundation,Check free-tier use of automatic build and test,Developer laptop + GitHub,Usage per user measured and written down,Not started
+15,1 Setup,Foundation,Log errors of automatic build and test,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+16,1 Setup,Foundation,Automated test for automatic build and test,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+17,1 Setup,Foundation,Design test copy of the site,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+18,1 Setup,Foundation,Build test copy of the site,Developer laptop + GitHub,Works from laptop and phone,Not started
+19,1 Setup,Foundation,Block misuse of test copy of the site,Developer laptop + GitHub,Another user cannot read or change it,Not started
+20,1 Setup,Foundation,Rate limit test copy of the site,Developer laptop + GitHub,Repeated calls are refused,Not started
+21,1 Setup,Foundation,Handle network loss in test copy of the site,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+22,1 Setup,Foundation,Check free-tier use of test copy of the site,Developer laptop + GitHub,Usage per user measured and written down,Not started
+23,1 Setup,Foundation,Log errors of test copy of the site,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+24,1 Setup,Foundation,Automated test for test copy of the site,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+25,1 Setup,Foundation,Design live copy of the site,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+26,1 Setup,Foundation,Build live copy of the site,Developer laptop + GitHub,Works from laptop and phone,Not started
+27,1 Setup,Foundation,Block misuse of live copy of the site,Developer laptop + GitHub,Another user cannot read or change it,Not started
+28,1 Setup,Foundation,Rate limit live copy of the site,Developer laptop + GitHub,Repeated calls are refused,Not started
+29,1 Setup,Foundation,Handle network loss in live copy of the site,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+30,1 Setup,Foundation,Check free-tier use of live copy of the site,Developer laptop + GitHub,Usage per user measured and written down,Not started
+31,1 Setup,Foundation,Log errors of live copy of the site,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+32,1 Setup,Foundation,Automated test for live copy of the site,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+33,1 Setup,Foundation,Design rollback to the last version,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+34,1 Setup,Foundation,Build rollback to the last version,Developer laptop + GitHub,Works from laptop and phone,Not started
+35,1 Setup,Foundation,Block misuse of rollback to the last version,Developer laptop + GitHub,Another user cannot read or change it,Not started
+36,1 Setup,Foundation,Rate limit rollback to the last version,Developer laptop + GitHub,Repeated calls are refused,Not started
+37,1 Setup,Foundation,Handle network loss in rollback to the last version,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+38,1 Setup,Foundation,Check free-tier use of rollback to the last version,Developer laptop + GitHub,Usage per user measured and written down,Not started
+39,1 Setup,Foundation,Log errors of rollback to the last version,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+40,1 Setup,Foundation,Automated test for rollback to the last version,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+41,1 Setup,Foundation,Design version number shown in app,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+42,1 Setup,Foundation,Build version number shown in app,Developer laptop + GitHub,Works from laptop and phone,Not started
+43,1 Setup,Foundation,Block misuse of version number shown in app,Developer laptop + GitHub,Another user cannot read or change it,Not started
+44,1 Setup,Foundation,Rate limit version number shown in app,Developer laptop + GitHub,Repeated calls are refused,Not started
+45,1 Setup,Foundation,Handle network loss in version number shown in app,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+46,1 Setup,Foundation,Check free-tier use of version number shown in app,Developer laptop + GitHub,Usage per user measured and written down,Not started
+47,1 Setup,Foundation,Log errors of version number shown in app,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+48,1 Setup,Foundation,Automated test for version number shown in app,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+49,1 Setup,Foundation,Design error collection,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+50,1 Setup,Foundation,Build error collection,Developer laptop + GitHub,Works from laptop and phone,Not started
+51,1 Setup,Foundation,Block misuse of error collection,Developer laptop + GitHub,Another user cannot read or change it,Not started
+52,1 Setup,Foundation,Rate limit error collection,Developer laptop + GitHub,Repeated calls are refused,Not started
+53,1 Setup,Foundation,Handle network loss in error collection,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+54,1 Setup,Foundation,Check free-tier use of error collection,Developer laptop + GitHub,Usage per user measured and written down,Not started
+55,1 Setup,Foundation,Log errors of error collection,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+56,1 Setup,Foundation,Automated test for error collection,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+57,1 Setup,Foundation,Design backup of database,Developer laptop + GitHub,Data stored is listed; nothing more than needed,Not started
+58,1 Setup,Foundation,Build backup of database,Developer laptop + GitHub,Works from laptop and phone,Not started
+59,1 Setup,Foundation,Block misuse of backup of database,Developer laptop + GitHub,Another user cannot read or change it,Not started
+60,1 Setup,Foundation,Rate limit backup of database,Developer laptop + GitHub,Repeated calls are refused,Not started
+61,1 Setup,Foundation,Handle network loss in backup of database,Developer laptop + GitHub,Retries; no duplicate and no loss,Not started
+62,1 Setup,Foundation,Check free-tier use of backup of database,Developer laptop + GitHub,Usage per user measured and written down,Not started
+63,1 Setup,Foundation,Log errors of backup of database,Developer laptop + GitHub,Error appears in logs without personal data,Not started
+64,1 Setup,Foundation,Automated test for backup of database,Developer laptop + GitHub,Test fails when the protection is removed,Not started
+65,2 App shell,Web app,Write the rule for 10-step screen layout,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+66,2 App shell,Web app,Build 10-step screen layout,User browser (phone and laptop),Works with mouse on laptop,Not started
+67,2 App shell,Web app,Make touch work for 10-step screen layout,User browser (phone and laptop),Works with one finger on a real phone,Not started
+68,2 App shell,Web app,Add undo and redo for 10-step screen layout,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+69,2 App shell,Web app,Handle wrong input in 10-step screen layout,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+70,2 App shell,Web app,Save and reload 10-step screen layout,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+71,2 App shell,Web app,Sync 10-step screen layout,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+72,2 App shell,Web app,Automated test for 10-step screen layout,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+73,2 App shell,Web app,Write the rule for progress bar of 5 goals,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+74,2 App shell,Web app,Build progress bar of 5 goals,User browser (phone and laptop),Works with mouse on laptop,Not started
+75,2 App shell,Web app,Make touch work for progress bar of 5 goals,User browser (phone and laptop),Works with one finger on a real phone,Not started
+76,2 App shell,Web app,Add undo and redo for progress bar of 5 goals,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+77,2 App shell,Web app,Handle wrong input in progress bar of 5 goals,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+78,2 App shell,Web app,Save and reload progress bar of 5 goals,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+79,2 App shell,Web app,Sync progress bar of 5 goals,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+80,2 App shell,Web app,Automated test for progress bar of 5 goals,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+81,2 App shell,Web app,Write the rule for install to home screen,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+82,2 App shell,Web app,Build install to home screen,User browser (phone and laptop),Works with mouse on laptop,Not started
+83,2 App shell,Web app,Make touch work for install to home screen,User browser (phone and laptop),Works with one finger on a real phone,Not started
+84,2 App shell,Web app,Add undo and redo for install to home screen,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+85,2 App shell,Web app,Handle wrong input in install to home screen,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+86,2 App shell,Web app,Save and reload install to home screen,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+87,2 App shell,Web app,Sync install to home screen,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+88,2 App shell,Web app,Automated test for install to home screen,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+89,2 App shell,Web app,Write the rule for offline opening of the app,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+90,2 App shell,Web app,Build offline opening of the app,User browser (phone and laptop),Works with mouse on laptop,Not started
+91,2 App shell,Web app,Make touch work for offline opening of the app,User browser (phone and laptop),Works with one finger on a real phone,Not started
+92,2 App shell,Web app,Add undo and redo for offline opening of the app,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+93,2 App shell,Web app,Handle wrong input in offline opening of the app,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+94,2 App shell,Web app,Save and reload offline opening of the app,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+95,2 App shell,Web app,Sync offline opening of the app,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+96,2 App shell,Web app,Automated test for offline opening of the app,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+97,2 App shell,Web app,Write the rule for local storage in the browser,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+98,2 App shell,Web app,Build local storage in the browser,User browser (phone and laptop),Works with mouse on laptop,Not started
+99,2 App shell,Web app,Make touch work for local storage in the browser,User browser (phone and laptop),Works with one finger on a real phone,Not started
+100,2 App shell,Web app,Add undo and redo for local storage in the browser,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+101,2 App shell,Web app,Handle wrong input in local storage in the browser,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+102,2 App shell,Web app,Save and reload local storage in the browser,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+103,2 App shell,Web app,Sync local storage in the browser,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+104,2 App shell,Web app,Automated test for local storage in the browser,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+105,2 App shell,Web app,Write the rule for .draw file format,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+106,2 App shell,Web app,Build .draw file format,User browser (phone and laptop),Works with mouse on laptop,Not started
+107,2 App shell,Web app,Make touch work for .draw file format,User browser (phone and laptop),Works with one finger on a real phone,Not started
+108,2 App shell,Web app,Add undo and redo for .draw file format,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+109,2 App shell,Web app,Handle wrong input in .draw file format,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+110,2 App shell,Web app,Save and reload .draw file format,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+111,2 App shell,Web app,Sync .draw file format,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+112,2 App shell,Web app,Automated test for .draw file format,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+113,2 App shell,Web app,Write the rule for save .draw to device,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+114,2 App shell,Web app,Build save .draw to device,User browser (phone and laptop),Works with mouse on laptop,Not started
+115,2 App shell,Web app,Make touch work for save .draw to device,User browser (phone and laptop),Works with one finger on a real phone,Not started
+116,2 App shell,Web app,Add undo and redo for save .draw to device,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+117,2 App shell,Web app,Handle wrong input in save .draw to device,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+118,2 App shell,Web app,Save and reload save .draw to device,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+119,2 App shell,Web app,Sync save .draw to device,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+120,2 App shell,Web app,Automated test for save .draw to device,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+121,2 App shell,Web app,Write the rule for open .draw from device,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+122,2 App shell,Web app,Build open .draw from device,User browser (phone and laptop),Works with mouse on laptop,Not started
+123,2 App shell,Web app,Make touch work for open .draw from device,User browser (phone and laptop),Works with one finger on a real phone,Not started
+124,2 App shell,Web app,Add undo and redo for open .draw from device,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+125,2 App shell,Web app,Handle wrong input in open .draw from device,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+126,2 App shell,Web app,Save and reload open .draw from device,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+127,2 App shell,Web app,Sync open .draw from device,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+128,2 App shell,Web app,Automated test for open .draw from device,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+129,2 App shell,Web app,Write the rule for project list,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+130,2 App shell,Web app,Build project list,User browser (phone and laptop),Works with mouse on laptop,Not started
+131,2 App shell,Web app,Make touch work for project list,User browser (phone and laptop),Works with one finger on a real phone,Not started
+132,2 App shell,Web app,Add undo and redo for project list,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+133,2 App shell,Web app,Handle wrong input in project list,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+134,2 App shell,Web app,Save and reload project list,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+135,2 App shell,Web app,Sync project list,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+136,2 App shell,Web app,Automated test for project list,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+137,2 App shell,Web app,Write the rule for low-memory handling,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+138,2 App shell,Web app,Build low-memory handling,User browser (phone and laptop),Works with mouse on laptop,Not started
+139,2 App shell,Web app,Make touch work for low-memory handling,User browser (phone and laptop),Works with one finger on a real phone,Not started
+140,2 App shell,Web app,Add undo and redo for low-memory handling,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+141,2 App shell,Web app,Handle wrong input in low-memory handling,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+142,2 App shell,Web app,Save and reload low-memory handling,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+143,2 App shell,Web app,Sync low-memory handling,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+144,2 App shell,Web app,Automated test for low-memory handling,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+145,3 Input,Upload and trace,Write the rule for photo capture,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+146,3 Input,Upload and trace,Build photo capture,User browser (phone and laptop),Works with mouse on laptop,Not started
+147,3 Input,Upload and trace,Make touch work for photo capture,User browser (phone and laptop),Works with one finger on a real phone,Not started
+148,3 Input,Upload and trace,Add undo and redo for photo capture,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+149,3 Input,Upload and trace,Handle wrong input in photo capture,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+150,3 Input,Upload and trace,Save and reload photo capture,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+151,3 Input,Upload and trace,Sync photo capture,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+152,3 Input,Upload and trace,Automated test for photo capture,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+153,3 Input,Upload and trace,Write the rule for image upload,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+154,3 Input,Upload and trace,Build image upload,User browser (phone and laptop),Works with mouse on laptop,Not started
+155,3 Input,Upload and trace,Make touch work for image upload,User browser (phone and laptop),Works with one finger on a real phone,Not started
+156,3 Input,Upload and trace,Add undo and redo for image upload,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+157,3 Input,Upload and trace,Handle wrong input in image upload,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+158,3 Input,Upload and trace,Save and reload image upload,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+159,3 Input,Upload and trace,Sync image upload,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+160,3 Input,Upload and trace,Automated test for image upload,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+161,3 Input,Upload and trace,Write the rule for PDF first-page reading,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+162,3 Input,Upload and trace,Build PDF first-page reading,User browser (phone and laptop),Works with mouse on laptop,Not started
+163,3 Input,Upload and trace,Make touch work for PDF first-page reading,User browser (phone and laptop),Works with one finger on a real phone,Not started
+164,3 Input,Upload and trace,Add undo and redo for PDF first-page reading,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+165,3 Input,Upload and trace,Handle wrong input in PDF first-page reading,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+166,3 Input,Upload and trace,Save and reload PDF first-page reading,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+167,3 Input,Upload and trace,Sync PDF first-page reading,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+168,3 Input,Upload and trace,Automated test for PDF first-page reading,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+169,3 Input,Upload and trace,Write the rule for DXF CAD reading,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+170,3 Input,Upload and trace,Build DXF CAD reading,User browser (phone and laptop),Works with mouse on laptop,Not started
+171,3 Input,Upload and trace,Make touch work for DXF CAD reading,User browser (phone and laptop),Works with one finger on a real phone,Not started
+172,3 Input,Upload and trace,Add undo and redo for DXF CAD reading,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+173,3 Input,Upload and trace,Handle wrong input in DXF CAD reading,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+174,3 Input,Upload and trace,Save and reload DXF CAD reading,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+175,3 Input,Upload and trace,Sync DXF CAD reading,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+176,3 Input,Upload and trace,Automated test for DXF CAD reading,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+177,3 Input,Upload and trace,Write the rule for blank sheet,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+178,3 Input,Upload and trace,Build blank sheet,User browser (phone and laptop),Works with mouse on laptop,Not started
+179,3 Input,Upload and trace,Make touch work for blank sheet,User browser (phone and laptop),Works with one finger on a real phone,Not started
+180,3 Input,Upload and trace,Add undo and redo for blank sheet,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+181,3 Input,Upload and trace,Handle wrong input in blank sheet,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+182,3 Input,Upload and trace,Save and reload blank sheet,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+183,3 Input,Upload and trace,Sync blank sheet,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+184,3 Input,Upload and trace,Automated test for blank sheet,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+185,3 Input,Upload and trace,Write the rule for image shrink before use,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+186,3 Input,Upload and trace,Build image shrink before use,User browser (phone and laptop),Works with mouse on laptop,Not started
+187,3 Input,Upload and trace,Make touch work for image shrink before use,User browser (phone and laptop),Works with one finger on a real phone,Not started
+188,3 Input,Upload and trace,Add undo and redo for image shrink before use,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+189,3 Input,Upload and trace,Handle wrong input in image shrink before use,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+190,3 Input,Upload and trace,Save and reload image shrink before use,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+191,3 Input,Upload and trace,Sync image shrink before use,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+192,3 Input,Upload and trace,Automated test for image shrink before use,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+193,3 Input,Upload and trace,Write the rule for straighten a tilted photo,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+194,3 Input,Upload and trace,Build straighten a tilted photo,User browser (phone and laptop),Works with mouse on laptop,Not started
+195,3 Input,Upload and trace,Make touch work for straighten a tilted photo,User browser (phone and laptop),Works with one finger on a real phone,Not started
+196,3 Input,Upload and trace,Add undo and redo for straighten a tilted photo,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+197,3 Input,Upload and trace,Handle wrong input in straighten a tilted photo,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+198,3 Input,Upload and trace,Save and reload straighten a tilted photo,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+199,3 Input,Upload and trace,Sync straighten a tilted photo,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+200,3 Input,Upload and trace,Automated test for straighten a tilted photo,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+201,3 Input,Upload and trace,Write the rule for tracing the boundary,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+202,3 Input,Upload and trace,Build tracing the boundary,User browser (phone and laptop),Works with mouse on laptop,Not started
+203,3 Input,Upload and trace,Make touch work for tracing the boundary,User browser (phone and laptop),Works with one finger on a real phone,Not started
+204,3 Input,Upload and trace,Add undo and redo for tracing the boundary,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+205,3 Input,Upload and trace,Handle wrong input in tracing the boundary,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+206,3 Input,Upload and trace,Save and reload tracing the boundary,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+207,3 Input,Upload and trace,Sync tracing the boundary,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+208,3 Input,Upload and trace,Automated test for tracing the boundary,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+209,3 Input,Upload and trace,Write the rule for inner walls,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+210,3 Input,Upload and trace,Build inner walls,User browser (phone and laptop),Works with mouse on laptop,Not started
+211,3 Input,Upload and trace,Make touch work for inner walls,User browser (phone and laptop),Works with one finger on a real phone,Not started
+212,3 Input,Upload and trace,Add undo and redo for inner walls,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+213,3 Input,Upload and trace,Handle wrong input in inner walls,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+214,3 Input,Upload and trace,Save and reload inner walls,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+215,3 Input,Upload and trace,Sync inner walls,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+216,3 Input,Upload and trace,Automated test for inner walls,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+217,3 Input,Upload and trace,Write the rule for hand drawing with auto-straighten,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+218,3 Input,Upload and trace,Build hand drawing with auto-straighten,User browser (phone and laptop),Works with mouse on laptop,Not started
+219,3 Input,Upload and trace,Make touch work for hand drawing with auto-straighten,User browser (phone and laptop),Works with one finger on a real phone,Not started
+220,3 Input,Upload and trace,Add undo and redo for hand drawing with auto-straighten,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+221,3 Input,Upload and trace,Handle wrong input in hand drawing with auto-straighten,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+222,3 Input,Upload and trace,Save and reload hand drawing with auto-straighten,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+223,3 Input,Upload and trace,Sync hand drawing with auto-straighten,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+224,3 Input,Upload and trace,Automated test for hand drawing with auto-straighten,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+225,3 Input,Upload and trace,Write the rule for one-length calibration,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+226,3 Input,Upload and trace,Build one-length calibration,User browser (phone and laptop),Works with mouse on laptop,Not started
+227,3 Input,Upload and trace,Make touch work for one-length calibration,User browser (phone and laptop),Works with one finger on a real phone,Not started
+228,3 Input,Upload and trace,Add undo and redo for one-length calibration,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+229,3 Input,Upload and trace,Handle wrong input in one-length calibration,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+230,3 Input,Upload and trace,Save and reload one-length calibration,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+231,3 Input,Upload and trace,Sync one-length calibration,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+232,3 Input,Upload and trace,Automated test for one-length calibration,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+233,3 Input,Upload and trace,Write the rule for hide original,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+234,3 Input,Upload and trace,Build hide original,User browser (phone and laptop),Works with mouse on laptop,Not started
+235,3 Input,Upload and trace,Make touch work for hide original,User browser (phone and laptop),Works with one finger on a real phone,Not started
+236,3 Input,Upload and trace,Add undo and redo for hide original,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+237,3 Input,Upload and trace,Handle wrong input in hide original,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+238,3 Input,Upload and trace,Save and reload hide original,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+239,3 Input,Upload and trace,Sync hide original,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+240,3 Input,Upload and trace,Automated test for hide original,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+241,4 Rooms,Rooms and sizes,Write the rule for room naming,User browser,Rule written in one page with an example; owner agrees,Not started
+242,4 Rooms,Rooms and sizes,Build room naming,User browser,Works with mouse on laptop,Not started
+243,4 Rooms,Rooms and sizes,Make touch work for room naming,User browser,Works with one finger on a real phone,Not started
+244,4 Rooms,Rooms and sizes,Add undo and redo for room naming,User browser,Undo returns the exact earlier drawing,Not started
+245,4 Rooms,Rooms and sizes,Handle wrong input in room naming,User browser,"Empty, huge, negative and text values are refused politely",Not started
+246,4 Rooms,Rooms and sizes,Save and reload room naming,User browser,"Close the browser, reopen: same result",Not started
+247,4 Rooms,Rooms and sizes,Sync room naming,User browser,"Change on phone appears on laptop, and the reverse",Not started
+248,4 Rooms,Rooms and sizes,Automated test for room naming,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+249,4 Rooms,Rooms and sizes,Write the rule for room width and length,User browser,Rule written in one page with an example; owner agrees,Not started
+250,4 Rooms,Rooms and sizes,Build room width and length,User browser,Works with mouse on laptop,Not started
+251,4 Rooms,Rooms and sizes,Make touch work for room width and length,User browser,Works with one finger on a real phone,Not started
+252,4 Rooms,Rooms and sizes,Add undo and redo for room width and length,User browser,Undo returns the exact earlier drawing,Not started
+253,4 Rooms,Rooms and sizes,Handle wrong input in room width and length,User browser,"Empty, huge, negative and text values are refused politely",Not started
+254,4 Rooms,Rooms and sizes,Save and reload room width and length,User browser,"Close the browser, reopen: same result",Not started
+255,4 Rooms,Rooms and sizes,Sync room width and length,User browser,"Change on phone appears on laptop, and the reverse",Not started
+256,4 Rooms,Rooms and sizes,Automated test for room width and length,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+257,4 Rooms,Rooms and sizes,Write the rule for ceiling height,User browser,Rule written in one page with an example; owner agrees,Not started
+258,4 Rooms,Rooms and sizes,Build ceiling height,User browser,Works with mouse on laptop,Not started
+259,4 Rooms,Rooms and sizes,Make touch work for ceiling height,User browser,Works with one finger on a real phone,Not started
+260,4 Rooms,Rooms and sizes,Add undo and redo for ceiling height,User browser,Undo returns the exact earlier drawing,Not started
+261,4 Rooms,Rooms and sizes,Handle wrong input in ceiling height,User browser,"Empty, huge, negative and text values are refused politely",Not started
+262,4 Rooms,Rooms and sizes,Save and reload ceiling height,User browser,"Close the browser, reopen: same result",Not started
+263,4 Rooms,Rooms and sizes,Sync ceiling height,User browser,"Change on phone appears on laptop, and the reverse",Not started
+264,4 Rooms,Rooms and sizes,Automated test for ceiling height,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+265,4 Rooms,Rooms and sizes,Write the rule for feet and metres,User browser,Rule written in one page with an example; owner agrees,Not started
+266,4 Rooms,Rooms and sizes,Build feet and metres,User browser,Works with mouse on laptop,Not started
+267,4 Rooms,Rooms and sizes,Make touch work for feet and metres,User browser,Works with one finger on a real phone,Not started
+268,4 Rooms,Rooms and sizes,Add undo and redo for feet and metres,User browser,Undo returns the exact earlier drawing,Not started
+269,4 Rooms,Rooms and sizes,Handle wrong input in feet and metres,User browser,"Empty, huge, negative and text values are refused politely",Not started
+270,4 Rooms,Rooms and sizes,Save and reload feet and metres,User browser,"Close the browser, reopen: same result",Not started
+271,4 Rooms,Rooms and sizes,Sync feet and metres,User browser,"Change on phone appears on laptop, and the reverse",Not started
+272,4 Rooms,Rooms and sizes,Automated test for feet and metres,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+273,4 Rooms,Rooms and sizes,Write the rule for door width and position,User browser,Rule written in one page with an example; owner agrees,Not started
+274,4 Rooms,Rooms and sizes,Build door width and position,User browser,Works with mouse on laptop,Not started
+275,4 Rooms,Rooms and sizes,Make touch work for door width and position,User browser,Works with one finger on a real phone,Not started
+276,4 Rooms,Rooms and sizes,Add undo and redo for door width and position,User browser,Undo returns the exact earlier drawing,Not started
+277,4 Rooms,Rooms and sizes,Handle wrong input in door width and position,User browser,"Empty, huge, negative and text values are refused politely",Not started
+278,4 Rooms,Rooms and sizes,Save and reload door width and position,User browser,"Close the browser, reopen: same result",Not started
+279,4 Rooms,Rooms and sizes,Sync door width and position,User browser,"Change on phone appears on laptop, and the reverse",Not started
+280,4 Rooms,Rooms and sizes,Automated test for door width and position,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+281,4 Rooms,Rooms and sizes,"Write the rule for window width, height and sill",User browser,Rule written in one page with an example; owner agrees,Not started
+282,4 Rooms,Rooms and sizes,"Build window width, height and sill",User browser,Works with mouse on laptop,Not started
+283,4 Rooms,Rooms and sizes,"Make touch work for window width, height and sill",User browser,Works with one finger on a real phone,Not started
+284,4 Rooms,Rooms and sizes,"Add undo and redo for window width, height and sill",User browser,Undo returns the exact earlier drawing,Not started
+285,4 Rooms,Rooms and sizes,"Handle wrong input in window width, height and sill",User browser,"Empty, huge, negative and text values are refused politely",Not started
+286,4 Rooms,Rooms and sizes,"Save and reload window width, height and sill",User browser,"Close the browser, reopen: same result",Not started
+287,4 Rooms,Rooms and sizes,"Sync window width, height and sill",User browser,"Change on phone appears on laptop, and the reverse",Not started
+288,4 Rooms,Rooms and sizes,"Automated test for window width, height and sill",User browser,"Test fails when the feature is broken, passes when fixed",Not started
+289,4 Rooms,Rooms and sizes,Write the rule for balcony,User browser,Rule written in one page with an example; owner agrees,Not started
+290,4 Rooms,Rooms and sizes,Build balcony,User browser,Works with mouse on laptop,Not started
+291,4 Rooms,Rooms and sizes,Make touch work for balcony,User browser,Works with one finger on a real phone,Not started
+292,4 Rooms,Rooms and sizes,Add undo and redo for balcony,User browser,Undo returns the exact earlier drawing,Not started
+293,4 Rooms,Rooms and sizes,Handle wrong input in balcony,User browser,"Empty, huge, negative and text values are refused politely",Not started
+294,4 Rooms,Rooms and sizes,Save and reload balcony,User browser,"Close the browser, reopen: same result",Not started
+295,4 Rooms,Rooms and sizes,Sync balcony,User browser,"Change on phone appears on laptop, and the reverse",Not started
+296,4 Rooms,Rooms and sizes,Automated test for balcony,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+297,4 Rooms,Rooms and sizes,Write the rule for enclosed courtyard,User browser,Rule written in one page with an example; owner agrees,Not started
+298,4 Rooms,Rooms and sizes,Build enclosed courtyard,User browser,Works with mouse on laptop,Not started
+299,4 Rooms,Rooms and sizes,Make touch work for enclosed courtyard,User browser,Works with one finger on a real phone,Not started
+300,4 Rooms,Rooms and sizes,Add undo and redo for enclosed courtyard,User browser,Undo returns the exact earlier drawing,Not started
+301,4 Rooms,Rooms and sizes,Handle wrong input in enclosed courtyard,User browser,"Empty, huge, negative and text values are refused politely",Not started
+302,4 Rooms,Rooms and sizes,Save and reload enclosed courtyard,User browser,"Close the browser, reopen: same result",Not started
+303,4 Rooms,Rooms and sizes,Sync enclosed courtyard,User browser,"Change on phone appears on laptop, and the reverse",Not started
+304,4 Rooms,Rooms and sizes,Automated test for enclosed courtyard,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+305,4 Rooms,Rooms and sizes,Write the rule for stairs,User browser,Rule written in one page with an example; owner agrees,Not started
+306,4 Rooms,Rooms and sizes,Build stairs,User browser,Works with mouse on laptop,Not started
+307,4 Rooms,Rooms and sizes,Make touch work for stairs,User browser,Works with one finger on a real phone,Not started
+308,4 Rooms,Rooms and sizes,Add undo and redo for stairs,User browser,Undo returns the exact earlier drawing,Not started
+309,4 Rooms,Rooms and sizes,Handle wrong input in stairs,User browser,"Empty, huge, negative and text values are refused politely",Not started
+310,4 Rooms,Rooms and sizes,Save and reload stairs,User browser,"Close the browser, reopen: same result",Not started
+311,4 Rooms,Rooms and sizes,Sync stairs,User browser,"Change on phone appears on laptop, and the reverse",Not started
+312,4 Rooms,Rooms and sizes,Automated test for stairs,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+313,4 Rooms,Rooms and sizes,Write the rule for shaft,User browser,Rule written in one page with an example; owner agrees,Not started
+314,4 Rooms,Rooms and sizes,Build shaft,User browser,Works with mouse on laptop,Not started
+315,4 Rooms,Rooms and sizes,Make touch work for shaft,User browser,Works with one finger on a real phone,Not started
+316,4 Rooms,Rooms and sizes,Add undo and redo for shaft,User browser,Undo returns the exact earlier drawing,Not started
+317,4 Rooms,Rooms and sizes,Handle wrong input in shaft,User browser,"Empty, huge, negative and text values are refused politely",Not started
+318,4 Rooms,Rooms and sizes,Save and reload shaft,User browser,"Close the browser, reopen: same result",Not started
+319,4 Rooms,Rooms and sizes,Sync shaft,User browser,"Change on phone appears on laptop, and the reverse",Not started
+320,4 Rooms,Rooms and sizes,Automated test for shaft,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+321,4 Rooms,Rooms and sizes,Write the rule for lift,User browser,Rule written in one page with an example; owner agrees,Not started
+322,4 Rooms,Rooms and sizes,Build lift,User browser,Works with mouse on laptop,Not started
+323,4 Rooms,Rooms and sizes,Make touch work for lift,User browser,Works with one finger on a real phone,Not started
+324,4 Rooms,Rooms and sizes,Add undo and redo for lift,User browser,Undo returns the exact earlier drawing,Not started
+325,4 Rooms,Rooms and sizes,Handle wrong input in lift,User browser,"Empty, huge, negative and text values are refused politely",Not started
+326,4 Rooms,Rooms and sizes,Save and reload lift,User browser,"Close the browser, reopen: same result",Not started
+327,4 Rooms,Rooms and sizes,Sync lift,User browser,"Change on phone appears on laptop, and the reverse",Not started
+328,4 Rooms,Rooms and sizes,Automated test for lift,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+329,4 Rooms,Rooms and sizes,Write the rule for front and back yard,User browser,Rule written in one page with an example; owner agrees,Not started
+330,4 Rooms,Rooms and sizes,Build front and back yard,User browser,Works with mouse on laptop,Not started
+331,4 Rooms,Rooms and sizes,Make touch work for front and back yard,User browser,Works with one finger on a real phone,Not started
+332,4 Rooms,Rooms and sizes,Add undo and redo for front and back yard,User browser,Undo returns the exact earlier drawing,Not started
+333,4 Rooms,Rooms and sizes,Handle wrong input in front and back yard,User browser,"Empty, huge, negative and text values are refused politely",Not started
+334,4 Rooms,Rooms and sizes,Save and reload front and back yard,User browser,"Close the browser, reopen: same result",Not started
+335,4 Rooms,Rooms and sizes,Sync front and back yard,User browser,"Change on phone appears on laptop, and the reverse",Not started
+336,4 Rooms,Rooms and sizes,Automated test for front and back yard,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+337,4 Rooms,Rooms and sizes,Write the rule for area colour by type,User browser,Rule written in one page with an example; owner agrees,Not started
+338,4 Rooms,Rooms and sizes,Build area colour by type,User browser,Works with mouse on laptop,Not started
+339,4 Rooms,Rooms and sizes,Make touch work for area colour by type,User browser,Works with one finger on a real phone,Not started
+340,4 Rooms,Rooms and sizes,Add undo and redo for area colour by type,User browser,Undo returns the exact earlier drawing,Not started
+341,4 Rooms,Rooms and sizes,Handle wrong input in area colour by type,User browser,"Empty, huge, negative and text values are refused politely",Not started
+342,4 Rooms,Rooms and sizes,Save and reload area colour by type,User browser,"Close the browser, reopen: same result",Not started
+343,4 Rooms,Rooms and sizes,Sync area colour by type,User browser,"Change on phone appears on laptop, and the reverse",Not started
+344,4 Rooms,Rooms and sizes,Automated test for area colour by type,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+345,4 Rooms,Rooms and sizes,Write the rule for wall numbering,User browser,Rule written in one page with an example; owner agrees,Not started
+346,4 Rooms,Rooms and sizes,Build wall numbering,User browser,Works with mouse on laptop,Not started
+347,4 Rooms,Rooms and sizes,Make touch work for wall numbering,User browser,Works with one finger on a real phone,Not started
+348,4 Rooms,Rooms and sizes,Add undo and redo for wall numbering,User browser,Undo returns the exact earlier drawing,Not started
+349,4 Rooms,Rooms and sizes,Handle wrong input in wall numbering,User browser,"Empty, huge, negative and text values are refused politely",Not started
+350,4 Rooms,Rooms and sizes,Save and reload wall numbering,User browser,"Close the browser, reopen: same result",Not started
+351,4 Rooms,Rooms and sizes,Sync wall numbering,User browser,"Change on phone appears on laptop, and the reverse",Not started
+352,4 Rooms,Rooms and sizes,Automated test for wall numbering,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+353,4 Rooms,Rooms and sizes,Write the rule for corner numbering,User browser,Rule written in one page with an example; owner agrees,Not started
+354,4 Rooms,Rooms and sizes,Build corner numbering,User browser,Works with mouse on laptop,Not started
+355,4 Rooms,Rooms and sizes,Make touch work for corner numbering,User browser,Works with one finger on a real phone,Not started
+356,4 Rooms,Rooms and sizes,Add undo and redo for corner numbering,User browser,Undo returns the exact earlier drawing,Not started
+357,4 Rooms,Rooms and sizes,Handle wrong input in corner numbering,User browser,"Empty, huge, negative and text values are refused politely",Not started
+358,4 Rooms,Rooms and sizes,Save and reload corner numbering,User browser,"Close the browser, reopen: same result",Not started
+359,4 Rooms,Rooms and sizes,Sync corner numbering,User browser,"Change on phone appears on laptop, and the reverse",Not started
+360,4 Rooms,Rooms and sizes,Automated test for corner numbering,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+361,5 Items,Place and edit,Write the rule for item list by category,User browser,Rule written in one page with an example; owner agrees,Not started
+362,5 Items,Place and edit,Build item list by category,User browser,Works with mouse on laptop,Not started
+363,5 Items,Place and edit,Make touch work for item list by category,User browser,Works with one finger on a real phone,Not started
+364,5 Items,Place and edit,Add undo and redo for item list by category,User browser,Undo returns the exact earlier drawing,Not started
+365,5 Items,Place and edit,Handle wrong input in item list by category,User browser,"Empty, huge, negative and text values are refused politely",Not started
+366,5 Items,Place and edit,Save and reload item list by category,User browser,"Close the browser, reopen: same result",Not started
+367,5 Items,Place and edit,Sync item list by category,User browser,"Change on phone appears on laptop, and the reverse",Not started
+368,5 Items,Place and edit,Automated test for item list by category,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+369,5 Items,Place and edit,Write the rule for drag and drop,User browser,Rule written in one page with an example; owner agrees,Not started
+370,5 Items,Place and edit,Build drag and drop,User browser,Works with mouse on laptop,Not started
+371,5 Items,Place and edit,Make touch work for drag and drop,User browser,Works with one finger on a real phone,Not started
+372,5 Items,Place and edit,Add undo and redo for drag and drop,User browser,Undo returns the exact earlier drawing,Not started
+373,5 Items,Place and edit,Handle wrong input in drag and drop,User browser,"Empty, huge, negative and text values are refused politely",Not started
+374,5 Items,Place and edit,Save and reload drag and drop,User browser,"Close the browser, reopen: same result",Not started
+375,5 Items,Place and edit,Sync drag and drop,User browser,"Change on phone appears on laptop, and the reverse",Not started
+376,5 Items,Place and edit,Automated test for drag and drop,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+377,5 Items,Place and edit,Write the rule for snap to wall,User browser,Rule written in one page with an example; owner agrees,Not started
+378,5 Items,Place and edit,Build snap to wall,User browser,Works with mouse on laptop,Not started
+379,5 Items,Place and edit,Make touch work for snap to wall,User browser,Works with one finger on a real phone,Not started
+380,5 Items,Place and edit,Add undo and redo for snap to wall,User browser,Undo returns the exact earlier drawing,Not started
+381,5 Items,Place and edit,Handle wrong input in snap to wall,User browser,"Empty, huge, negative and text values are refused politely",Not started
+382,5 Items,Place and edit,Save and reload snap to wall,User browser,"Close the browser, reopen: same result",Not started
+383,5 Items,Place and edit,Sync snap to wall,User browser,"Change on phone appears on laptop, and the reverse",Not started
+384,5 Items,Place and edit,Automated test for snap to wall,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+385,5 Items,Place and edit,Write the rule for rotate,User browser,Rule written in one page with an example; owner agrees,Not started
+386,5 Items,Place and edit,Build rotate,User browser,Works with mouse on laptop,Not started
+387,5 Items,Place and edit,Make touch work for rotate,User browser,Works with one finger on a real phone,Not started
+388,5 Items,Place and edit,Add undo and redo for rotate,User browser,Undo returns the exact earlier drawing,Not started
+389,5 Items,Place and edit,Handle wrong input in rotate,User browser,"Empty, huge, negative and text values are refused politely",Not started
+390,5 Items,Place and edit,Save and reload rotate,User browser,"Close the browser, reopen: same result",Not started
+391,5 Items,Place and edit,Sync rotate,User browser,"Change on phone appears on laptop, and the reverse",Not started
+392,5 Items,Place and edit,Automated test for rotate,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+393,5 Items,Place and edit,Write the rule for copy,User browser,Rule written in one page with an example; owner agrees,Not started
+394,5 Items,Place and edit,Build copy,User browser,Works with mouse on laptop,Not started
+395,5 Items,Place and edit,Make touch work for copy,User browser,Works with one finger on a real phone,Not started
+396,5 Items,Place and edit,Add undo and redo for copy,User browser,Undo returns the exact earlier drawing,Not started
+397,5 Items,Place and edit,Handle wrong input in copy,User browser,"Empty, huge, negative and text values are refused politely",Not started
+398,5 Items,Place and edit,Save and reload copy,User browser,"Close the browser, reopen: same result",Not started
+399,5 Items,Place and edit,Sync copy,User browser,"Change on phone appears on laptop, and the reverse",Not started
+400,5 Items,Place and edit,Automated test for copy,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+401,5 Items,Place and edit,Write the rule for delete,User browser,Rule written in one page with an example; owner agrees,Not started
+402,5 Items,Place and edit,Build delete,User browser,Works with mouse on laptop,Not started
+403,5 Items,Place and edit,Make touch work for delete,User browser,Works with one finger on a real phone,Not started
+404,5 Items,Place and edit,Add undo and redo for delete,User browser,Undo returns the exact earlier drawing,Not started
+405,5 Items,Place and edit,Handle wrong input in delete,User browser,"Empty, huge, negative and text values are refused politely",Not started
+406,5 Items,Place and edit,Save and reload delete,User browser,"Close the browser, reopen: same result",Not started
+407,5 Items,Place and edit,Sync delete,User browser,"Change on phone appears on laptop, and the reverse",Not started
+408,5 Items,Place and edit,Automated test for delete,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+409,5 Items,Place and edit,Write the rule for cooking gas top and colour,User browser,Rule written in one page with an example; owner agrees,Not started
+410,5 Items,Place and edit,Build cooking gas top and colour,User browser,Works with mouse on laptop,Not started
+411,5 Items,Place and edit,Make touch work for cooking gas top and colour,User browser,Works with one finger on a real phone,Not started
+412,5 Items,Place and edit,Add undo and redo for cooking gas top and colour,User browser,Undo returns the exact earlier drawing,Not started
+413,5 Items,Place and edit,Handle wrong input in cooking gas top and colour,User browser,"Empty, huge, negative and text values are refused politely",Not started
+414,5 Items,Place and edit,Save and reload cooking gas top and colour,User browser,"Close the browser, reopen: same result",Not started
+415,5 Items,Place and edit,Sync cooking gas top and colour,User browser,"Change on phone appears on laptop, and the reverse",Not started
+416,5 Items,Place and edit,Automated test for cooking gas top and colour,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+417,5 Items,Place and edit,Write the rule for almirah material,User browser,Rule written in one page with an example; owner agrees,Not started
+418,5 Items,Place and edit,Build almirah material,User browser,Works with mouse on laptop,Not started
+419,5 Items,Place and edit,Make touch work for almirah material,User browser,Works with one finger on a real phone,Not started
+420,5 Items,Place and edit,Add undo and redo for almirah material,User browser,Undo returns the exact earlier drawing,Not started
+421,5 Items,Place and edit,Handle wrong input in almirah material,User browser,"Empty, huge, negative and text values are refused politely",Not started
+422,5 Items,Place and edit,Save and reload almirah material,User browser,"Close the browser, reopen: same result",Not started
+423,5 Items,Place and edit,Sync almirah material,User browser,"Change on phone appears on laptop, and the reverse",Not started
+424,5 Items,Place and edit,Automated test for almirah material,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+425,5 Items,Place and edit,Write the rule for wall colour per face,User browser,Rule written in one page with an example; owner agrees,Not started
+426,5 Items,Place and edit,Build wall colour per face,User browser,Works with mouse on laptop,Not started
+427,5 Items,Place and edit,Make touch work for wall colour per face,User browser,Works with one finger on a real phone,Not started
+428,5 Items,Place and edit,Add undo and redo for wall colour per face,User browser,Undo returns the exact earlier drawing,Not started
+429,5 Items,Place and edit,Handle wrong input in wall colour per face,User browser,"Empty, huge, negative and text values are refused politely",Not started
+430,5 Items,Place and edit,Save and reload wall colour per face,User browser,"Close the browser, reopen: same result",Not started
+431,5 Items,Place and edit,Sync wall colour per face,User browser,"Change on phone appears on laptop, and the reverse",Not started
+432,5 Items,Place and edit,Automated test for wall colour per face,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+433,5 Items,Place and edit,Write the rule for painting and type,User browser,Rule written in one page with an example; owner agrees,Not started
+434,5 Items,Place and edit,Build painting and type,User browser,Works with mouse on laptop,Not started
+435,5 Items,Place and edit,Make touch work for painting and type,User browser,Works with one finger on a real phone,Not started
+436,5 Items,Place and edit,Add undo and redo for painting and type,User browser,Undo returns the exact earlier drawing,Not started
+437,5 Items,Place and edit,Handle wrong input in painting and type,User browser,"Empty, huge, negative and text values are refused politely",Not started
+438,5 Items,Place and edit,Save and reload painting and type,User browser,"Close the browser, reopen: same result",Not started
+439,5 Items,Place and edit,Sync painting and type,User browser,"Change on phone appears on laptop, and the reverse",Not started
+440,5 Items,Place and edit,Automated test for painting and type,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+441,5 Items,Place and edit,Write the rule for items inside cupboards,User browser,Rule written in one page with an example; owner agrees,Not started
+442,5 Items,Place and edit,Build items inside cupboards,User browser,Works with mouse on laptop,Not started
+443,5 Items,Place and edit,Make touch work for items inside cupboards,User browser,Works with one finger on a real phone,Not started
+444,5 Items,Place and edit,Add undo and redo for items inside cupboards,User browser,Undo returns the exact earlier drawing,Not started
+445,5 Items,Place and edit,Handle wrong input in items inside cupboards,User browser,"Empty, huge, negative and text values are refused politely",Not started
+446,5 Items,Place and edit,Save and reload items inside cupboards,User browser,"Close the browser, reopen: same result",Not started
+447,5 Items,Place and edit,Sync items inside cupboards,User browser,"Change on phone appears on laptop, and the reverse",Not started
+448,5 Items,Place and edit,Automated test for items inside cupboards,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+449,5 Items,Place and edit,"Write the rule for underground tank, borewell, septic tank",User browser,Rule written in one page with an example; owner agrees,Not started
+450,5 Items,Place and edit,"Build underground tank, borewell, septic tank",User browser,Works with mouse on laptop,Not started
+451,5 Items,Place and edit,"Make touch work for underground tank, borewell, septic tank",User browser,Works with one finger on a real phone,Not started
+452,5 Items,Place and edit,"Add undo and redo for underground tank, borewell, septic tank",User browser,Undo returns the exact earlier drawing,Not started
+453,5 Items,Place and edit,"Handle wrong input in underground tank, borewell, septic tank",User browser,"Empty, huge, negative and text values are refused politely",Not started
+454,5 Items,Place and edit,"Save and reload underground tank, borewell, septic tank",User browser,"Close the browser, reopen: same result",Not started
+455,5 Items,Place and edit,"Sync underground tank, borewell, septic tank",User browser,"Change on phone appears on laptop, and the reverse",Not started
+456,5 Items,Place and edit,"Automated test for underground tank, borewell, septic tank",User browser,"Test fails when the feature is broken, passes when fixed",Not started
+457,5 Items,Place and edit,Write the rule for overhead tank and floor slope,User browser,Rule written in one page with an example; owner agrees,Not started
+458,5 Items,Place and edit,Build overhead tank and floor slope,User browser,Works with mouse on laptop,Not started
+459,5 Items,Place and edit,Make touch work for overhead tank and floor slope,User browser,Works with one finger on a real phone,Not started
+460,5 Items,Place and edit,Add undo and redo for overhead tank and floor slope,User browser,Undo returns the exact earlier drawing,Not started
+461,5 Items,Place and edit,Handle wrong input in overhead tank and floor slope,User browser,"Empty, huge, negative and text values are refused politely",Not started
+462,5 Items,Place and edit,Save and reload overhead tank and floor slope,User browser,"Close the browser, reopen: same result",Not started
+463,5 Items,Place and edit,Sync overhead tank and floor slope,User browser,"Change on phone appears on laptop, and the reverse",Not started
+464,5 Items,Place and edit,Automated test for overhead tank and floor slope,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+465,5 Items,Place and edit,Write the rule for outside surroundings,User browser,Rule written in one page with an example; owner agrees,Not started
+466,5 Items,Place and edit,Build outside surroundings,User browser,Works with mouse on laptop,Not started
+467,5 Items,Place and edit,Make touch work for outside surroundings,User browser,Works with one finger on a real phone,Not started
+468,5 Items,Place and edit,Add undo and redo for outside surroundings,User browser,Undo returns the exact earlier drawing,Not started
+469,5 Items,Place and edit,Handle wrong input in outside surroundings,User browser,"Empty, huge, negative and text values are refused politely",Not started
+470,5 Items,Place and edit,Save and reload outside surroundings,User browser,"Close the browser, reopen: same result",Not started
+471,5 Items,Place and edit,Sync outside surroundings,User browser,"Change on phone appears on laptop, and the reverse",Not started
+472,5 Items,Place and edit,Automated test for outside surroundings,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+473,5 Items,Place and edit,"Write the rule for facing arrows for bed, stove, desk, locker",User browser,Rule written in one page with an example; owner agrees,Not started
+474,5 Items,Place and edit,"Build facing arrows for bed, stove, desk, locker",User browser,Works with mouse on laptop,Not started
+475,5 Items,Place and edit,"Make touch work for facing arrows for bed, stove, desk, locker",User browser,Works with one finger on a real phone,Not started
+476,5 Items,Place and edit,"Add undo and redo for facing arrows for bed, stove, desk, locker",User browser,Undo returns the exact earlier drawing,Not started
+477,5 Items,Place and edit,"Handle wrong input in facing arrows for bed, stove, desk, locker",User browser,"Empty, huge, negative and text values are refused politely",Not started
+478,5 Items,Place and edit,"Save and reload facing arrows for bed, stove, desk, locker",User browser,"Close the browser, reopen: same result",Not started
+479,5 Items,Place and edit,"Sync facing arrows for bed, stove, desk, locker",User browser,"Change on phone appears on laptop, and the reverse",Not started
+480,5 Items,Place and edit,"Automated test for facing arrows for bed, stove, desk, locker",User browser,"Test fails when the feature is broken, passes when fixed",Not started
+481,5 Items,Place and edit,Write the rule for drag handles for size,User browser,Rule written in one page with an example; owner agrees,Not started
+482,5 Items,Place and edit,Build drag handles for size,User browser,Works with mouse on laptop,Not started
+483,5 Items,Place and edit,Make touch work for drag handles for size,User browser,Works with one finger on a real phone,Not started
+484,5 Items,Place and edit,Add undo and redo for drag handles for size,User browser,Undo returns the exact earlier drawing,Not started
+485,5 Items,Place and edit,Handle wrong input in drag handles for size,User browser,"Empty, huge, negative and text values are refused politely",Not started
+486,5 Items,Place and edit,Save and reload drag handles for size,User browser,"Close the browser, reopen: same result",Not started
+487,5 Items,Place and edit,Sync drag handles for size,User browser,"Change on phone appears on laptop, and the reverse",Not started
+488,5 Items,Place and edit,Automated test for drag handles for size,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+489,5 Items,Place and edit,Write the rule for size lock,User browser,Rule written in one page with an example; owner agrees,Not started
+490,5 Items,Place and edit,Build size lock,User browser,Works with mouse on laptop,Not started
+491,5 Items,Place and edit,Make touch work for size lock,User browser,Works with one finger on a real phone,Not started
+492,5 Items,Place and edit,Add undo and redo for size lock,User browser,Undo returns the exact earlier drawing,Not started
+493,5 Items,Place and edit,Handle wrong input in size lock,User browser,"Empty, huge, negative and text values are refused politely",Not started
+494,5 Items,Place and edit,Save and reload size lock,User browser,"Close the browser, reopen: same result",Not started
+495,5 Items,Place and edit,Sync size lock,User browser,"Change on phone appears on laptop, and the reverse",Not started
+496,5 Items,Place and edit,Automated test for size lock,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+497,5 Items,Place and edit,Write the rule for rulers and cursor marks,User browser,Rule written in one page with an example; owner agrees,Not started
+498,5 Items,Place and edit,Build rulers and cursor marks,User browser,Works with mouse on laptop,Not started
+499,5 Items,Place and edit,Make touch work for rulers and cursor marks,User browser,Works with one finger on a real phone,Not started
+500,5 Items,Place and edit,Add undo and redo for rulers and cursor marks,User browser,Undo returns the exact earlier drawing,Not started
+501,5 Items,Place and edit,Handle wrong input in rulers and cursor marks,User browser,"Empty, huge, negative and text values are refused politely",Not started
+502,5 Items,Place and edit,Save and reload rulers and cursor marks,User browser,"Close the browser, reopen: same result",Not started
+503,5 Items,Place and edit,Sync rulers and cursor marks,User browser,"Change on phone appears on laptop, and the reverse",Not started
+504,5 Items,Place and edit,Automated test for rulers and cursor marks,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+505,5 Items,Place and edit,Write the rule for wall gap distances,User browser,Rule written in one page with an example; owner agrees,Not started
+506,5 Items,Place and edit,Build wall gap distances,User browser,Works with mouse on laptop,Not started
+507,5 Items,Place and edit,Make touch work for wall gap distances,User browser,Works with one finger on a real phone,Not started
+508,5 Items,Place and edit,Add undo and redo for wall gap distances,User browser,Undo returns the exact earlier drawing,Not started
+509,5 Items,Place and edit,Handle wrong input in wall gap distances,User browser,"Empty, huge, negative and text values are refused politely",Not started
+510,5 Items,Place and edit,Save and reload wall gap distances,User browser,"Close the browser, reopen: same result",Not started
+511,5 Items,Place and edit,Sync wall gap distances,User browser,"Change on phone appears on laptop, and the reverse",Not started
+512,5 Items,Place and edit,Automated test for wall gap distances,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+513,6 Views,Views,Write the rule for top view,User browser,Rule written in one page with an example; owner agrees,Not started
+514,6 Views,Views,Build top view,User browser,Works with mouse on laptop,Not started
+515,6 Views,Views,Make touch work for top view,User browser,Works with one finger on a real phone,Not started
+516,6 Views,Views,Add undo and redo for top view,User browser,Undo returns the exact earlier drawing,Not started
+517,6 Views,Views,Handle wrong input in top view,User browser,"Empty, huge, negative and text values are refused politely",Not started
+518,6 Views,Views,Save and reload top view,User browser,"Close the browser, reopen: same result",Not started
+519,6 Views,Views,Sync top view,User browser,"Change on phone appears on laptop, and the reverse",Not started
+520,6 Views,Views,Automated test for top view,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+521,6 Views,Views,Write the rule for wall front view,User browser,Rule written in one page with an example; owner agrees,Not started
+522,6 Views,Views,Build wall front view,User browser,Works with mouse on laptop,Not started
+523,6 Views,Views,Make touch work for wall front view,User browser,Works with one finger on a real phone,Not started
+524,6 Views,Views,Add undo and redo for wall front view,User browser,Undo returns the exact earlier drawing,Not started
+525,6 Views,Views,Handle wrong input in wall front view,User browser,"Empty, huge, negative and text values are refused politely",Not started
+526,6 Views,Views,Save and reload wall front view,User browser,"Close the browser, reopen: same result",Not started
+527,6 Views,Views,Sync wall front view,User browser,"Change on phone appears on laptop, and the reverse",Not started
+528,6 Views,Views,Automated test for wall front view,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+529,6 Views,Views,Write the rule for main door view,User browser,Rule written in one page with an example; owner agrees,Not started
+530,6 Views,Views,Build main door view,User browser,Works with mouse on laptop,Not started
+531,6 Views,Views,Make touch work for main door view,User browser,Works with one finger on a real phone,Not started
+532,6 Views,Views,Add undo and redo for main door view,User browser,Undo returns the exact earlier drawing,Not started
+533,6 Views,Views,Handle wrong input in main door view,User browser,"Empty, huge, negative and text values are refused politely",Not started
+534,6 Views,Views,Save and reload main door view,User browser,"Close the browser, reopen: same result",Not started
+535,6 Views,Views,Sync main door view,User browser,"Change on phone appears on laptop, and the reverse",Not started
+536,6 Views,Views,Automated test for main door view,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+537,6 Views,Views,Write the rule for any door view,User browser,Rule written in one page with an example; owner agrees,Not started
+538,6 Views,Views,Build any door view,User browser,Works with mouse on laptop,Not started
+539,6 Views,Views,Make touch work for any door view,User browser,Works with one finger on a real phone,Not started
+540,6 Views,Views,Add undo and redo for any door view,User browser,Undo returns the exact earlier drawing,Not started
+541,6 Views,Views,Handle wrong input in any door view,User browser,"Empty, huge, negative and text values are refused politely",Not started
+542,6 Views,Views,Save and reload any door view,User browser,"Close the browser, reopen: same result",Not started
+543,6 Views,Views,Sync any door view,User browser,"Change on phone appears on laptop, and the reverse",Not started
+544,6 Views,Views,Automated test for any door view,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+545,6 Views,Views,Write the rule for outside side views,User browser,Rule written in one page with an example; owner agrees,Not started
+546,6 Views,Views,Build outside side views,User browser,Works with mouse on laptop,Not started
+547,6 Views,Views,Make touch work for outside side views,User browser,Works with one finger on a real phone,Not started
+548,6 Views,Views,Add undo and redo for outside side views,User browser,Undo returns the exact earlier drawing,Not started
+549,6 Views,Views,Handle wrong input in outside side views,User browser,"Empty, huge, negative and text values are refused politely",Not started
+550,6 Views,Views,Save and reload outside side views,User browser,"Close the browser, reopen: same result",Not started
+551,6 Views,Views,Sync outside side views,User browser,"Change on phone appears on laptop, and the reverse",Not started
+552,6 Views,Views,Automated test for outside side views,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+553,6 Views,Views,Write the rule for direction labels on views,User browser,Rule written in one page with an example; owner agrees,Not started
+554,6 Views,Views,Build direction labels on views,User browser,Works with mouse on laptop,Not started
+555,6 Views,Views,Make touch work for direction labels on views,User browser,Works with one finger on a real phone,Not started
+556,6 Views,Views,Add undo and redo for direction labels on views,User browser,Undo returns the exact earlier drawing,Not started
+557,6 Views,Views,Handle wrong input in direction labels on views,User browser,"Empty, huge, negative and text values are refused politely",Not started
+558,6 Views,Views,Save and reload direction labels on views,User browser,"Close the browser, reopen: same result",Not started
+559,6 Views,Views,Sync direction labels on views,User browser,"Change on phone appears on laptop, and the reverse",Not started
+560,6 Views,Views,Automated test for direction labels on views,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+561,6 Views,Views,Write the rule for eye height,User browser,Rule written in one page with an example; owner agrees,Not started
+562,6 Views,Views,Build eye height,User browser,Works with mouse on laptop,Not started
+563,6 Views,Views,Make touch work for eye height,User browser,Works with one finger on a real phone,Not started
+564,6 Views,Views,Add undo and redo for eye height,User browser,Undo returns the exact earlier drawing,Not started
+565,6 Views,Views,Handle wrong input in eye height,User browser,"Empty, huge, negative and text values are refused politely",Not started
+566,6 Views,Views,Save and reload eye height,User browser,"Close the browser, reopen: same result",Not started
+567,6 Views,Views,Sync eye height,User browser,"Change on phone appears on laptop, and the reverse",Not started
+568,6 Views,Views,Automated test for eye height,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+569,6 Views,Views,Write the rule for 3D cut-away (later),User browser,Rule written in one page with an example; owner agrees,Not started
+570,6 Views,Views,Build 3D cut-away (later),User browser,Works with mouse on laptop,Not started
+571,6 Views,Views,Make touch work for 3D cut-away (later),User browser,Works with one finger on a real phone,Not started
+572,6 Views,Views,Add undo and redo for 3D cut-away (later),User browser,Undo returns the exact earlier drawing,Not started
+573,6 Views,Views,Handle wrong input in 3D cut-away (later),User browser,"Empty, huge, negative and text values are refused politely",Not started
+574,6 Views,Views,Save and reload 3D cut-away (later),User browser,"Close the browser, reopen: same result",Not started
+575,6 Views,Views,Sync 3D cut-away (later),User browser,"Change on phone appears on laptop, and the reverse",Not started
+576,6 Views,Views,Automated test for 3D cut-away (later),User browser,"Test fails when the feature is broken, passes when fixed",Not started
+577,7 Maths,Vastu calculations,Write the formula for centre of gravity,User browser,Formula and worked example approved by the Vastu expert,Not started
+578,7 Maths,Vastu calculations,Build centre of gravity,User browser,Matches the hand-worked example,Not started
+579,7 Maths,Vastu calculations,Test a rectangle with centre of gravity,User browser,Answer matches hand calculation within 0.5%,Not started
+580,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with centre of gravity,User browser,Answer matches hand calculation within 0.5%,Not started
+581,7 Maths,Vastu calculations,Test rotation with centre of gravity,User browser,Same answer after turning 360 degrees,Not started
+582,7 Maths,Vastu calculations,Test bad shapes with centre of gravity,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+583,7 Maths,Vastu calculations,Time on a low-cost phone: centre of gravity,User browser,Finishes under 200 ms,Not started
+584,7 Maths,Vastu calculations,Automated test for centre of gravity,User browser,Test fails when the formula is changed,Not started
+585,7 Maths,Vastu calculations,Write the formula for courtyard counted yes/no,User browser,Formula and worked example approved by the Vastu expert,Not started
+586,7 Maths,Vastu calculations,Build courtyard counted yes/no,User browser,Matches the hand-worked example,Not started
+587,7 Maths,Vastu calculations,Test a rectangle with courtyard counted yes/no,User browser,Answer matches hand calculation within 0.5%,Not started
+588,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with courtyard counted yes/no,User browser,Answer matches hand calculation within 0.5%,Not started
+589,7 Maths,Vastu calculations,Test rotation with courtyard counted yes/no,User browser,Same answer after turning 360 degrees,Not started
+590,7 Maths,Vastu calculations,Test bad shapes with courtyard counted yes/no,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+591,7 Maths,Vastu calculations,Time on a low-cost phone: courtyard counted yes/no,User browser,Finishes under 200 ms,Not started
+592,7 Maths,Vastu calculations,Automated test for courtyard counted yes/no,User browser,Test fails when the formula is changed,Not started
+593,7 Maths,Vastu calculations,Write the formula for balcony counted yes/no,User browser,Formula and worked example approved by the Vastu expert,Not started
+594,7 Maths,Vastu calculations,Build balcony counted yes/no,User browser,Matches the hand-worked example,Not started
+595,7 Maths,Vastu calculations,Test a rectangle with balcony counted yes/no,User browser,Answer matches hand calculation within 0.5%,Not started
+596,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with balcony counted yes/no,User browser,Answer matches hand calculation within 0.5%,Not started
+597,7 Maths,Vastu calculations,Test rotation with balcony counted yes/no,User browser,Same answer after turning 360 degrees,Not started
+598,7 Maths,Vastu calculations,Test bad shapes with balcony counted yes/no,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+599,7 Maths,Vastu calculations,Time on a low-cost phone: balcony counted yes/no,User browser,Finishes under 200 ms,Not started
+600,7 Maths,Vastu calculations,Automated test for balcony counted yes/no,User browser,Test fails when the formula is changed,Not started
+601,7 Maths,Vastu calculations,"Write the formula for stairs, shaft, lift counted yes/no",User browser,Formula and worked example approved by the Vastu expert,Not started
+602,7 Maths,Vastu calculations,"Build stairs, shaft, lift counted yes/no",User browser,Matches the hand-worked example,Not started
+603,7 Maths,Vastu calculations,"Test a rectangle with stairs, shaft, lift counted yes/no",User browser,Answer matches hand calculation within 0.5%,Not started
+604,7 Maths,Vastu calculations,"Test an L-shape and a slanted shape with stairs, shaft, lift counted yes/no",User browser,Answer matches hand calculation within 0.5%,Not started
+605,7 Maths,Vastu calculations,"Test rotation with stairs, shaft, lift counted yes/no",User browser,Same answer after turning 360 degrees,Not started
+606,7 Maths,Vastu calculations,"Test bad shapes with stairs, shaft, lift counted yes/no",User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+607,7 Maths,Vastu calculations,"Time on a low-cost phone: stairs, shaft, lift counted yes/no",User browser,Finishes under 200 ms,Not started
+608,7 Maths,Vastu calculations,"Automated test for stairs, shaft, lift counted yes/no",User browser,Test fails when the formula is changed,Not started
+609,7 Maths,Vastu calculations,Write the formula for two-centre comparison,User browser,Formula and worked example approved by the Vastu expert,Not started
+610,7 Maths,Vastu calculations,Build two-centre comparison,User browser,Matches the hand-worked example,Not started
+611,7 Maths,Vastu calculations,Test a rectangle with two-centre comparison,User browser,Answer matches hand calculation within 0.5%,Not started
+612,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with two-centre comparison,User browser,Answer matches hand calculation within 0.5%,Not started
+613,7 Maths,Vastu calculations,Test rotation with two-centre comparison,User browser,Same answer after turning 360 degrees,Not started
+614,7 Maths,Vastu calculations,Test bad shapes with two-centre comparison,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+615,7 Maths,Vastu calculations,Time on a low-cost phone: two-centre comparison,User browser,Finishes under 200 ms,Not started
+616,7 Maths,Vastu calculations,Automated test for two-centre comparison,User browser,Test fails when the formula is changed,Not started
+617,7 Maths,Vastu calculations,Write the formula for true north from 3 compass readings,User browser,Formula and worked example approved by the Vastu expert,Not started
+618,7 Maths,Vastu calculations,Build true north from 3 compass readings,User browser,Matches the hand-worked example,Not started
+619,7 Maths,Vastu calculations,Test a rectangle with true north from 3 compass readings,User browser,Answer matches hand calculation within 0.5%,Not started
+620,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with true north from 3 compass readings,User browser,Answer matches hand calculation within 0.5%,Not started
+621,7 Maths,Vastu calculations,Test rotation with true north from 3 compass readings,User browser,Same answer after turning 360 degrees,Not started
+622,7 Maths,Vastu calculations,Test bad shapes with true north from 3 compass readings,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+623,7 Maths,Vastu calculations,Time on a low-cost phone: true north from 3 compass readings,User browser,Finishes under 200 ms,Not started
+624,7 Maths,Vastu calculations,Automated test for true north from 3 compass readings,User browser,Test fails when the formula is changed,Not started
+625,7 Maths,Vastu calculations,Write the formula for 16 direction zones,User browser,Formula and worked example approved by the Vastu expert,Not started
+626,7 Maths,Vastu calculations,Build 16 direction zones,User browser,Matches the hand-worked example,Not started
+627,7 Maths,Vastu calculations,Test a rectangle with 16 direction zones,User browser,Answer matches hand calculation within 0.5%,Not started
+628,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with 16 direction zones,User browser,Answer matches hand calculation within 0.5%,Not started
+629,7 Maths,Vastu calculations,Test rotation with 16 direction zones,User browser,Same answer after turning 360 degrees,Not started
+630,7 Maths,Vastu calculations,Test bad shapes with 16 direction zones,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+631,7 Maths,Vastu calculations,Time on a low-cost phone: 16 direction zones,User browser,Finishes under 200 ms,Not started
+632,7 Maths,Vastu calculations,Automated test for 16 direction zones,User browser,Test fails when the formula is changed,Not started
+633,7 Maths,Vastu calculations,Write the formula for 32 gate of a door,User browser,Formula and worked example approved by the Vastu expert,Not started
+634,7 Maths,Vastu calculations,Build 32 gate of a door,User browser,Matches the hand-worked example,Not started
+635,7 Maths,Vastu calculations,Test a rectangle with 32 gate of a door,User browser,Answer matches hand calculation within 0.5%,Not started
+636,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with 32 gate of a door,User browser,Answer matches hand calculation within 0.5%,Not started
+637,7 Maths,Vastu calculations,Test rotation with 32 gate of a door,User browser,Same answer after turning 360 degrees,Not started
+638,7 Maths,Vastu calculations,Test bad shapes with 32 gate of a door,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+639,7 Maths,Vastu calculations,Time on a low-cost phone: 32 gate of a door,User browser,Finishes under 200 ms,Not started
+640,7 Maths,Vastu calculations,Automated test for 32 gate of a door,User browser,Test fails when the formula is changed,Not started
+641,7 Maths,Vastu calculations,Write the formula for zone of a room,User browser,Formula and worked example approved by the Vastu expert,Not started
+642,7 Maths,Vastu calculations,Build zone of a room,User browser,Matches the hand-worked example,Not started
+643,7 Maths,Vastu calculations,Test a rectangle with zone of a room,User browser,Answer matches hand calculation within 0.5%,Not started
+644,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with zone of a room,User browser,Answer matches hand calculation within 0.5%,Not started
+645,7 Maths,Vastu calculations,Test rotation with zone of a room,User browser,Same answer after turning 360 degrees,Not started
+646,7 Maths,Vastu calculations,Test bad shapes with zone of a room,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+647,7 Maths,Vastu calculations,Time on a low-cost phone: zone of a room,User browser,Finishes under 200 ms,Not started
+648,7 Maths,Vastu calculations,Automated test for zone of a room,User browser,Test fails when the formula is changed,Not started
+649,7 Maths,Vastu calculations,Write the formula for zone of an item,User browser,Formula and worked example approved by the Vastu expert,Not started
+650,7 Maths,Vastu calculations,Build zone of an item,User browser,Matches the hand-worked example,Not started
+651,7 Maths,Vastu calculations,Test a rectangle with zone of an item,User browser,Answer matches hand calculation within 0.5%,Not started
+652,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with zone of an item,User browser,Answer matches hand calculation within 0.5%,Not started
+653,7 Maths,Vastu calculations,Test rotation with zone of an item,User browser,Same answer after turning 360 degrees,Not started
+654,7 Maths,Vastu calculations,Test bad shapes with zone of an item,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+655,7 Maths,Vastu calculations,Time on a low-cost phone: zone of an item,User browser,Finishes under 200 ms,Not started
+656,7 Maths,Vastu calculations,Automated test for zone of an item,User browser,Test fails when the formula is changed,Not started
+657,7 Maths,Vastu calculations,Write the formula for area per zone,User browser,Formula and worked example approved by the Vastu expert,Not started
+658,7 Maths,Vastu calculations,Build area per zone,User browser,Matches the hand-worked example,Not started
+659,7 Maths,Vastu calculations,Test a rectangle with area per zone,User browser,Answer matches hand calculation within 0.5%,Not started
+660,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with area per zone,User browser,Answer matches hand calculation within 0.5%,Not started
+661,7 Maths,Vastu calculations,Test rotation with area per zone,User browser,Same answer after turning 360 degrees,Not started
+662,7 Maths,Vastu calculations,Test bad shapes with area per zone,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+663,7 Maths,Vastu calculations,Time on a low-cost phone: area per zone,User browser,Finishes under 200 ms,Not started
+664,7 Maths,Vastu calculations,Automated test for area per zone,User browser,Test fails when the formula is changed,Not started
+665,7 Maths,Vastu calculations,Write the formula for extended and cut lines,User browser,Formula and worked example approved by the Vastu expert,Not started
+666,7 Maths,Vastu calculations,Build extended and cut lines,User browser,Matches the hand-worked example,Not started
+667,7 Maths,Vastu calculations,Test a rectangle with extended and cut lines,User browser,Answer matches hand calculation within 0.5%,Not started
+668,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with extended and cut lines,User browser,Answer matches hand calculation within 0.5%,Not started
+669,7 Maths,Vastu calculations,Test rotation with extended and cut lines,User browser,Same answer after turning 360 degrees,Not started
+670,7 Maths,Vastu calculations,Test bad shapes with extended and cut lines,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+671,7 Maths,Vastu calculations,Time on a low-cost phone: extended and cut lines,User browser,Finishes under 200 ms,Not started
+672,7 Maths,Vastu calculations,Automated test for extended and cut lines,User browser,Test fails when the formula is changed,Not started
+673,7 Maths,Vastu calculations,Write the formula for plot reading,User browser,Formula and worked example approved by the Vastu expert,Not started
+674,7 Maths,Vastu calculations,Build plot reading,User browser,Matches the hand-worked example,Not started
+675,7 Maths,Vastu calculations,Test a rectangle with plot reading,User browser,Answer matches hand calculation within 0.5%,Not started
+676,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with plot reading,User browser,Answer matches hand calculation within 0.5%,Not started
+677,7 Maths,Vastu calculations,Test rotation with plot reading,User browser,Same answer after turning 360 degrees,Not started
+678,7 Maths,Vastu calculations,Test bad shapes with plot reading,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+679,7 Maths,Vastu calculations,Time on a low-cost phone: plot reading,User browser,Finishes under 200 ms,Not started
+680,7 Maths,Vastu calculations,Automated test for plot reading,User browser,Test fails when the formula is changed,Not started
+681,7 Maths,Vastu calculations,Write the formula for multistorey floors,User browser,Formula and worked example approved by the Vastu expert,Not started
+682,7 Maths,Vastu calculations,Build multistorey floors,User browser,Matches the hand-worked example,Not started
+683,7 Maths,Vastu calculations,Test a rectangle with multistorey floors,User browser,Answer matches hand calculation within 0.5%,Not started
+684,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with multistorey floors,User browser,Answer matches hand calculation within 0.5%,Not started
+685,7 Maths,Vastu calculations,Test rotation with multistorey floors,User browser,Same answer after turning 360 degrees,Not started
+686,7 Maths,Vastu calculations,Test bad shapes with multistorey floors,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+687,7 Maths,Vastu calculations,Time on a low-cost phone: multistorey floors,User browser,Finishes under 200 ms,Not started
+688,7 Maths,Vastu calculations,Automated test for multistorey floors,User browser,Test fails when the formula is changed,Not started
+689,7 Maths,Vastu calculations,Write the formula for expert rule lookup,User browser,Formula and worked example approved by the Vastu expert,Not started
+690,7 Maths,Vastu calculations,Build expert rule lookup,User browser,Matches the hand-worked example,Not started
+691,7 Maths,Vastu calculations,Test a rectangle with expert rule lookup,User browser,Answer matches hand calculation within 0.5%,Not started
+692,7 Maths,Vastu calculations,Test an L-shape and a slanted shape with expert rule lookup,User browser,Answer matches hand calculation within 0.5%,Not started
+693,7 Maths,Vastu calculations,Test rotation with expert rule lookup,User browser,Same answer after turning 360 degrees,Not started
+694,7 Maths,Vastu calculations,Test bad shapes with expert rule lookup,User browser,"Crossing lines or open outline give a clear message, no wrong number",Not started
+695,7 Maths,Vastu calculations,Time on a low-cost phone: expert rule lookup,User browser,Finishes under 200 ms,Not started
+696,7 Maths,Vastu calculations,Automated test for expert rule lookup,User browser,Test fails when the formula is changed,Not started
+697,8 Chakra,Chakra and results,Write the rule for chakra drawing,User browser,Rule written in one page with an example; owner agrees,Not started
+698,8 Chakra,Chakra and results,Build chakra drawing,User browser,Works with mouse on laptop,Not started
+699,8 Chakra,Chakra and results,Make touch work for chakra drawing,User browser,Works with one finger on a real phone,Not started
+700,8 Chakra,Chakra and results,Add undo and redo for chakra drawing,User browser,Undo returns the exact earlier drawing,Not started
+701,8 Chakra,Chakra and results,Handle wrong input in chakra drawing,User browser,"Empty, huge, negative and text values are refused politely",Not started
+702,8 Chakra,Chakra and results,Save and reload chakra drawing,User browser,"Close the browser, reopen: same result",Not started
+703,8 Chakra,Chakra and results,Sync chakra drawing,User browser,"Change on phone appears on laptop, and the reverse",Not started
+704,8 Chakra,Chakra and results,Automated test for chakra drawing,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+705,8 Chakra,Chakra and results,Write the rule for rotating the map by hand,User browser,Rule written in one page with an example; owner agrees,Not started
+706,8 Chakra,Chakra and results,Build rotating the map by hand,User browser,Works with mouse on laptop,Not started
+707,8 Chakra,Chakra and results,Make touch work for rotating the map by hand,User browser,Works with one finger on a real phone,Not started
+708,8 Chakra,Chakra and results,Add undo and redo for rotating the map by hand,User browser,Undo returns the exact earlier drawing,Not started
+709,8 Chakra,Chakra and results,Handle wrong input in rotating the map by hand,User browser,"Empty, huge, negative and text values are refused politely",Not started
+710,8 Chakra,Chakra and results,Save and reload rotating the map by hand,User browser,"Close the browser, reopen: same result",Not started
+711,8 Chakra,Chakra and results,Sync rotating the map by hand,User browser,"Change on phone appears on laptop, and the reverse",Not started
+712,8 Chakra,Chakra and results,Automated test for rotating the map by hand,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+713,8 Chakra,Chakra and results,Write the rule for typing the degree,User browser,Rule written in one page with an example; owner agrees,Not started
+714,8 Chakra,Chakra and results,Build typing the degree,User browser,Works with mouse on laptop,Not started
+715,8 Chakra,Chakra and results,Make touch work for typing the degree,User browser,Works with one finger on a real phone,Not started
+716,8 Chakra,Chakra and results,Add undo and redo for typing the degree,User browser,Undo returns the exact earlier drawing,Not started
+717,8 Chakra,Chakra and results,Handle wrong input in typing the degree,User browser,"Empty, huge, negative and text values are refused politely",Not started
+718,8 Chakra,Chakra and results,Save and reload typing the degree,User browser,"Close the browser, reopen: same result",Not started
+719,8 Chakra,Chakra and results,Sync typing the degree,User browser,"Change on phone appears on laptop, and the reverse",Not started
+720,8 Chakra,Chakra and results,Automated test for typing the degree,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+721,8 Chakra,Chakra and results,Write the rule for entrance screen,User browser,Rule written in one page with an example; owner agrees,Not started
+722,8 Chakra,Chakra and results,Build entrance screen,User browser,Works with mouse on laptop,Not started
+723,8 Chakra,Chakra and results,Make touch work for entrance screen,User browser,Works with one finger on a real phone,Not started
+724,8 Chakra,Chakra and results,Add undo and redo for entrance screen,User browser,Undo returns the exact earlier drawing,Not started
+725,8 Chakra,Chakra and results,Handle wrong input in entrance screen,User browser,"Empty, huge, negative and text values are refused politely",Not started
+726,8 Chakra,Chakra and results,Save and reload entrance screen,User browser,"Close the browser, reopen: same result",Not started
+727,8 Chakra,Chakra and results,Sync entrance screen,User browser,"Change on phone appears on laptop, and the reverse",Not started
+728,8 Chakra,Chakra and results,Automated test for entrance screen,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+729,8 Chakra,Chakra and results,Write the rule for area chart,User browser,Rule written in one page with an example; owner agrees,Not started
+730,8 Chakra,Chakra and results,Build area chart,User browser,Works with mouse on laptop,Not started
+731,8 Chakra,Chakra and results,Make touch work for area chart,User browser,Works with one finger on a real phone,Not started
+732,8 Chakra,Chakra and results,Add undo and redo for area chart,User browser,Undo returns the exact earlier drawing,Not started
+733,8 Chakra,Chakra and results,Handle wrong input in area chart,User browser,"Empty, huge, negative and text values are refused politely",Not started
+734,8 Chakra,Chakra and results,Save and reload area chart,User browser,"Close the browser, reopen: same result",Not started
+735,8 Chakra,Chakra and results,Sync area chart,User browser,"Change on phone appears on laptop, and the reverse",Not started
+736,8 Chakra,Chakra and results,Automated test for area chart,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+737,8 Chakra,Chakra and results,Write the rule for client concern tick list,User browser,Rule written in one page with an example; owner agrees,Not started
+738,8 Chakra,Chakra and results,Build client concern tick list,User browser,Works with mouse on laptop,Not started
+739,8 Chakra,Chakra and results,Make touch work for client concern tick list,User browser,Works with one finger on a real phone,Not started
+740,8 Chakra,Chakra and results,Add undo and redo for client concern tick list,User browser,Undo returns the exact earlier drawing,Not started
+741,8 Chakra,Chakra and results,Handle wrong input in client concern tick list,User browser,"Empty, huge, negative and text values are refused politely",Not started
+742,8 Chakra,Chakra and results,Save and reload client concern tick list,User browser,"Close the browser, reopen: same result",Not started
+743,8 Chakra,Chakra and results,Sync client concern tick list,User browser,"Change on phone appears on laptop, and the reverse",Not started
+744,8 Chakra,Chakra and results,Automated test for client concern tick list,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+745,8 Chakra,Chakra and results,Write the rule for finding per direction,User browser,Rule written in one page with an example; owner agrees,Not started
+746,8 Chakra,Chakra and results,Build finding per direction,User browser,Works with mouse on laptop,Not started
+747,8 Chakra,Chakra and results,Make touch work for finding per direction,User browser,Works with one finger on a real phone,Not started
+748,8 Chakra,Chakra and results,Add undo and redo for finding per direction,User browser,Undo returns the exact earlier drawing,Not started
+749,8 Chakra,Chakra and results,Handle wrong input in finding per direction,User browser,"Empty, huge, negative and text values are refused politely",Not started
+750,8 Chakra,Chakra and results,Save and reload finding per direction,User browser,"Close the browser, reopen: same result",Not started
+751,8 Chakra,Chakra and results,Sync finding per direction,User browser,"Change on phone appears on laptop, and the reverse",Not started
+752,8 Chakra,Chakra and results,Automated test for finding per direction,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+753,8 Chakra,Chakra and results,Write the rule for remedy from expert list,User browser,Rule written in one page with an example; owner agrees,Not started
+754,8 Chakra,Chakra and results,Build remedy from expert list,User browser,Works with mouse on laptop,Not started
+755,8 Chakra,Chakra and results,Make touch work for remedy from expert list,User browser,Works with one finger on a real phone,Not started
+756,8 Chakra,Chakra and results,Add undo and redo for remedy from expert list,User browser,Undo returns the exact earlier drawing,Not started
+757,8 Chakra,Chakra and results,Handle wrong input in remedy from expert list,User browser,"Empty, huge, negative and text values are refused politely",Not started
+758,8 Chakra,Chakra and results,Save and reload remedy from expert list,User browser,"Close the browser, reopen: same result",Not started
+759,8 Chakra,Chakra and results,Sync remedy from expert list,User browser,"Change on phone appears on laptop, and the reverse",Not started
+760,8 Chakra,Chakra and results,Automated test for remedy from expert list,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+761,8 Chakra,Chakra and results,Write the rule for expert notes,User browser,Rule written in one page with an example; owner agrees,Not started
+762,8 Chakra,Chakra and results,Build expert notes,User browser,Works with mouse on laptop,Not started
+763,8 Chakra,Chakra and results,Make touch work for expert notes,User browser,Works with one finger on a real phone,Not started
+764,8 Chakra,Chakra and results,Add undo and redo for expert notes,User browser,Undo returns the exact earlier drawing,Not started
+765,8 Chakra,Chakra and results,Handle wrong input in expert notes,User browser,"Empty, huge, negative and text values are refused politely",Not started
+766,8 Chakra,Chakra and results,Save and reload expert notes,User browser,"Close the browser, reopen: same result",Not started
+767,8 Chakra,Chakra and results,Sync expert notes,User browser,"Change on phone appears on laptop, and the reverse",Not started
+768,8 Chakra,Chakra and results,Automated test for expert notes,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+769,8 Chakra,Chakra and results,Write the rule for before and after record,User browser,Rule written in one page with an example; owner agrees,Not started
+770,8 Chakra,Chakra and results,Build before and after record,User browser,Works with mouse on laptop,Not started
+771,8 Chakra,Chakra and results,Make touch work for before and after record,User browser,Works with one finger on a real phone,Not started
+772,8 Chakra,Chakra and results,Add undo and redo for before and after record,User browser,Undo returns the exact earlier drawing,Not started
+773,8 Chakra,Chakra and results,Handle wrong input in before and after record,User browser,"Empty, huge, negative and text values are refused politely",Not started
+774,8 Chakra,Chakra and results,Save and reload before and after record,User browser,"Close the browser, reopen: same result",Not started
+775,8 Chakra,Chakra and results,Sync before and after record,User browser,"Change on phone appears on laptop, and the reverse",Not started
+776,8 Chakra,Chakra and results,Automated test for before and after record,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+777,9 Photos,Photos,Write the rule for photo on a wall number,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+778,9 Photos,Photos,Build photo on a wall number,User browser (phone and laptop),Works with mouse on laptop,Not started
+779,9 Photos,Photos,Make touch work for photo on a wall number,User browser (phone and laptop),Works with one finger on a real phone,Not started
+780,9 Photos,Photos,Add undo and redo for photo on a wall number,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+781,9 Photos,Photos,Handle wrong input in photo on a wall number,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+782,9 Photos,Photos,Save and reload photo on a wall number,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+783,9 Photos,Photos,Sync photo on a wall number,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+784,9 Photos,Photos,Automated test for photo on a wall number,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+785,9 Photos,Photos,Write the rule for photo on a corner number,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+786,9 Photos,Photos,Build photo on a corner number,User browser (phone and laptop),Works with mouse on laptop,Not started
+787,9 Photos,Photos,Make touch work for photo on a corner number,User browser (phone and laptop),Works with one finger on a real phone,Not started
+788,9 Photos,Photos,Add undo and redo for photo on a corner number,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+789,9 Photos,Photos,Handle wrong input in photo on a corner number,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+790,9 Photos,Photos,Save and reload photo on a corner number,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+791,9 Photos,Photos,Sync photo on a corner number,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+792,9 Photos,Photos,Automated test for photo on a corner number,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+793,9 Photos,Photos,Write the rule for photo on an item,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+794,9 Photos,Photos,Build photo on an item,User browser (phone and laptop),Works with mouse on laptop,Not started
+795,9 Photos,Photos,Make touch work for photo on an item,User browser (phone and laptop),Works with one finger on a real phone,Not started
+796,9 Photos,Photos,Add undo and redo for photo on an item,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+797,9 Photos,Photos,Handle wrong input in photo on an item,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+798,9 Photos,Photos,Save and reload photo on an item,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+799,9 Photos,Photos,Sync photo on an item,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+800,9 Photos,Photos,Automated test for photo on an item,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+801,9 Photos,Photos,Write the rule for photo compression,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+802,9 Photos,Photos,Build photo compression,User browser (phone and laptop),Works with mouse on laptop,Not started
+803,9 Photos,Photos,Make touch work for photo compression,User browser (phone and laptop),Works with one finger on a real phone,Not started
+804,9 Photos,Photos,Add undo and redo for photo compression,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+805,9 Photos,Photos,Handle wrong input in photo compression,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+806,9 Photos,Photos,Save and reload photo compression,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+807,9 Photos,Photos,Sync photo compression,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+808,9 Photos,Photos,Automated test for photo compression,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+809,9 Photos,Photos,Write the rule for photo delete,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+810,9 Photos,Photos,Build photo delete,User browser (phone and laptop),Works with mouse on laptop,Not started
+811,9 Photos,Photos,Make touch work for photo delete,User browser (phone and laptop),Works with one finger on a real phone,Not started
+812,9 Photos,Photos,Add undo and redo for photo delete,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+813,9 Photos,Photos,Handle wrong input in photo delete,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+814,9 Photos,Photos,Save and reload photo delete,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+815,9 Photos,Photos,Sync photo delete,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+816,9 Photos,Photos,Automated test for photo delete,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+817,9 Photos,Photos,Write the rule for photo storage limit warning,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+818,9 Photos,Photos,Build photo storage limit warning,User browser (phone and laptop),Works with mouse on laptop,Not started
+819,9 Photos,Photos,Make touch work for photo storage limit warning,User browser (phone and laptop),Works with one finger on a real phone,Not started
+820,9 Photos,Photos,Add undo and redo for photo storage limit warning,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+821,9 Photos,Photos,Handle wrong input in photo storage limit warning,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+822,9 Photos,Photos,Save and reload photo storage limit warning,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+823,9 Photos,Photos,Sync photo storage limit warning,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+824,9 Photos,Photos,Automated test for photo storage limit warning,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+825,10 Login,Login and two devices,Design email 6-digit code,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+826,10 Login,Login and two devices,Build email 6-digit code,Cloudflare (serverless),Works from laptop and phone,Not started
+827,10 Login,Login and two devices,Block misuse of email 6-digit code,Cloudflare (serverless),Another user cannot read or change it,Not started
+828,10 Login,Login and two devices,Rate limit email 6-digit code,Cloudflare (serverless),Repeated calls are refused,Not started
+829,10 Login,Login and two devices,Handle network loss in email 6-digit code,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+830,10 Login,Login and two devices,Check free-tier use of email 6-digit code,Cloudflare (serverless),Usage per user measured and written down,Not started
+831,10 Login,Login and two devices,Log errors of email 6-digit code,Cloudflare (serverless),Error appears in logs without personal data,Not started
+832,10 Login,Login and two devices,Automated test for email 6-digit code,Cloudflare (serverless),Test fails when the protection is removed,Not started
+833,10 Login,Login and two devices,Design mobile number entry (unverified),Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+834,10 Login,Login and two devices,Build mobile number entry (unverified),Cloudflare (serverless),Works from laptop and phone,Not started
+835,10 Login,Login and two devices,Block misuse of mobile number entry (unverified),Cloudflare (serverless),Another user cannot read or change it,Not started
+836,10 Login,Login and two devices,Rate limit mobile number entry (unverified),Cloudflare (serverless),Repeated calls are refused,Not started
+837,10 Login,Login and two devices,Handle network loss in mobile number entry (unverified),Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+838,10 Login,Login and two devices,Check free-tier use of mobile number entry (unverified),Cloudflare (serverless),Usage per user measured and written down,Not started
+839,10 Login,Login and two devices,Log errors of mobile number entry (unverified),Cloudflare (serverless),Error appears in logs without personal data,Not started
+840,10 Login,Login and two devices,Automated test for mobile number entry (unverified),Cloudflare (serverless),Test fails when the protection is removed,Not started
+841,10 Login,Login and two devices,Design stay signed in,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+842,10 Login,Login and two devices,Build stay signed in,Cloudflare (serverless),Works from laptop and phone,Not started
+843,10 Login,Login and two devices,Block misuse of stay signed in,Cloudflare (serverless),Another user cannot read or change it,Not started
+844,10 Login,Login and two devices,Rate limit stay signed in,Cloudflare (serverless),Repeated calls are refused,Not started
+845,10 Login,Login and two devices,Handle network loss in stay signed in,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+846,10 Login,Login and two devices,Check free-tier use of stay signed in,Cloudflare (serverless),Usage per user measured and written down,Not started
+847,10 Login,Login and two devices,Log errors of stay signed in,Cloudflare (serverless),Error appears in logs without personal data,Not started
+848,10 Login,Login and two devices,Automated test for stay signed in,Cloudflare (serverless),Test fails when the protection is removed,Not started
+849,10 Login,Login and two devices,Design sign out,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+850,10 Login,Login and two devices,Build sign out,Cloudflare (serverless),Works from laptop and phone,Not started
+851,10 Login,Login and two devices,Block misuse of sign out,Cloudflare (serverless),Another user cannot read or change it,Not started
+852,10 Login,Login and two devices,Rate limit sign out,Cloudflare (serverless),Repeated calls are refused,Not started
+853,10 Login,Login and two devices,Handle network loss in sign out,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+854,10 Login,Login and two devices,Check free-tier use of sign out,Cloudflare (serverless),Usage per user measured and written down,Not started
+855,10 Login,Login and two devices,Log errors of sign out,Cloudflare (serverless),Error appears in logs without personal data,Not started
+856,10 Login,Login and two devices,Automated test for sign out,Cloudflare (serverless),Test fails when the protection is removed,Not started
+857,10 Login,Login and two devices,Design one mobile slot,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+858,10 Login,Login and two devices,Build one mobile slot,Cloudflare (serverless),Works from laptop and phone,Not started
+859,10 Login,Login and two devices,Block misuse of one mobile slot,Cloudflare (serverless),Another user cannot read or change it,Not started
+860,10 Login,Login and two devices,Rate limit one mobile slot,Cloudflare (serverless),Repeated calls are refused,Not started
+861,10 Login,Login and two devices,Handle network loss in one mobile slot,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+862,10 Login,Login and two devices,Check free-tier use of one mobile slot,Cloudflare (serverless),Usage per user measured and written down,Not started
+863,10 Login,Login and two devices,Log errors of one mobile slot,Cloudflare (serverless),Error appears in logs without personal data,Not started
+864,10 Login,Login and two devices,Automated test for one mobile slot,Cloudflare (serverless),Test fails when the protection is removed,Not started
+865,10 Login,Login and two devices,Design one laptop slot,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+866,10 Login,Login and two devices,Build one laptop slot,Cloudflare (serverless),Works from laptop and phone,Not started
+867,10 Login,Login and two devices,Block misuse of one laptop slot,Cloudflare (serverless),Another user cannot read or change it,Not started
+868,10 Login,Login and two devices,Rate limit one laptop slot,Cloudflare (serverless),Repeated calls are refused,Not started
+869,10 Login,Login and two devices,Handle network loss in one laptop slot,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+870,10 Login,Login and two devices,Check free-tier use of one laptop slot,Cloudflare (serverless),Usage per user measured and written down,Not started
+871,10 Login,Login and two devices,Log errors of one laptop slot,Cloudflare (serverless),Error appears in logs without personal data,Not started
+872,10 Login,Login and two devices,Automated test for one laptop slot,Cloudflare (serverless),Test fails when the protection is removed,Not started
+873,10 Login,Login and two devices,Design replace old device of same type,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+874,10 Login,Login and two devices,Build replace old device of same type,Cloudflare (serverless),Works from laptop and phone,Not started
+875,10 Login,Login and two devices,Block misuse of replace old device of same type,Cloudflare (serverless),Another user cannot read or change it,Not started
+876,10 Login,Login and two devices,Rate limit replace old device of same type,Cloudflare (serverless),Repeated calls are refused,Not started
+877,10 Login,Login and two devices,Handle network loss in replace old device of same type,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+878,10 Login,Login and two devices,Check free-tier use of replace old device of same type,Cloudflare (serverless),Usage per user measured and written down,Not started
+879,10 Login,Login and two devices,Log errors of replace old device of same type,Cloudflare (serverless),Error appears in logs without personal data,Not started
+880,10 Login,Login and two devices,Automated test for replace old device of same type,Cloudflare (serverless),Test fails when the protection is removed,Not started
+881,10 Login,Login and two devices,Design list of my devices,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+882,10 Login,Login and two devices,Build list of my devices,Cloudflare (serverless),Works from laptop and phone,Not started
+883,10 Login,Login and two devices,Block misuse of list of my devices,Cloudflare (serverless),Another user cannot read or change it,Not started
+884,10 Login,Login and two devices,Rate limit list of my devices,Cloudflare (serverless),Repeated calls are refused,Not started
+885,10 Login,Login and two devices,Handle network loss in list of my devices,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+886,10 Login,Login and two devices,Check free-tier use of list of my devices,Cloudflare (serverless),Usage per user measured and written down,Not started
+887,10 Login,Login and two devices,Log errors of list of my devices,Cloudflare (serverless),Error appears in logs without personal data,Not started
+888,10 Login,Login and two devices,Automated test for list of my devices,Cloudflare (serverless),Test fails when the protection is removed,Not started
+889,10 Login,Login and two devices,Design delete my account and data,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+890,10 Login,Login and two devices,Build delete my account and data,Cloudflare (serverless),Works from laptop and phone,Not started
+891,10 Login,Login and two devices,Block misuse of delete my account and data,Cloudflare (serverless),Another user cannot read or change it,Not started
+892,10 Login,Login and two devices,Rate limit delete my account and data,Cloudflare (serverless),Repeated calls are refused,Not started
+893,10 Login,Login and two devices,Handle network loss in delete my account and data,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+894,10 Login,Login and two devices,Check free-tier use of delete my account and data,Cloudflare (serverless),Usage per user measured and written down,Not started
+895,10 Login,Login and two devices,Log errors of delete my account and data,Cloudflare (serverless),Error appears in logs without personal data,Not started
+896,10 Login,Login and two devices,Automated test for delete my account and data,Cloudflare (serverless),Test fails when the protection is removed,Not started
+897,11 Sync,Phone and laptop sync,Design live connection,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+898,11 Sync,Phone and laptop sync,Build live connection,Cloudflare (serverless),Works from laptop and phone,Not started
+899,11 Sync,Phone and laptop sync,Block misuse of live connection,Cloudflare (serverless),Another user cannot read or change it,Not started
+900,11 Sync,Phone and laptop sync,Rate limit live connection,Cloudflare (serverless),Repeated calls are refused,Not started
+901,11 Sync,Phone and laptop sync,Handle network loss in live connection,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+902,11 Sync,Phone and laptop sync,Check free-tier use of live connection,Cloudflare (serverless),Usage per user measured and written down,Not started
+903,11 Sync,Phone and laptop sync,Log errors of live connection,Cloudflare (serverless),Error appears in logs without personal data,Not started
+904,11 Sync,Phone and laptop sync,Automated test for live connection,Cloudflare (serverless),Test fails when the protection is removed,Not started
+905,11 Sync,Phone and laptop sync,Design change list per object,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+906,11 Sync,Phone and laptop sync,Build change list per object,Cloudflare (serverless),Works from laptop and phone,Not started
+907,11 Sync,Phone and laptop sync,Block misuse of change list per object,Cloudflare (serverless),Another user cannot read or change it,Not started
+908,11 Sync,Phone and laptop sync,Rate limit change list per object,Cloudflare (serverless),Repeated calls are refused,Not started
+909,11 Sync,Phone and laptop sync,Handle network loss in change list per object,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+910,11 Sync,Phone and laptop sync,Check free-tier use of change list per object,Cloudflare (serverless),Usage per user measured and written down,Not started
+911,11 Sync,Phone and laptop sync,Log errors of change list per object,Cloudflare (serverless),Error appears in logs without personal data,Not started
+912,11 Sync,Phone and laptop sync,Automated test for change list per object,Cloudflare (serverless),Test fails when the protection is removed,Not started
+913,11 Sync,Phone and laptop sync,Design conflict: same item edited twice,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+914,11 Sync,Phone and laptop sync,Build conflict: same item edited twice,Cloudflare (serverless),Works from laptop and phone,Not started
+915,11 Sync,Phone and laptop sync,Block misuse of conflict: same item edited twice,Cloudflare (serverless),Another user cannot read or change it,Not started
+916,11 Sync,Phone and laptop sync,Rate limit conflict: same item edited twice,Cloudflare (serverless),Repeated calls are refused,Not started
+917,11 Sync,Phone and laptop sync,Handle network loss in conflict: same item edited twice,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+918,11 Sync,Phone and laptop sync,Check free-tier use of conflict: same item edited twice,Cloudflare (serverless),Usage per user measured and written down,Not started
+919,11 Sync,Phone and laptop sync,Log errors of conflict: same item edited twice,Cloudflare (serverless),Error appears in logs without personal data,Not started
+920,11 Sync,Phone and laptop sync,Automated test for conflict: same item edited twice,Cloudflare (serverless),Test fails when the protection is removed,Not started
+921,11 Sync,Phone and laptop sync,Design offline changes queue,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+922,11 Sync,Phone and laptop sync,Build offline changes queue,Cloudflare (serverless),Works from laptop and phone,Not started
+923,11 Sync,Phone and laptop sync,Block misuse of offline changes queue,Cloudflare (serverless),Another user cannot read or change it,Not started
+924,11 Sync,Phone and laptop sync,Rate limit offline changes queue,Cloudflare (serverless),Repeated calls are refused,Not started
+925,11 Sync,Phone and laptop sync,Handle network loss in offline changes queue,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+926,11 Sync,Phone and laptop sync,Check free-tier use of offline changes queue,Cloudflare (serverless),Usage per user measured and written down,Not started
+927,11 Sync,Phone and laptop sync,Log errors of offline changes queue,Cloudflare (serverless),Error appears in logs without personal data,Not started
+928,11 Sync,Phone and laptop sync,Automated test for offline changes queue,Cloudflare (serverless),Test fails when the protection is removed,Not started
+929,11 Sync,Phone and laptop sync,Design first load on a second device,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+930,11 Sync,Phone and laptop sync,Build first load on a second device,Cloudflare (serverless),Works from laptop and phone,Not started
+931,11 Sync,Phone and laptop sync,Block misuse of first load on a second device,Cloudflare (serverless),Another user cannot read or change it,Not started
+932,11 Sync,Phone and laptop sync,Rate limit first load on a second device,Cloudflare (serverless),Repeated calls are refused,Not started
+933,11 Sync,Phone and laptop sync,Handle network loss in first load on a second device,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+934,11 Sync,Phone and laptop sync,Check free-tier use of first load on a second device,Cloudflare (serverless),Usage per user measured and written down,Not started
+935,11 Sync,Phone and laptop sync,Log errors of first load on a second device,Cloudflare (serverless),Error appears in logs without personal data,Not started
+936,11 Sync,Phone and laptop sync,Automated test for first load on a second device,Cloudflare (serverless),Test fails when the protection is removed,Not started
+937,11 Sync,Phone and laptop sync,Design photo sync,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+938,11 Sync,Phone and laptop sync,Build photo sync,Cloudflare (serverless),Works from laptop and phone,Not started
+939,11 Sync,Phone and laptop sync,Block misuse of photo sync,Cloudflare (serverless),Another user cannot read or change it,Not started
+940,11 Sync,Phone and laptop sync,Rate limit photo sync,Cloudflare (serverless),Repeated calls are refused,Not started
+941,11 Sync,Phone and laptop sync,Handle network loss in photo sync,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+942,11 Sync,Phone and laptop sync,Check free-tier use of photo sync,Cloudflare (serverless),Usage per user measured and written down,Not started
+943,11 Sync,Phone and laptop sync,Log errors of photo sync,Cloudflare (serverless),Error appears in logs without personal data,Not started
+944,11 Sync,Phone and laptop sync,Automated test for photo sync,Cloudflare (serverless),Test fails when the protection is removed,Not started
+945,11 Sync,Phone and laptop sync,Design sync status sign,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+946,11 Sync,Phone and laptop sync,Build sync status sign,Cloudflare (serverless),Works from laptop and phone,Not started
+947,11 Sync,Phone and laptop sync,Block misuse of sync status sign,Cloudflare (serverless),Another user cannot read or change it,Not started
+948,11 Sync,Phone and laptop sync,Rate limit sync status sign,Cloudflare (serverless),Repeated calls are refused,Not started
+949,11 Sync,Phone and laptop sync,Handle network loss in sync status sign,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+950,11 Sync,Phone and laptop sync,Check free-tier use of sync status sign,Cloudflare (serverless),Usage per user measured and written down,Not started
+951,11 Sync,Phone and laptop sync,Log errors of sync status sign,Cloudflare (serverless),Error appears in logs without personal data,Not started
+952,11 Sync,Phone and laptop sync,Automated test for sync status sign,Cloudflare (serverless),Test fails when the protection is removed,Not started
+953,11 Sync,Phone and laptop sync,Design storage per user limit,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+954,11 Sync,Phone and laptop sync,Build storage per user limit,Cloudflare (serverless),Works from laptop and phone,Not started
+955,11 Sync,Phone and laptop sync,Block misuse of storage per user limit,Cloudflare (serverless),Another user cannot read or change it,Not started
+956,11 Sync,Phone and laptop sync,Rate limit storage per user limit,Cloudflare (serverless),Repeated calls are refused,Not started
+957,11 Sync,Phone and laptop sync,Handle network loss in storage per user limit,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+958,11 Sync,Phone and laptop sync,Check free-tier use of storage per user limit,Cloudflare (serverless),Usage per user measured and written down,Not started
+959,11 Sync,Phone and laptop sync,Log errors of storage per user limit,Cloudflare (serverless),Error appears in logs without personal data,Not started
+960,11 Sync,Phone and laptop sync,Automated test for storage per user limit,Cloudflare (serverless),Test fails when the protection is removed,Not started
+961,12 Payment,Payment and packs,Design pack list and price,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+962,12 Payment,Payment and packs,Build pack list and price,Cloudflare (serverless),Works from laptop and phone,Not started
+963,12 Payment,Payment and packs,Block misuse of pack list and price,Cloudflare (serverless),Another user cannot read or change it,Not started
+964,12 Payment,Payment and packs,Rate limit pack list and price,Cloudflare (serverless),Repeated calls are refused,Not started
+965,12 Payment,Payment and packs,Handle network loss in pack list and price,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+966,12 Payment,Payment and packs,Check free-tier use of pack list and price,Cloudflare (serverless),Usage per user measured and written down,Not started
+967,12 Payment,Payment and packs,Log errors of pack list and price,Cloudflare (serverless),Error appears in logs without personal data,Not started
+968,12 Payment,Payment and packs,Automated test for pack list and price,Cloudflare (serverless),Test fails when the protection is removed,Not started
+969,12 Payment,Payment and packs,"Design payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+970,12 Payment,Payment and packs,"Build payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Works from laptop and phone,Not started
+971,12 Payment,Payment and packs,"Block misuse of payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Another user cannot read or change it,Not started
+972,12 Payment,Payment and packs,"Rate limit payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Repeated calls are refused,Not started
+973,12 Payment,Payment and packs,"Handle network loss in payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+974,12 Payment,Payment and packs,"Check free-tier use of payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Usage per user measured and written down,Not started
+975,12 Payment,Payment and packs,"Log errors of payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Error appears in logs without personal data,Not started
+976,12 Payment,Payment and packs,"Automated test for payment through Moneypenny, IT Services, Razorpay",Cloudflare (serverless),Test fails when the protection is removed,Not started
+977,12 Payment,Payment and packs,Design payment confirmation from gateway,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+978,12 Payment,Payment and packs,Build payment confirmation from gateway,Cloudflare (serverless),Works from laptop and phone,Not started
+979,12 Payment,Payment and packs,Block misuse of payment confirmation from gateway,Cloudflare (serverless),Another user cannot read or change it,Not started
+980,12 Payment,Payment and packs,Rate limit payment confirmation from gateway,Cloudflare (serverless),Repeated calls are refused,Not started
+981,12 Payment,Payment and packs,Handle network loss in payment confirmation from gateway,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+982,12 Payment,Payment and packs,Check free-tier use of payment confirmation from gateway,Cloudflare (serverless),Usage per user measured and written down,Not started
+983,12 Payment,Payment and packs,Log errors of payment confirmation from gateway,Cloudflare (serverless),Error appears in logs without personal data,Not started
+984,12 Payment,Payment and packs,Automated test for payment confirmation from gateway,Cloudflare (serverless),Test fails when the protection is removed,Not started
+985,12 Payment,Payment and packs,Design unlock after payment,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+986,12 Payment,Payment and packs,Build unlock after payment,Cloudflare (serverless),Works from laptop and phone,Not started
+987,12 Payment,Payment and packs,Block misuse of unlock after payment,Cloudflare (serverless),Another user cannot read or change it,Not started
+988,12 Payment,Payment and packs,Rate limit unlock after payment,Cloudflare (serverless),Repeated calls are refused,Not started
+989,12 Payment,Payment and packs,Handle network loss in unlock after payment,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+990,12 Payment,Payment and packs,Check free-tier use of unlock after payment,Cloudflare (serverless),Usage per user measured and written down,Not started
+991,12 Payment,Payment and packs,Log errors of unlock after payment,Cloudflare (serverless),Error appears in logs without personal data,Not started
+992,12 Payment,Payment and packs,Automated test for unlock after payment,Cloudflare (serverless),Test fails when the protection is removed,Not started
+993,12 Payment,Payment and packs,Design project count in a pack,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+994,12 Payment,Payment and packs,Build project count in a pack,Cloudflare (serverless),Works from laptop and phone,Not started
+995,12 Payment,Payment and packs,Block misuse of project count in a pack,Cloudflare (serverless),Another user cannot read or change it,Not started
+996,12 Payment,Payment and packs,Rate limit project count in a pack,Cloudflare (serverless),Repeated calls are refused,Not started
+997,12 Payment,Payment and packs,Handle network loss in project count in a pack,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+998,12 Payment,Payment and packs,Check free-tier use of project count in a pack,Cloudflare (serverless),Usage per user measured and written down,Not started
+999,12 Payment,Payment and packs,Log errors of project count in a pack,Cloudflare (serverless),Error appears in logs without personal data,Not started
+1000,12 Payment,Payment and packs,Automated test for project count in a pack,Cloudflare (serverless),Test fails when the protection is removed,Not started
+1001,12 Payment,Payment and packs,Design invoice,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+1002,12 Payment,Payment and packs,Build invoice,Cloudflare (serverless),Works from laptop and phone,Not started
+1003,12 Payment,Payment and packs,Block misuse of invoice,Cloudflare (serverless),Another user cannot read or change it,Not started
+1004,12 Payment,Payment and packs,Rate limit invoice,Cloudflare (serverless),Repeated calls are refused,Not started
+1005,12 Payment,Payment and packs,Handle network loss in invoice,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+1006,12 Payment,Payment and packs,Check free-tier use of invoice,Cloudflare (serverless),Usage per user measured and written down,Not started
+1007,12 Payment,Payment and packs,Log errors of invoice,Cloudflare (serverless),Error appears in logs without personal data,Not started
+1008,12 Payment,Payment and packs,Automated test for invoice,Cloudflare (serverless),Test fails when the protection is removed,Not started
+1009,12 Payment,Payment and packs,Design failed payment,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+1010,12 Payment,Payment and packs,Build failed payment,Cloudflare (serverless),Works from laptop and phone,Not started
+1011,12 Payment,Payment and packs,Block misuse of failed payment,Cloudflare (serverless),Another user cannot read or change it,Not started
+1012,12 Payment,Payment and packs,Rate limit failed payment,Cloudflare (serverless),Repeated calls are refused,Not started
+1013,12 Payment,Payment and packs,Handle network loss in failed payment,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+1014,12 Payment,Payment and packs,Check free-tier use of failed payment,Cloudflare (serverless),Usage per user measured and written down,Not started
+1015,12 Payment,Payment and packs,Log errors of failed payment,Cloudflare (serverless),Error appears in logs without personal data,Not started
+1016,12 Payment,Payment and packs,Automated test for failed payment,Cloudflare (serverless),Test fails when the protection is removed,Not started
+1017,12 Payment,Payment and packs,Design credit on cancellation,Cloudflare (serverless),Data stored is listed; nothing more than needed,Not started
+1018,12 Payment,Payment and packs,Build credit on cancellation,Cloudflare (serverless),Works from laptop and phone,Not started
+1019,12 Payment,Payment and packs,Block misuse of credit on cancellation,Cloudflare (serverless),Another user cannot read or change it,Not started
+1020,12 Payment,Payment and packs,Rate limit credit on cancellation,Cloudflare (serverless),Repeated calls are refused,Not started
+1021,12 Payment,Payment and packs,Handle network loss in credit on cancellation,Cloudflare (serverless),Retries; no duplicate and no loss,Not started
+1022,12 Payment,Payment and packs,Check free-tier use of credit on cancellation,Cloudflare (serverless),Usage per user measured and written down,Not started
+1023,12 Payment,Payment and packs,Log errors of credit on cancellation,Cloudflare (serverless),Error appears in logs without personal data,Not started
+1024,12 Payment,Payment and packs,Automated test for credit on cancellation,Cloudflare (serverless),Test fails when the protection is removed,Not started
+1025,13 Report,Report,Write the rule for PDF made in the browser,User browser,Rule written in one page with an example; owner agrees,Not started
+1026,13 Report,Report,Build PDF made in the browser,User browser,Works with mouse on laptop,Not started
+1027,13 Report,Report,Make touch work for PDF made in the browser,User browser,Works with one finger on a real phone,Not started
+1028,13 Report,Report,Add undo and redo for PDF made in the browser,User browser,Undo returns the exact earlier drawing,Not started
+1029,13 Report,Report,Handle wrong input in PDF made in the browser,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1030,13 Report,Report,Save and reload PDF made in the browser,User browser,"Close the browser, reopen: same result",Not started
+1031,13 Report,Report,Sync PDF made in the browser,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1032,13 Report,Report,Automated test for PDF made in the browser,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1033,13 Report,Report,Write the rule for plan with chakra page,User browser,Rule written in one page with an example; owner agrees,Not started
+1034,13 Report,Report,Build plan with chakra page,User browser,Works with mouse on laptop,Not started
+1035,13 Report,Report,Make touch work for plan with chakra page,User browser,Works with one finger on a real phone,Not started
+1036,13 Report,Report,Add undo and redo for plan with chakra page,User browser,Undo returns the exact earlier drawing,Not started
+1037,13 Report,Report,Handle wrong input in plan with chakra page,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1038,13 Report,Report,Save and reload plan with chakra page,User browser,"Close the browser, reopen: same result",Not started
+1039,13 Report,Report,Sync plan with chakra page,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1040,13 Report,Report,Automated test for plan with chakra page,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1041,13 Report,Report,Write the rule for findings table page,User browser,Rule written in one page with an example; owner agrees,Not started
+1042,13 Report,Report,Build findings table page,User browser,Works with mouse on laptop,Not started
+1043,13 Report,Report,Make touch work for findings table page,User browser,Works with one finger on a real phone,Not started
+1044,13 Report,Report,Add undo and redo for findings table page,User browser,Undo returns the exact earlier drawing,Not started
+1045,13 Report,Report,Handle wrong input in findings table page,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1046,13 Report,Report,Save and reload findings table page,User browser,"Close the browser, reopen: same result",Not started
+1047,13 Report,Report,Sync findings table page,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1048,13 Report,Report,Automated test for findings table page,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1049,13 Report,Report,Write the rule for photos page,User browser,Rule written in one page with an example; owner agrees,Not started
+1050,13 Report,Report,Build photos page,User browser,Works with mouse on laptop,Not started
+1051,13 Report,Report,Make touch work for photos page,User browser,Works with one finger on a real phone,Not started
+1052,13 Report,Report,Add undo and redo for photos page,User browser,Undo returns the exact earlier drawing,Not started
+1053,13 Report,Report,Handle wrong input in photos page,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1054,13 Report,Report,Save and reload photos page,User browser,"Close the browser, reopen: same result",Not started
+1055,13 Report,Report,Sync photos page,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1056,13 Report,Report,Automated test for photos page,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1057,13 Report,Report,Write the rule for expert name and signature,User browser,Rule written in one page with an example; owner agrees,Not started
+1058,13 Report,Report,Build expert name and signature,User browser,Works with mouse on laptop,Not started
+1059,13 Report,Report,Make touch work for expert name and signature,User browser,Works with one finger on a real phone,Not started
+1060,13 Report,Report,Add undo and redo for expert name and signature,User browser,Undo returns the exact earlier drawing,Not started
+1061,13 Report,Report,Handle wrong input in expert name and signature,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1062,13 Report,Report,Save and reload expert name and signature,User browser,"Close the browser, reopen: same result",Not started
+1063,13 Report,Report,Sync expert name and signature,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1064,13 Report,Report,Automated test for expert name and signature,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1065,13 Report,Report,Write the rule for print layout,User browser,Rule written in one page with an example; owner agrees,Not started
+1066,13 Report,Report,Build print layout,User browser,Works with mouse on laptop,Not started
+1067,13 Report,Report,Make touch work for print layout,User browser,Works with one finger on a real phone,Not started
+1068,13 Report,Report,Add undo and redo for print layout,User browser,Undo returns the exact earlier drawing,Not started
+1069,13 Report,Report,Handle wrong input in print layout,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1070,13 Report,Report,Save and reload print layout,User browser,"Close the browser, reopen: same result",Not started
+1071,13 Report,Report,Sync print layout,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1072,13 Report,Report,Automated test for print layout,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1073,13 Report,Report,Write the rule for share the PDF,User browser,Rule written in one page with an example; owner agrees,Not started
+1074,13 Report,Report,Build share the PDF,User browser,Works with mouse on laptop,Not started
+1075,13 Report,Report,Make touch work for share the PDF,User browser,Works with one finger on a real phone,Not started
+1076,13 Report,Report,Add undo and redo for share the PDF,User browser,Undo returns the exact earlier drawing,Not started
+1077,13 Report,Report,Handle wrong input in share the PDF,User browser,"Empty, huge, negative and text values are refused politely",Not started
+1078,13 Report,Report,Save and reload share the PDF,User browser,"Close the browser, reopen: same result",Not started
+1079,13 Report,Report,Sync share the PDF,User browser,"Change on phone appears on laptop, and the reverse",Not started
+1080,13 Report,Report,Automated test for share the PDF,User browser,"Test fails when the feature is broken, passes when fixed",Not started
+1081,14 Words,Pages and words,Write words for home page,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1082,14 Words,Pages and words,Show home page,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1083,14 Words,Pages and words,Review home page,User browser (phone and laptop),Owner approves,Not started
+1084,14 Words,Pages and words,Proof-read home page,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1085,14 Words,Pages and words,Write words for free and paid table,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1086,14 Words,Pages and words,Show free and paid table,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1087,14 Words,Pages and words,Review free and paid table,User browser (phone and laptop),Owner approves,Not started
+1088,14 Words,Pages and words,Proof-read free and paid table,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1089,14 Words,Pages and words,Write words for button words on each of 10 steps,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1090,14 Words,Pages and words,Show button words on each of 10 steps,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1091,14 Words,Pages and words,Review button words on each of 10 steps,User browser (phone and laptop),Owner approves,Not started
+1092,14 Words,Pages and words,Proof-read button words on each of 10 steps,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1093,14 Words,Pages and words,Write words for error messages,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1094,14 Words,Pages and words,Show error messages,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1095,14 Words,Pages and words,Review error messages,User browser (phone and laptop),Owner approves,Not started
+1096,14 Words,Pages and words,Proof-read error messages,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1097,14 Words,Pages and words,Write words for empty screens,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1098,14 Words,Pages and words,Show empty screens,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1099,14 Words,Pages and words,Review empty screens,User browser (phone and laptop),Owner approves,Not started
+1100,14 Words,Pages and words,Proof-read empty screens,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1101,14 Words,Pages and words,Write words for help for step 1,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1102,14 Words,Pages and words,Show help for step 1,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1103,14 Words,Pages and words,Review help for step 1,User browser (phone and laptop),Owner approves,Not started
+1104,14 Words,Pages and words,Proof-read help for step 1,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1105,14 Words,Pages and words,Write words for help for step 2,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1106,14 Words,Pages and words,Show help for step 2,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1107,14 Words,Pages and words,Review help for step 2,User browser (phone and laptop),Owner approves,Not started
+1108,14 Words,Pages and words,Proof-read help for step 2,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1109,14 Words,Pages and words,Write words for help for step 3,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1110,14 Words,Pages and words,Show help for step 3,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1111,14 Words,Pages and words,Review help for step 3,User browser (phone and laptop),Owner approves,Not started
+1112,14 Words,Pages and words,Proof-read help for step 3,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1113,14 Words,Pages and words,Write words for help for step 5,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1114,14 Words,Pages and words,Show help for step 5,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1115,14 Words,Pages and words,Review help for step 5,User browser (phone and laptop),Owner approves,Not started
+1116,14 Words,Pages and words,Proof-read help for step 5,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1117,14 Words,Pages and words,Write words for help for step 6,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1118,14 Words,Pages and words,Show help for step 6,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1119,14 Words,Pages and words,Review help for step 6,User browser (phone and laptop),Owner approves,Not started
+1120,14 Words,Pages and words,Proof-read help for step 6,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1121,14 Words,Pages and words,Write words for terms page,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1122,14 Words,Pages and words,Show terms page,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1123,14 Words,Pages and words,Review terms page,User browser (phone and laptop),Owner approves,Not started
+1124,14 Words,Pages and words,Proof-read terms page,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1125,14 Words,Pages and words,Write words for privacy page,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1126,14 Words,Pages and words,Show privacy page,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1127,14 Words,Pages and words,Review privacy page,User browser (phone and laptop),Owner approves,Not started
+1128,14 Words,Pages and words,Proof-read privacy page,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1129,14 Words,Pages and words,Write words for refund and credit page,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1130,14 Words,Pages and words,Show refund and credit page,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1131,14 Words,Pages and words,Review refund and credit page,User browser (phone and laptop),Owner approves,Not started
+1132,14 Words,Pages and words,Proof-read refund and credit page,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1133,14 Words,Pages and words,Write words for contact page,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1134,14 Words,Pages and words,Show contact page,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1135,14 Words,Pages and words,Review contact page,User browser (phone and laptop),Owner approves,Not started
+1136,14 Words,Pages and words,Proof-read contact page,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1137,14 Words,Pages and words,Write words for payment screen,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1138,14 Words,Pages and words,Show payment screen,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1139,14 Words,Pages and words,Review payment screen,User browser (phone and laptop),Owner approves,Not started
+1140,14 Words,Pages and words,Proof-read payment screen,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1141,14 Words,Pages and words,Write words for login screen,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1142,14 Words,Pages and words,Show login screen,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1143,14 Words,Pages and words,Review login screen,User browser (phone and laptop),Owner approves,Not started
+1144,14 Words,Pages and words,Proof-read login screen,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1145,14 Words,Pages and words,Write words for report disclaimer,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1146,14 Words,Pages and words,Show report disclaimer,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1147,14 Words,Pages and words,Review report disclaimer,User browser (phone and laptop),Owner approves,Not started
+1148,14 Words,Pages and words,Proof-read report disclaimer,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1149,14 Words,Pages and words,Write words for sync messages,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1150,14 Words,Pages and words,Show sync messages,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1151,14 Words,Pages and words,Review sync messages,User browser (phone and laptop),Owner approves,Not started
+1152,14 Words,Pages and words,Proof-read sync messages,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1153,14 Words,Pages and words,Write words for device-limit message,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1154,14 Words,Pages and words,Show device-limit message,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1155,14 Words,Pages and words,Review device-limit message,User browser (phone and laptop),Owner approves,Not started
+1156,14 Words,Pages and words,Proof-read device-limit message,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1157,14 Words,Pages and words,Write words for email with code,User browser (phone and laptop),"Simple English, polite, no fear or promise",Not started
+1158,14 Words,Pages and words,Show email with code,User browser (phone and laptop),Readable on a 360 px wide phone,Not started
+1159,14 Words,Pages and words,Review email with code,User browser (phone and laptop),Owner approves,Not started
+1160,14 Words,Pages and words,Proof-read email with code,User browser (phone and laptop),No spelling error; units and prices correct,Not started
+1161,15 Devices,Final device checks,Write the rule for Android Chrome low-cost phone,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1162,15 Devices,Final device checks,Build Android Chrome low-cost phone,User browser (phone and laptop),Works with mouse on laptop,Not started
+1163,15 Devices,Final device checks,Make touch work for Android Chrome low-cost phone,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1164,15 Devices,Final device checks,Add undo and redo for Android Chrome low-cost phone,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1165,15 Devices,Final device checks,Handle wrong input in Android Chrome low-cost phone,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1166,15 Devices,Final device checks,Save and reload Android Chrome low-cost phone,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1167,15 Devices,Final device checks,Sync Android Chrome low-cost phone,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1168,15 Devices,Final device checks,Automated test for Android Chrome low-cost phone,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1169,15 Devices,Final device checks,Write the rule for Android Chrome recent phone,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1170,15 Devices,Final device checks,Build Android Chrome recent phone,User browser (phone and laptop),Works with mouse on laptop,Not started
+1171,15 Devices,Final device checks,Make touch work for Android Chrome recent phone,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1172,15 Devices,Final device checks,Add undo and redo for Android Chrome recent phone,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1173,15 Devices,Final device checks,Handle wrong input in Android Chrome recent phone,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1174,15 Devices,Final device checks,Save and reload Android Chrome recent phone,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1175,15 Devices,Final device checks,Sync Android Chrome recent phone,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1176,15 Devices,Final device checks,Automated test for Android Chrome recent phone,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1177,15 Devices,Final device checks,Write the rule for iPhone Safari,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1178,15 Devices,Final device checks,Build iPhone Safari,User browser (phone and laptop),Works with mouse on laptop,Not started
+1179,15 Devices,Final device checks,Make touch work for iPhone Safari,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1180,15 Devices,Final device checks,Add undo and redo for iPhone Safari,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1181,15 Devices,Final device checks,Handle wrong input in iPhone Safari,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1182,15 Devices,Final device checks,Save and reload iPhone Safari,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1183,15 Devices,Final device checks,Sync iPhone Safari,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1184,15 Devices,Final device checks,Automated test for iPhone Safari,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1185,15 Devices,Final device checks,Write the rule for Windows Chrome,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1186,15 Devices,Final device checks,Build Windows Chrome,User browser (phone and laptop),Works with mouse on laptop,Not started
+1187,15 Devices,Final device checks,Make touch work for Windows Chrome,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1188,15 Devices,Final device checks,Add undo and redo for Windows Chrome,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1189,15 Devices,Final device checks,Handle wrong input in Windows Chrome,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1190,15 Devices,Final device checks,Save and reload Windows Chrome,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1191,15 Devices,Final device checks,Sync Windows Chrome,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1192,15 Devices,Final device checks,Automated test for Windows Chrome,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1193,15 Devices,Final device checks,Write the rule for Windows Edge,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1194,15 Devices,Final device checks,Build Windows Edge,User browser (phone and laptop),Works with mouse on laptop,Not started
+1195,15 Devices,Final device checks,Make touch work for Windows Edge,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1196,15 Devices,Final device checks,Add undo and redo for Windows Edge,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1197,15 Devices,Final device checks,Handle wrong input in Windows Edge,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1198,15 Devices,Final device checks,Save and reload Windows Edge,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1199,15 Devices,Final device checks,Sync Windows Edge,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1200,15 Devices,Final device checks,Automated test for Windows Edge,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1201,15 Devices,Final device checks,Write the rule for Mac Safari,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1202,15 Devices,Final device checks,Build Mac Safari,User browser (phone and laptop),Works with mouse on laptop,Not started
+1203,15 Devices,Final device checks,Make touch work for Mac Safari,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1204,15 Devices,Final device checks,Add undo and redo for Mac Safari,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1205,15 Devices,Final device checks,Handle wrong input in Mac Safari,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1206,15 Devices,Final device checks,Save and reload Mac Safari,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1207,15 Devices,Final device checks,Sync Mac Safari,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1208,15 Devices,Final device checks,Automated test for Mac Safari,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1209,15 Devices,Final device checks,Write the rule for slow 3G network,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1210,15 Devices,Final device checks,Build slow 3G network,User browser (phone and laptop),Works with mouse on laptop,Not started
+1211,15 Devices,Final device checks,Make touch work for slow 3G network,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1212,15 Devices,Final device checks,Add undo and redo for slow 3G network,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1213,15 Devices,Final device checks,Handle wrong input in slow 3G network,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1214,15 Devices,Final device checks,Save and reload slow 3G network,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1215,15 Devices,Final device checks,Sync slow 3G network,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1216,15 Devices,Final device checks,Automated test for slow 3G network,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1217,15 Devices,Final device checks,Write the rule for full journey free user,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1218,15 Devices,Final device checks,Build full journey free user,User browser (phone and laptop),Works with mouse on laptop,Not started
+1219,15 Devices,Final device checks,Make touch work for full journey free user,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1220,15 Devices,Final device checks,Add undo and redo for full journey free user,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1221,15 Devices,Final device checks,Handle wrong input in full journey free user,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1222,15 Devices,Final device checks,Save and reload full journey free user,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1223,15 Devices,Final device checks,Sync full journey free user,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1224,15 Devices,Final device checks,Automated test for full journey free user,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1225,15 Devices,Final device checks,Write the rule for full journey paid user,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1226,15 Devices,Final device checks,Build full journey paid user,User browser (phone and laptop),Works with mouse on laptop,Not started
+1227,15 Devices,Final device checks,Make touch work for full journey paid user,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1228,15 Devices,Final device checks,Add undo and redo for full journey paid user,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1229,15 Devices,Final device checks,Handle wrong input in full journey paid user,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1230,15 Devices,Final device checks,Save and reload full journey paid user,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1231,15 Devices,Final device checks,Sync full journey paid user,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1232,15 Devices,Final device checks,Automated test for full journey paid user,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
+1233,15 Devices,Final device checks,Write the rule for full journey on two devices together,User browser (phone and laptop),Rule written in one page with an example; owner agrees,Not started
+1234,15 Devices,Final device checks,Build full journey on two devices together,User browser (phone and laptop),Works with mouse on laptop,Not started
+1235,15 Devices,Final device checks,Make touch work for full journey on two devices together,User browser (phone and laptop),Works with one finger on a real phone,Not started
+1236,15 Devices,Final device checks,Add undo and redo for full journey on two devices together,User browser (phone and laptop),Undo returns the exact earlier drawing,Not started
+1237,15 Devices,Final device checks,Handle wrong input in full journey on two devices together,User browser (phone and laptop),"Empty, huge, negative and text values are refused politely",Not started
+1238,15 Devices,Final device checks,Save and reload full journey on two devices together,User browser (phone and laptop),"Close the browser, reopen: same result",Not started
+1239,15 Devices,Final device checks,Sync full journey on two devices together,User browser (phone and laptop),"Change on phone appears on laptop, and the reverse",Not started
+1240,15 Devices,Final device checks,Automated test for full journey on two devices together,User browser (phone and laptop),"Test fails when the feature is broken, passes when fixed",Not started
