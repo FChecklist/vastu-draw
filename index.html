@@ -69,7 +69,7 @@ button.pal{cursor:grab;touch-action:none;user-select:none}
 </style>
 </head>
 <body>
-<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.2.0: saved on this device</span><span class="file">Sample House.draw</span></header>
+<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.3.0: saved on this device</span><span class="file">Sample House.draw</span></header>
 <div id="journey"></div>
 <nav id="steps"></nav>
 <main>
@@ -158,7 +158,7 @@ const act=(label,msg)=>`<button data-msg="${msg}">${label}</button>`;
 function render(){
  const st=$("#stage");let stage="",panel="";
  if(step===0){
-  stage=`<div class="drop"><h2>Add your plan</h2><p class="hint">House, plot, factory or any layout</p><div class="row" style="justify-content:center"><button class="primary" data-go="1">📷 Take photo</button><button class="primary" data-go="1">⬆ Upload file</button><button data-go="1" data-hand="1">✎ Draw by hand</button></div><p class="hint" style="margin-top:16px">JPG · PNG · PDF · DXF</p></div>`;
+  stage=`<div class="drop"><h2>Add your plan</h2><p class="hint">House, plot, factory or any layout</p><div class="row" style="justify-content:center"><button class="primary" data-go="1">📷 Take photo</button><button class="primary" data-go="1">⬆ Upload file</button><button data-go="1" data-hand="1">✎ Draw by hand</button></div><p class="hint" style="margin-top:16px">JPG · PNG · PDF · DXF</p><p><a href="draw.html"><b>✎ Draw my own plan (new)</b></a></p></div>`;
   panel=head("Upload","Click a photo of the drawing or upload the file.")+`<label>Project name</label><input value="Sample House"><label>Type</label><select><option>House</option><option>Plot</option><option>Factory</option><option>Office</option></select><label>My drawings</label><table><tr><td>Sample House.draw</td><td>Today</td></tr><tr><td>Factory shed.draw</td><td>Last week</td></tr></table>`;
  }else if(step===1&&tool==="Hand draw"){
   stage=sketchView();

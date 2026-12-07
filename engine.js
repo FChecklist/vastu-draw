@@ -1,0 +1,174 @@
+/* Vastu Draw drawing engine: plain geometry, no screen code. Used by draw.html and engine.test.js */
+(function (g) {
+  const EPS = 1e-6;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const empty = () => ({ next: 1, nodes: [], walls: [], names: [] });
+  const node = (p, id) => p.nodes.find(n => n.id === id);
+
+  /* closest point on the segment ab to q, with its position t from 0 to 1 */
+  function onSegment(q, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / L)) : 0;
+    return { x: a.x + t * dx, y: a.y + t * dy, t };
+  }
+  /* where two segments cross, away from their ends */
+  function cross(a, b, c, d) {
+    const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
+    const den = r.x * s.y - r.y * s.x;
+    if (Math.abs(den) < EPS) return null;
+    const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den, u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / den;
+    return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999 ? { x: a.x + t * r.x, y: a.y + t * r.y } : null;
+  }
+  function addNode(p, q) { const n = { id: p.next++, x: q.x, y: q.y }; p.nodes.push(n); return n; }
+  const joined = (p, a, b) => p.walls.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a));
+  function link(p, a, b) { if (a !== b && !joined(p, a, b)) p.walls.push({ id: p.next++, a, b }); }
+  function split(p, wall, n) { const end = wall.b; wall.b = n.id; link(p, n.id, end); }
+
+  /* the existing corner or wall point near q, else q itself */
+  function snap(p, q, tol) {
+    let best = null;
+    for (const n of p.nodes) { const d = dist(n, q); if (d <= tol && (!best || d < best.d)) best = { d, node: n }; }
+    if (best) return { x: best.node.x, y: best.node.y, node: best.node };
+    for (const w of p.walls) {
+      const h = onSegment(q, node(p, w.a), node(p, w.b)), d = dist(h, q);
+      if (d <= tol && (!best || d < best.d)) best = { d, wall: w, x: h.x, y: h.y };
+    }
+    return best ? { x: best.x, y: best.y, wall: best.wall } : { x: q.x, y: q.y };
+  }
+  /* nearly level or nearly upright lines become exactly so */
+  function straighten(from, to, degrees = 7) {
+    const a = Math.abs(Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI);
+    if (a < degrees || a > 180 - degrees) return { x: to.x, y: from.y };
+    if (Math.abs(a - 90) < degrees) return { x: from.x, y: to.y };
+    return { x: to.x, y: to.y };
+  }
+  function place(p, s) {
+    if (s.node) return s.node;
+    const n = addNode(p, s);
+    if (s.wall) split(p, s.wall, n);
+    return n;
+  }
+  /* closing a shape: nudge the last drawn corner so that the closing wall is straight too */
+  function squareUp(p, s, to) {
+    const mine = p.walls.filter(w => w.a === s.node.id || w.b === s.node.id);
+    if (mine.length !== 1) return;
+    const other = node(p, mine[0].a === s.node.id ? mine[0].b : mine[0].a), q = straighten(to, s.node);
+    if (q.x === to.x && s.node.x !== to.x && other.y === s.node.y) s.node.x = s.x = to.x;
+    else if (q.y === to.y && s.node.y !== to.y && other.x === s.node.x) s.node.y = s.y = to.y;
+  }
+  /* add a wall; it joins what it touches and is cut where it crosses */
+  function addWall(p, from, to, tol = 10) {
+    const s = snap(p, from, tol);
+    let end = snap(p, to, tol);
+    if (!end.node && !end.wall) end = snap(p, straighten(s, to), tol);
+    if (dist(s, end) < tol) return null;
+    if (s.node && end.node) squareUp(p, s, end.node);
+    const a = place(p, s);
+    if (end.wall) end = snap(p, end, tol); /* the first point may have cut that wall */
+    const b = place(p, end);
+    const hits = [];
+    for (const w of [...p.walls]) {
+      const x = cross(a, b, node(p, w.a), node(p, w.b));
+      if (x) { const n = addNode(p, x); split(p, w, n); hits.push(n); }
+    }
+    for (const n of p.nodes) {
+      if (n === a || n === b || hits.includes(n)) continue;
+      const h = onSegment(n, a, b);
+      if (h.t > 0.001 && h.t < 0.999 && dist(h, n) < 0.5) hits.push(n);
+    }
+    hits.sort((m, n) => dist(a, m) - dist(a, n));
+    const chain = [a, ...hits, b];
+    for (let i = 1; i < chain.length; i++) link(p, chain[i - 1].id, chain[i].id);
+    return b;
+  }
+  const tidy = p => { p.nodes = p.nodes.filter(n => p.walls.some(w => w.a === n.id || w.b === n.id)); };
+  function deleteWall(p, id) { p.walls = p.walls.filter(w => w.id !== id); tidy(p); }
+  /* move a corner; dropping it on another corner joins the two */
+  function moveNode(p, id, q) { const n = node(p, id); n.x = q.x; n.y = q.y; }
+  function mergeNode(p, id, tol = 10) {
+    const n = node(p, id), other = p.nodes.find(m => m !== n && dist(m, n) <= tol);
+    if (!other) return;
+    for (const w of p.walls) { if (w.a === id) w.a = other.id; if (w.b === id) w.b = other.id; }
+    const seen = new Set();
+    p.walls = p.walls.filter(w => { const k = Math.min(w.a, w.b) + ':' + Math.max(w.a, w.b); if (w.a === w.b || seen.has(k)) return false; seen.add(k); return true; });
+    tidy(p);
+  }
+
+  const signed = pts => pts.reduce((s, a, i) => { const b = pts[(i + 1) % pts.length]; return s + a.x * b.y - b.x * a.y; }, 0) / 2;
+  function centroid(pts) {
+    const A = signed(pts); let x = 0, y = 0;
+    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], k = a.x * b.y - b.x * a.y; x += (a.x + b.x) * k; y += (a.y + b.y) * k; });
+    return { x: x / (6 * A), y: y / (6 * A) };
+  }
+  function inside(q, pts) {
+    let c = false;
+    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; if ((a.y > q.y) !== (b.y > q.y) && q.x < a.x + (q.y - a.y) / (b.y - a.y) * (b.x - a.x)) c = !c; });
+    return c;
+  }
+  /* closed spaces: walk the walls keeping the room on one side */
+  function rooms(p) {
+    let walls = p.walls.slice(), changed = true;
+    while (changed) { /* a wall with a free end closes nothing */
+      const deg = {};
+      walls.forEach(w => { deg[w.a] = (deg[w.a] || 0) + 1; deg[w.b] = (deg[w.b] || 0) + 1; });
+      const kept = walls.filter(w => deg[w.a] > 1 && deg[w.b] > 1);
+      changed = kept.length !== walls.length; walls = kept;
+    }
+    const at = new Map(p.nodes.map(n => [n.id, n])), next = {}, group = {};
+    const root = i => (group[i] === i ? i : (group[i] = root(group[i])));
+    walls.forEach(w => {
+      for (const [a, b] of [[w.a, w.b], [w.b, w.a]]) { (next[a] ||= []).push(b); if (group[a] === undefined) group[a] = a; }
+      group[root(w.a)] = root(w.b);
+    });
+    const ang = (a, b) => Math.atan2(at.get(b).y - at.get(a).y, at.get(b).x - at.get(a).x);
+    for (const a in next) next[a].sort((m, n) => ang(+a, m) - ang(+a, n));
+    const used = new Set(), faces = [];
+    for (const key in next) for (const first of next[key]) {
+      let a = +key, b = first; const ids = [];
+      while (!used.has(a + '>' + b)) {
+        used.add(a + '>' + b); ids.push(a);
+        const l = next[b], c = l[(l.indexOf(a) - 1 + l.length) % l.length];
+        a = b; b = c;
+      }
+      if (ids.length < 3) continue;
+      const pts = ids.map(i => at.get(i));
+      if (signed(pts) > EPS) faces.push({ ids, pts, area: signed(pts), centre: centroid(pts), group: root(ids[0]) });
+    }
+    /* a separate loop drawn inside a room is a room inside a room */
+    for (const f of faces) f.within = faces.filter(o => o.group !== f.group && o.area > f.area && inside(f.pts[0], o.pts)).sort((x, y) => x.area - y.area)[0] || null;
+    for (const f of faces) f.net = f.area;
+    for (const f of faces) if (f.within && !faces.some(o => o !== f && o.group === f.group && o.within !== f.within)) f.within.net -= f.area;
+    for (const f of faces) {
+      const label = p.names.find(n => inside(n, f.pts) && !faces.some(o => o.within === f && inside(n, o.pts)));
+      f.name = label ? label.name : '';
+    }
+    return faces.sort((a, b) => a.centre.y - b.centre.y || a.centre.x - b.centre.x);
+  }
+  /* centre of gravity of the whole drawn floor */
+  function gravity(faces, skip = () => false) {
+    let A = 0, x = 0, y = 0;
+    for (const f of faces) {
+      if (skip(f)) continue;
+      if (f.within && !skip(f.within)) continue; /* already counted in the room around it */
+      A += f.area; x += f.centre.x * f.area; y += f.centre.y * f.area;
+    }
+    return A ? { x: x / A, y: y / A, area: A } : null;
+  }
+  function setName(p, face, name) {
+    p.names = p.names.filter(n => !inside(n, face.pts));
+    if (!name) return;
+    /* a point surely inside, even for an L-shaped room */
+    let q = face.centre;
+    if (!inside(q, face.pts)) {
+      const P = face.pts;
+      for (let i = 0; i < P.length && !inside(q, P); i++) {
+        const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length];
+        q = { x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3 };
+      }
+    }
+    p.names.push({ x: q.x, y: q.y, name });
+  }
+
+  const api = { empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
+  if (typeof module !== 'undefined') module.exports = api; else g.Engine = api;
+})(this);

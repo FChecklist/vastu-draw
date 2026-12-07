@@ -1,5 +1,17 @@
 # Version notes
 
+## 0.3.0 - 2026-12-07
+
+Drawing engine, first stage, on a new screen "My own plan".
+
+- Draw, move, join and delete walls; straight lines and corners snap
+- Rooms found from closed walls; name them; areas
+- Trace over a photo; set one real length
+- Centre of gravity, with balcony, courtyard, stairs, shaft, lift counted or not
+- Undo, redo, zoom, save on device, download and open
+
+Not yet: doors and windows, chakra and report on your own plan, PDF and CAD files, floors.
+
 ## 0.2.0 - 2026-12-07
 
 - Drawing saved on the device; download and open .draw files
