@@ -1,5 +1,19 @@
 # Version notes
 
+## 0.2.0 - 2026-12-07
+
+- Drawing saved on the device; download and open .draw files
+- Client name, concern and floor slope
+- Facing direction for stove, bed, study table, locker, temple and WC
+- Tanks, borewell, main gate and outside surroundings
+- Expert's own rule table and findings from it
+- North to one decimal; average of three compass readings
+- Report that can be printed or saved as PDF
+- Area chart gives no verdict until the expert chooses a rule
+- No dead ends when the centre is not confirmed; phone screens less crowded
+
+Not in this release: remedies.
+
 ## 0.1.1 - 2026-12-07
 
 Phone fixes after testing v0.1.0 on a OnePlus.

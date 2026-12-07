@@ -60,10 +60,16 @@ button.pal{cursor:grab;touch-action:none;user-select:none}
 #ztools button{font-size:12px;padding:4px 10px}
 /* phone: everything fits the screen, Back and Next always in sight */
 @media(max-width:760px){body{height:100vh;height:100dvh;min-height:0;overflow:hidden}header{padding:5px 10px}header b{font-size:14px}#journey{padding:3px 10px}#journey .ms,#journey .sub{display:none}#journey .bar{height:5px;margin:2px 0 0}nav{padding:4px 8px}nav button{padding:4px 10px}#viewbar{flex-wrap:nowrap!important;overflow-x:auto;padding:4px 8px!important}#viewbar button{white-space:nowrap;padding:4px 10px}main{flex:1;min-height:0}#stage{flex:none;flex-direction:column;height:auto;min-height:0;max-height:none;padding:3px;overflow:hidden}#stage svg{height:auto;max-height:54vh;max-height:54dvh}#ztools{position:static;align-self:flex-end;margin-top:3px}aside{flex:1;min-height:0}#panel{flex:1;min-height:0;overflow:auto;padding:8px 12px}footer{position:static;padding:5px 12px}}
+#sheet{position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:16px max(16px,calc(50% - 430px))}
+#sheet svg{width:100%;height:auto;max-height:80vh}
+#sheet table input{min-width:70px}
+.filebtn{border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;color:var(--ink);font-size:14px;margin:0}
+@media(max-width:760px){#panel button,#viewbar button,#ztools button,footer button{min-height:38px}#stage.locked svg{max-height:24dvh}#sheet table{font-size:11px}}
+@media print{body{height:auto!important;overflow:visible!important}body>*:not(#sheet){display:none!important}#sheet{position:static;overflow:visible;padding:0}.noprint{display:none!important}}
 </style>
 </head>
 <body>
-<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.1.1: nothing is saved</span><span class="file">Sample House.draw</span></header>
+<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.2.0: saved on this device</span><span class="file">Sample House.draw</span></header>
 <div id="journey"></div>
 <nav id="steps"></nav>
 <main>
@@ -77,22 +83,22 @@ button.pal{cursor:grab;touch-action:none;user-select:none}
 <script>
 const STEPS=["Upload","Trace walls","Rooms","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Save & report"];
 const DOORS=[{w:0,t:.5,main:true},{w:3,t:.5}];
-let lines="mid";
+let lines="none";
 const doorPt=d=>{const[a,b]=W[d.w];return[C[a][0]+(C[b][0]-C[a][0])*d.t,C[a][1]+(C[b][1]-C[a][1])*d.t]};
 function doorMarks(){return DOORS.map((d,i)=>{if(d.w>7)return"";const p=rot(doorPt(d));return line(CENTRE,pos(300,bearing(doorPt(d))),"#0e7c6e",1.5,"6 4")+`<circle cx="${p[0]}" cy="${p[1]}" r="13" fill="#0e7c6e" stroke="#fff" stroke-width="2"/>`+txt(p,"D"+(i+1),10,"#fff",700)}).join("")}
-const doorTable=()=>`<table><tr><th>Door</th><th>Wall</th><th>Gate</th><th>Direction</th></tr>${DOORS.map((d,i)=>d.w>7?"":`<tr><td>D${i+1}${d.main?" (main)":""}</td><td>W${d.w+1}</td><td><b>${gateOf(doorPt(d))}</b></td><td>${dirOf(doorPt(d))}</td></tr>`).join("")}</table>`;
+const doorTable=()=>`<table><tr><th>Door</th><th>Wall</th><th>Gate (of 32)</th><th>Zone (of 16)</th></tr>${DOORS.map((d,i)=>d.w>7?"":`<tr><td>D${i+1}${d.main?" (main)":""}</td><td>W${d.w+1}</td><td><b>${gateOf(doorPt(d))}</b></td><td>${dirOf(doorPt(d))}</td></tr>`).join("")}</table>`;
 /* floor area per zone: cut the outline by the two edges of each 22.5 degree slice */
 function clip(poly,deg,keep){const a=deg*Math.PI/180,u=[Math.sin(a),-Math.cos(a)],side=p=>keep*(u[0]*(p[1]-CENTRE[1])-u[1]*(p[0]-CENTRE[0])),out=[];
  poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length],s=side(p),t=side(q);if(s>=0)out.push(p);if(s*t<0){const k=s/(s-t);out.push([p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k])}});return out}
 const size=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0))/2;
 function areas(){const ps=pieces().map(([sg,q])=>[sg,q.map(rot)]);return DIR.map((_,k)=>ps.reduce((t,[sg,q])=>t+sg*size(clip(clip(q,k*22.5-11.25,1),k*22.5+11.25,-1)),0))}
 function stats(){const a=areas(),total=a.reduce((x,y)=>x+y),avg=total/16;return{a,total,avg,hi:lines==="mid"?(avg+Math.max(...a))/2:avg*1.2,lo:lines==="mid"?(avg+Math.min(...a))/2:avg*.8}}
-const state=(v,s)=>v>s.hi+1?"Extended":v<s.lo-1?"Cut":"Balanced";
-const tone={Extended:"#c8650a",Cut:"#b3362c",Balanced:"#0e7c6e"};
+const state=(v,s)=>lines==="none"?"Share only":v>s.hi+1?"Extended":v<s.lo-1?"Cut":"Balanced";
+const tone={"Share only":"#6b8299",Extended:"#c8650a",Cut:"#b3362c",Balanced:"#0e7c6e"};
 function chart(){const s=stats(),top=Math.max(...s.a)*1.15,y=v=>340-v/top*290;
  let g=txt([360,20],"Floor area in each of the 16 zones (% of total)",15,"#1c2b3a",700);
  s.a.forEach((v,k)=>{const x=40+k*41;g+=`<rect x="${x}" y="${y(v)}" width="28" height="${340-y(v)}" fill="${tone[state(v,s)]}"/>`+txt([x+14,y(v)-9],(v/s.total*100).toFixed(1),10)+txt([x+14,356],DIR[k],10)});
- [["Upper",s.hi],["Average",s.avg],["Lower",s.lo]].forEach(([n,v])=>g+=line([30,y(v)],[696,y(v)],"#1c2b3a",1,n==="Average"?"":"5 4")+txt([718,y(v)],n,10));
+ (lines==="none"?[["Average",s.avg]]:[["Upper",s.hi],["Average",s.avg],["Lower",s.lo]]).forEach(([n,v])=>g+=line([30,y(v)],[696,y(v)],"#1c2b3a",1,n==="Average"?"":"5 4")+txt([718,y(v)],n,10));
  return`<svg viewBox="0 0 750 380">${g}</svg>`}
 const C={1:[100,100],2:[340,100],3:[500,100],4:[500,260],5:[500,420],6:[280,420],7:[100,420],8:[100,260],9:[340,260],10:[280,260]};
 const W=[[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,1],[2,9],[8,10],[10,9],[9,4],[10,6]];
@@ -170,13 +176,13 @@ function render(){
   stage=centreView();panel=centrePanel();
  }else if(step===5){
   stage=chakraView();
-  panel=head("Chakra & North","North stays at the top. Turn the drawing until it matches the site.")+`<p class="hint">Drag the map round with finger or mouse, use the slider, or type the degree.</p><label>Rotate drawing: <b id="deg">${angle}°</b></label><input type="number" id="num" min="-180" max="180" value="${angle}"><input type="range" id="rng" min="-180" max="180" value="${angle}"><div class="row">${act("Use phone compass","The compass reading would be taken at the site")}${act("Move centre","Drag the orange dot to move the centre")}${act("Edit drawing","Go back to any earlier step to edit")}</div><div id="tbl">${dirTable()}</div>`;
+  panel=head("Chakra & North","North stays at the top. Turn the drawing until it matches the site.")+`<p class="hint">Drag the map round with finger or mouse, use the slider, or type the degree.</p><label>Rotate drawing: <b id="deg">${angle}°</b></label><input type="number" step="0.1" id="num" min="-180" max="180" value="${angle}"><input type="range" id="rng" min="-180" max="180" value="${angle}"><div class="row">${act("Use phone compass","The compass reading would be taken at the site")}${act("Move centre","Drag the orange dot to move the centre")}${act("Edit drawing","Go back to any earlier step to edit")}</div><div id="tbl">${dirTable()}</div>`;
  }else if(step===6){
   stage=svg(chakra()+drawing({walls:13,rooms:true,wallNo:true,corners:0})+spokes()+doorMarks(),true);
   panel=head("Entrances","Touch an outer wall number to add a door there. The software finds which of the 32 gates it falls in.")+doorTable()+`<div class="row">${act("Slide door","Drag a door along its wall")}${act("Set as main","Selected door becomes the main entrance")}<button data-undoor="1">Remove last door</button></div><label>Expert note for this entrance</label><textarea rows="2" placeholder="Your expert's remark or remedy"></textarea>`;
  }else if(step===7){
   const s=stats();stage=chart();
-  panel=head("Area chart","Shows which directions of the floor are extended or cut.")+`<label>Balance lines</label><select id="lines"><option value="mid"${lines==="mid"?" selected":""}>Average with largest / smallest</option><option value="pct"${lines==="pct"?" selected":""}>80% and 120% of average</option></select><table><tr><th>Zone</th><th>Share</th><th>Status</th></tr>${s.a.map((v,k)=>`<tr><td>${DIR[k]}</td><td>${(v/s.total*100).toFixed(1)}%</td><td style="color:${tone[state(v,s)]}">${state(v,s)}</td></tr>`).join("")}</table>`;
+  panel=head("Area chart","Shows which directions of the floor are extended or cut.")+`<label>Balance lines</label><select id="lines"><option value="none"${lines==="none"?" selected":""}>No verdict (my rule not set)</option><option value="mid"${lines==="mid"?" selected":""}>Average with largest / smallest</option><option value="pct"${lines==="pct"?" selected":""}>80% and 120% of average</option></select><table><tr><th>Zone</th><th>Share</th><th>Status</th></tr>${s.a.map((v,k)=>`<tr><td>${DIR[k]}</td><td>${(v/s.total*100).toFixed(1)}%</td><td style="color:${tone[state(v,s)]}">${state(v,s)}</td></tr>`).join("")}</table>`;
  }else if(step===8){
   if(sel.t!=="w"&&sel.t!=="c")sel={t:"w",i:1};
   stage=svg(drawing({walls:13,rooms:true,corners:10,wallNo:true,pick:true,cam:true}));
@@ -271,7 +277,7 @@ document.addEventListener("input",e=>{
 });
 /* turn the map by hand around the centre */
 let turning=null;
-function setAngle(v){angle=((Math.round(v)+180)%360+360)%360-180;$("#stage").innerHTML=chakraView();$("#deg").textContent=angle+"°";$("#rng").value=angle;$("#num").value=angle;$("#tbl").innerHTML=dirTable()}
+function setAngle(v){angle=Math.round((((v+180)%360+360)%360-180)*10)/10;$("#stage").innerHTML=chakraView();$("#deg").textContent=angle+"°";$("#rng").value=angle;if(document.activeElement!==$("#num"))$("#num").value=angle;$("#tbl").innerHTML=dirTable()}
 const handDeg=e=>{const p=stagePt(e);return Math.atan2(p[0]-CENTRE[0],CENTRE[1]-p[1])*180/Math.PI};
 document.addEventListener("pointerdown",e=>{if(step===5&&e.target.closest("#stage svg")){e.preventDefault();turning={from:handDeg(e),base:angle}}});
 document.addEventListener("pointermove",e=>{if(turning)setAngle(turning.base+handDeg(e)-turning.from)});
@@ -457,7 +463,7 @@ function resize(i,axis,px){const old=BOX.map(b=>[...b]),d=px-size_(i)[axis],ids=
  const ok=T[9][0]-T[1][0]>=60&&T[3][0]-T[2][0]>=60&&T[6][0]-T[7][0]>=60&&T[5][0]-T[6][0]>=60&&T[8][1]-T[1][1]>=60&&T[7][1]-T[8][1]>=60&&T[3][0]<=540&&T[7][1]<=440;
  if(!ok){toast("That size does not fit this sample plan");return}
  ids.forEach(n=>C[n][axis]=next[n]);syncGeometry(old)}
-function dimView(){let g=drawing({walls:13,corners:10,wallNo:true,rooms:true});
+function dimView(){let g=drawing({walls:13,corners:wide()?10:0,wallNo:wide(),rooms:true});
  const[a,b,c,d]=BOX[rsel];g+=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="#c8650a" fill-opacity=".12" pointer-events="none"/>`;
  BOX.forEach((q,i)=>{const[w,h]=size_(i);g+=txt([R[i].at[0],R[i].at[1]+30],`${show_(w)} × ${show_(h)} ${unit}`,11,"#c8650a",700)});
  const X=C[3][0],Y=C[7][1];g+=line([100,76],[X,76],"#6b7684",1)+txt([(100+X)/2,68],`${show_(X-100)} ${unit}`,12,"#1c2b3a",700)+line([76,100],[76,Y],"#6b7684",1)+`<g transform="rotate(-90 66 ${(100+Y)/2})">${txt([66,(100+Y)/2],show_(Y-100)+" "+unit,12,"#1c2b3a",700)}</g>`;
@@ -547,7 +553,7 @@ function planHandles(){
    {at:rot([it.x+it.w/2,it.y+it.h/2]),drag:q=>{set("w",Math.abs(q[0]-it.x)*2);set("h",Math.abs(q[1]-it.y)*2)},label:()=>size("w")+" × "+size("h")})}
  if(step===2){const i=rsel,[a,b,c,d]=BOX[i],lab=()=>`${show_(size_(i)[0])} × ${show_(size_(i)[1])} ${unit}`;
   HS.push({at:rot([c,(b+d)/2]),drag:q=>resize(i,0,snapTo(q[0]-BOX[i][0])),label:lab},{at:rot([(a+c)/2,d]),drag:q=>resize(i,1,snapTo(q[1]-BOX[i][1])),label:lab});
-  [["d",DOORS],["n",WINS]].forEach(([t,list])=>list.forEach(it=>{if(it.w<0||it.lock)return;const{m,u,pts}=endsOf(it,t);HS.push({small:true,at:rot(pts[1]),drag:q=>{const half=Math.abs((q[0]-m[0])*u[0]+(q[1]-m[1])*u[1]);it.wd=Math.round(Math.min(220,Math.max(50,half/.18))/5)*5;mk(it,"wd")},label:()=>`${ceil1(FT(it.wd||90))} ${unit}`})}))}
+  (wide()?[["d",DOORS],["n",WINS]]:[]).forEach(([t,list])=>list.forEach(it=>{if(it.w<0||it.lock)return;const{m,u,pts}=endsOf(it,t);HS.push({small:true,at:rot(pts[1]),drag:q=>{const half=Math.abs((q[0]-m[0])*u[0]+(q[1]-m[1])*u[1]);it.wd=Math.round(Math.min(220,Math.max(50,half/.18))/5)*5;mk(it,"wd")},label:()=>`${ceil1(FT(it.wd||90))} ${unit}`})}))}
  if(step===4)SP.forEach(s=>HS.push({at:rot([s.x+s.w,s.y+s.h]),drag:q=>{s.w=Math.max(20,snapTo(q[0]-s.x));s.h=Math.max(20,snapTo(q[1]-s.y));mk(s,"w");mk(s,"h");recentre()},label:()=>`${ceil1(s.w/ppf)} × ${ceil1(s.h/ppf)} ${unit}`}))}
 /* wall seen from the front: pull the top for height, the bottom to raise or lower */
 function wallHandles(i){const sc=480/(wallLen(i)*ppf),x=t=>60+t*480;
@@ -697,7 +703,7 @@ addEventListener("resize",()=>{if(RU)render()});
 let Z={k:1,x:0,y:0},zStep=-1,pinch=null,firstTouch=null;
 const fingers=new Map();
 function zoom(){if(zStep!==step+"|"+viewMode+"|"+wallView){zStep=step+"|"+viewMode+"|"+wallView;Z={k:1,x:0,y:0}}
- const el=$("#stage svg");$("#ztools")?.remove();if(!el||step<1||step===7||viewMode!=="top")return;
+ const el=$("#stage svg");$("#ztools")?.remove();if(!el||step<1||step===7||viewMode!=="top"||$("#stage").classList.contains("locked"))return;
  const v=el.viewBox.baseVal,w=v.width/Z.k,h=v.height/Z.k;
  if(Z.k>1)el.setAttribute("viewBox",`${v.x+(v.width-w)/2+Z.x} ${v.y+(v.height-h)/2+Z.y} ${w} ${h}`);
  $("#stage").insertAdjacentHTML("beforeend",`<div id="ztools"><button data-z="out">−</button><button data-z="in">+</button><button data-z="fit">Fit</button>${step<=4?`<button data-ru="1" class="${rulersOn?"sel":""}">Rulers</button>`:""}</div>`)}
@@ -719,6 +725,76 @@ window.addEventListener("pointermove",e=>{if(!fingers.has(e.pointerId))return;fi
 const lift=e=>{if(!fingers.delete(e.pointerId))return;if(pinch){e.stopPropagation();if(!fingers.size)setTimeout(()=>pinch=null,50)}};
 window.addEventListener("pointerup",lift,true);window.addEventListener("pointercancel",lift,true);
 window.addEventListener("click",e=>{if(pinch&&e.target.closest("#stage svg"))e.stopPropagation()},true);
+/* ---- 0.2.0: saving, client concern, facing, outside items, expert rules, findings, compass, report ---- */
+const KEY="vastudraw.v1",RKEY="vastudraw.rules";
+const CONCERNS=["Money","Health","Work","Marriage","Studies","Peace at home"];
+const CASE={concern:[],expert:"",client:"",readings:["","",""],fix:"",slope:""};
+let RULES={version:0,rows:{}};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* new items */
+Object.assign(CAT,{"Underground tank":[44,44,"#2f6f9f"],"Borewell":[22,22,"#1f5f8b"],"Septic tank":[50,34,"#6b5a45"],"Overhead tank":[40,40,"#5a93c4"],"Main gate":[60,10,"#444444"],"Road":[140,26,"#8b8b8b"],"Water body":[60,44,"#5fa8d3"],"Big tree":[40,40,"#3d7a3a"],"Electric pole":[14,14,"#555555"],"Taller building":[70,60,"#9a8f86"],"Temple outside":[44,44,"#d4a24c"]});
+CATS["Water & tanks"]=["Underground tank","Borewell","Septic tank","Overhead tank"];
+CATS["Outside"]=["Main gate","Road","Water body","Big tree","Electric pole","Taller building","Temple outside"];
+for(const n of["Underground tank","Borewell","Septic tank","Road","Water body"])HIGH[n]=[0,3];
+/* which way a person faces, or the bed head points. 0 up, 1 right, 2 down, 3 left of the drawing */
+const FACE={"Cooking gas":"Cook faces","Stove":"Cook faces","Bed":"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces","WC":"Person faces"};
+const SIDES=[[0,-1],[1,0],[0,1],[-1,0]];
+const faceOf=o=>FACE[o.n]&&o.face!=null?compass(SIDES[o.face]):"";
+/* findings come only from the expert's own rules */
+const listOf=s=>String(s||"").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+function things(){return[...DOORS.map((d,i)=>d.main&&d.w>=0&&d.w<8?{no:"D"+(i+1),n:"Main door",dir:dirOf(doorPt(d)),gate:gateOf(doorPt(d))}:null),
+ ...R.map((r,i)=>({no:"R"+(i+1),n:r.n,dir:dirOf(r.at)})),
+ ...O.map((o,i)=>o.gone?null:{no:"O"+(i+1),n:o.n,dir:dirOf([o.x,o.y]),face:faceOf(o)})].filter(Boolean)}
+function findings(){const order={Avoid:0,Good:1,Neutral:2,"No rule yet":3};
+ return things().map(t=>{const r=RULES.rows[t.n],good=listOf(r?.good),bad=listOf(r?.avoid),hit=a=>a.includes(t.dir)||(t.gate&&a.includes(t.gate));
+  const mark=!r||(!good.length&&!bad.length)?"No rule yet":hit(bad)?"Avoid":hit(good)?"Good":"Neutral";
+  const concern=CASE.concern.filter(c=>String(r?.about||"").toLowerCase().includes(c.toLowerCase()));
+  return{...t,mark,concern,why:mark==="Avoid"?`your rule says avoid ${bad.join(", ")}`:mark==="Good"?`your rule says good in ${good.join(", ")}`:mark==="Neutral"?"not in your good or avoid list":""}})
+ .sort((a,b)=>(b.concern.length>0)-(a.concern.length>0)||order[a.mark]-order[b.mark])}
+const colourOf={Avoid:"#b3362c",Good:"#0e7c6e",Neutral:"#4a5563","No rule yet":"#8a94a3"};
+const findTable=()=>`<table><tr><th>What</th><th>Where</th><th>Finding</th></tr>${findings().map(f=>`<tr><td>${f.no} ${esc(f.n)}</td><td>${f.dir}${f.gate?" · "+f.gate:""}${f.face?`<br><small>facing ${f.face}</small>`:""}</td><td style="color:${colourOf[f.mark]}"><b>${f.mark}</b>${f.why?`<br><small>${esc(f.why)}</small>`:""}${f.concern.length?`<br><small>Concern: ${f.concern.join(", ")}</small>`:""}</td></tr>`).join("")}</table>`;
+/* a full-screen sheet for the rules and the report */
+function sheet(html){$("#sheet")?.remove();document.body.insertAdjacentHTML("beforeend",`<div id="sheet">${html}</div>`)}
+function rulesSheet(){const names=[...new Set(["Main door",...R.map(r=>r.n),...Object.keys(CAT),...Object.keys(RULES.rows)])];
+ sheet(`<div class="row"><button data-x="1">Close</button><button class="primary" data-saverules="1">Save my rules</button></div><h2>My rules (expert) · version ${RULES.version}</h2><p class="hint">Type directions such as NE, N, E. For the main door you may type gates such as N3, N4. Leave empty if you have no rule. These rules stay on this device.</p><table><tr><th>Room or item</th><th>Good in</th><th>Avoid in</th><th>Concerns it affects</th></tr>${names.map(n=>{const r=RULES.rows[n]||{};return`<tr data-rule="${esc(n)}"><td>${esc(n)}</td>${["good","avoid","about"].map(k=>`<td><input data-k="${k}" value="${esc(r[k])}"></td>`).join("")}</tr>`}).join("")}</table>`)}
+function report(){const keep=sel,t=tints;sel={t:"x",i:0};const plan=chakraView(),s=stats(),bars=chart();sel=keep;
+ sheet(`<div class="row noprint"><button data-x="1">Close</button><button class="primary" data-print="1">Print or save as PDF</button></div>
+ <h2>Vastu report</h2><p>Client: <b>${esc(CASE.client||PROP.name||"-")}</b> · House no: ${esc(PROP.no||"-")} · ${esc(PROP.type)}<br>Concern: ${CASE.concern.join(", ")||"-"} · Date: ${new Date().toLocaleDateString("en-IN")}</p>
+ <h3>Plan on the chakra</h3>${plan}
+ <p>Drawing turned ${angle}° to true north. Compass readings: ${CASE.readings.filter(Boolean).join(", ")||"not recorded"}. Floor slopes down towards: ${CASE.slope||"-"}.<br>Centre: centre of gravity. Counted: ${SP.filter(q=>q.on).map(q=>q.n).join(", ")||"rooms only"}.</p>
+ <h3>Entrances</h3>${doorTable()}<h3>Findings (rules version ${RULES.version})</h3>${findTable()}
+ <h3>Floor share by direction</h3>${bars}<table>${[0,4,8,12].map(i=>`<tr>${[0,1,2,3].map(j=>`<td><b>${DIR[i+j]}</b> ${(s.a[i+j]/s.total*100).toFixed(1)}%</td>`).join("")}</tr>`).join("")}</table>
+ <p>Remedies are not part of this release.</p><p style="margin-top:40px">Vastu expert: <b>${esc(CASE.expert||"______________")}</b><br><br>Signature: ______________</p>`)}
+/* saving on this device */
+let loading=false;
+const caseData=()=>({v:1,plan:grab(),names:R.map(r=>r.n),angle,confirmed,centre:[...CENTRE],wcol:WCOL,prop:PROP,case:CASE});
+function applyCase(d){if(d?.v!==1)throw new Error("not a .draw file");restore(d.plan);d.names.forEach((n,i)=>{if(R[i])R[i].n=String(n)});angle=+d.angle||0;CENTRE[0]=d.centre[0];CENTRE[1]=d.centre[1];confirmed=!!d.confirmed;Object.keys(WCOL).forEach(k=>delete WCOL[k]);Object.assign(WCOL,d.wcol);Object.assign(PROP,d.prop);Object.assign(CASE,d.case)}
+function autosave(){if(loading)return;try{localStorage.setItem(KEY,JSON.stringify(caseData()))}catch{toast("This browser could not save. Please download the .draw file.")}}
+function load(){loading=true;try{const r=localStorage.getItem(RKEY);if(r)RULES=JSON.parse(r);const d=localStorage.getItem(KEY);if(d)applyCase(JSON.parse(d))}catch{toast("The saved drawing could not be opened")}loading=false}
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click()}
+function useReadings(){const v=CASE.readings.filter(x=>x!=="").map(Number).filter(x=>x>=0&&x<360);if(!v.length){toast("Enter at least one reading from 0 to 359.9");return}
+ const sum=f=>v.reduce((t,d)=>t+f(d*Math.PI/180),0),mean=Math.atan2(sum(Math.sin),sum(Math.cos))*180/Math.PI+(+CASE.fix||0);
+ const spread=Math.max(...v.map(d=>Math.abs(((d-mean+540)%360)-180)));setAngle(mean);render();if(spread>5)toast("The readings differ by more than 5°. Please measure again.")}
+function extras(){const pn=$("#panel"),add=h=>pn.insertAdjacentHTML("beforeend",h);
+ if(step===0)add(`<label>Client name</label><input data-case="client" value="${esc(CASE.client)}"><label>What is the concern?</label><div class="row" style="margin-top:0">${CONCERNS.map(c=>`<button data-concern="${c}" class="${CASE.concern.includes(c)?"sel":""}">${c}</button>`).join("")}</div><label>Floor slopes down towards</label><select data-case="slope">${["",...DIR.filter((_,i)=>i%2===0),"Level"].map(d=>`<option${CASE.slope===d?" selected":""}>${d}</option>`).join("")}</select>`);
+ if(step===3&&viewMode==="top"&&sel.t==="o"){const o=picked();if(o&&FACE[o.n])pn.querySelector("h2")?.nextElementSibling?.insertAdjacentHTML("afterend",`<label>${FACE[o.n]}</label><select data-face="1"><option value="">Not set</option>${SIDES.map((v,i)=>`<option value="${i}"${o.face===i?" selected":""}>${compass(v)}</option>`).join("")}</select>`)}
+ if(step===5&&confirmed&&mobileOk)pn.querySelector("h2")?.nextElementSibling?.insertAdjacentHTML("afterend",`<label>Compass readings: direction of the top of your drawing (degrees)</label><div class="two">${CASE.readings.map((r,i)=>`<div><input type="number" step="0.1" min="0" max="359.9" data-read="${i}" value="${esc(r)}" placeholder="${i+1}"></div>`).join("")}</div><label>Correction to true north (optional, degrees)</label><input type="number" step="0.1" data-case="fix" value="${esc(CASE.fix)}"><div class="row"><button class="primary" data-useread="1">Use the average</button></div>`);
+ if(step===7&&confirmed)add(paid?`<h2 style="margin-top:14px">Findings</h2>${findTable()}<div class="row"><button data-rules="1">My rules (expert)</button></div>`:`<div class="row"><button data-rules="1">My rules (expert)</button></div>`);
+ if(step===9&&confirmed)add(`<label>Vastu expert's name</label><input data-case="expert" value="${esc(CASE.expert)}"><div class="row">${paid?`<button class="primary" data-report="1">Open full report</button>`:""}<button data-rules="1">My rules (expert)</button><button data-save="1">Download my drawing</button><label class="filebtn">Open a drawing<input type="file" accept=".draw,application/json" data-open="1" hidden></label><button data-new="1">Start a new drawing</button></div>`);
+ if(step===9)pn.querySelectorAll("[data-msg]").forEach(b=>b.remove());
+ autosave()}
+document.addEventListener("click",e=>{const q=s=>e.target.closest(s),c=q("[data-concern]");
+ if(c){const n=c.dataset.concern,i=CASE.concern.indexOf(n);i<0?CASE.concern.push(n):CASE.concern.splice(i,1);render()}
+ else if(q("[data-conf]")){confirmed=true;render()}
+ else if(q("[data-rules]"))rulesSheet();else if(q("[data-report]"))report();else if(q("[data-x]"))$("#sheet").remove();else if(q("[data-print]"))print();
+ else if(q("[data-saverules]")){const rows={};document.querySelectorAll("#sheet [data-rule]").forEach(tr=>{const r={};tr.querySelectorAll("input").forEach(i=>r[i.dataset.k]=i.value.trim());if(r.good||r.avoid||r.about)rows[tr.dataset.rule]=r});RULES={version:RULES.version+1,rows};localStorage.setItem(RKEY,JSON.stringify(RULES));$("#sheet").remove();render();toast("Rules saved, version "+RULES.version)}
+ else if(q("[data-useread]"))useReadings();
+ else if(q("[data-save]"))download((CASE.client||"my-home").replace(/[^\w-]+/g,"-")+".draw",JSON.stringify(caseData()));
+ else if(q("[data-new]")&&confirm("Start a new drawing? The saved one on this device will be removed.")){loading=true;localStorage.removeItem(KEY);location.reload()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.case){CASE[t.dataset.case]=t.value;autosave()}else if(t.dataset.read){CASE.readings[+t.dataset.read]=t.value;autosave()}});
+document.addEventListener("change",e=>{const t=e.target;
+ if(t.dataset.face){const o=picked();o.face=t.value===""?null:+t.value;render()}
+ else if(t.dataset.open&&t.files[0])t.files[0].text().then(x=>{applyCase(JSON.parse(x));render();toast("Drawing opened")}).catch(()=>toast("This file is not a .draw drawing"))});
 /* the user's goal: My Vastu Report, in 5 milestones */
 const MILES=[["My Home",["Choose type","Name it","Add plan"]],["My Rooms",["Check walls","Name rooms","Mark objects"]],["My Directions",["Set centre","Set north","See main door gate"]],["My Findings",["Zones to check","One zone free","Chart preview"]],["My Report",["Pay ₹499","Photos","Download PDF"]]];
 const AT=[[0,10],[0,20],[1,30],[1,40],[2,50],[2,55],[2,65],[3,80],[4,90],[4,100]];
@@ -729,10 +805,10 @@ function journey(){const[m,pc]=AT[step],shown=!paid&&step>=8?80:pc;
 const lockBtn=`<div style="width:100%"><label>Your name (for the report)</label><input id="pname"><label>House / flat number (optional)</label><input id="pno"><div class="row"><button class="primary" data-pay="1">Get my full report, ₹499</button></div></div>`;
 function gate(){const st=$("#stage"),pn=$("#panel");st.classList.toggle("locked",!paid&&step>=7);if(paid||step<7)return;
  if(step===7){const s=stats(),bad=s.a.map((v,k)=>[DIR[k],state(v,s)]).filter(x=>x[1]!=="Balanced");
-  pn.innerHTML=head("My Findings",`${bad.length} of 16 zones need attention in this sample.`)+(bad.length?`<table><tr><td>${bad[0][0]}</td><td>${bad[0][1]} (free preview)</td></tr><tr><td colspan="2">🔒 ${bad.length-1} more zones, full chart and notes</td></tr></table>`:"")+`<div class="row">${lockBtn}</div><p class="hint" style="margin-top:10px">One-time payment. The chart method is still to be confirmed by an expert.</p>`}
+  pn.innerHTML=head("My Findings",lines==="none"?"Your floor share in 16 directions is ready.":`${bad.length} of 16 zones need attention.`)+(bad.length&&lines!=="none"?`<table><tr><td>${bad[0][0]}</td><td>${bad[0][1]} (free preview)</td></tr><tr><td colspan="2">🔒 ${bad.length-1} more zones, full chart and notes</td></tr></table>`:"")+`<div class="row">${lockBtn}</div><p class="hint" style="margin-top:10px">One-time payment. The chart method is still to be confirmed by an expert.</p>`}
  else pn.innerHTML=head(STEPS[step],"This is part of your full report.")+`<div class="row">${lockBtn}</div>`}
 document.addEventListener("click",e=>{if(e.target.closest("[data-pay]")){paid=true;render();toast("Mock payment: nothing is charged")}});
-const renderStep=render;render=function(){renderStep();step1();step2();step3();roomSizes();gate();needCentre();needMobile();floorBar();journey();handles();views();zoom();rulers();fatten()};
+const renderStep=render;render=function(){renderStep();step1();step2();step3();roomSizes();gate();needCentre();needMobile();floorBar();journey();handles();views();zoom();rulers();fatten();extras()};
 /* their own map on the chakra, blurred until a mobile number is given (not verified) */
 let mobileOk=false;
 function needMobile(){if(mobileOk||!confirmed||step<5||step>7)return;$("#stage").innerHTML=chakraView();$("#stage").classList.add("locked");
@@ -741,9 +817,9 @@ function needMobile(){if(mobileOk||!confirmed||step<5||step>7)return;$("#stage")
 document.addEventListener("click",e=>{if(!e.target.closest("[data-mob]"))return;if($("#mob").value.replace(/\D/g,"").length<10){toast("Please enter your 10-digit number");return}mobileOk=true;render()});
 /* nothing directional opens until the centre is confirmed */
 function needCentre(){if(confirmed||step<5||step===8)return;
- if(step===5){$("#stage").classList.remove("locked");$("#stage").innerHTML=chakraView();$("#panel").innerHTML=head("Chakra & North","This is the chakra on your plan, using the suggested centre. Please confirm the centre to turn the map and see your directions.")+`<div class="row"><button class="primary" data-go="4">Set the centre</button></div>`;return}$("#stage").classList.remove("locked");$("#stage").innerHTML=centreView();
- $("#panel").innerHTML=head(STEPS[step],"First confirm the centre. Zones, gates and the chart are measured from it.")+`<div class="row"><button class="primary" data-go="4">Set the centre</button></div>`}
-render();
+ if(step===5){$("#stage").classList.remove("locked");$("#stage").innerHTML=chakraView();$("#panel").innerHTML=head("Chakra & North","This is the chakra on your plan, using the suggested centre. Please confirm the centre to turn the map and see your directions.")+`<div class="row"><button class="primary" data-conf="1">Confirm this centre</button><button data-go="4">Change the centre</button></div>`;return}$("#stage").classList.remove("locked");$("#stage").innerHTML=centreView();
+ $("#panel").innerHTML=head(STEPS[step],"First confirm the centre. Zones, gates and the chart are measured from it.")+`<div class="row"><button class="primary" data-conf="1">Confirm this centre</button><button data-go="4">Change the centre</button></div>`}
+load();render();
 </script>
 </body>
 </html>
