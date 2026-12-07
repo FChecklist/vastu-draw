@@ -55,10 +55,15 @@ button.pal{cursor:grab;touch-action:none;user-select:none}
 #floorbar{display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 14px;background:var(--soft);font-size:12px;flex:none}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:5}
 @media(max-width:760px){body{height:auto;min-height:100vh}main{flex:none;flex-direction:column}#stage{flex:none;height:70vh;min-height:340px;padding:6px}aside{width:100%;border-left:0;border-top:1px solid var(--line)}#panel{flex:none;overflow:visible}footer{position:sticky;bottom:0;background:#fff}header span.file{display:none}}
+/* zoom and ruler buttons */
+#ztools{position:absolute;right:18px;bottom:18px;display:flex;gap:6px}
+#ztools button{font-size:12px;padding:4px 10px}
+/* phone: everything fits the screen, Back and Next always in sight */
+@media(max-width:760px){body{height:100vh;height:100dvh;min-height:0;overflow:hidden}header{padding:5px 10px}header b{font-size:14px}#journey{padding:3px 10px}#journey .ms,#journey .sub{display:none}#journey .bar{height:5px;margin:2px 0 0}nav{padding:4px 8px}nav button{padding:4px 10px}#viewbar{flex-wrap:nowrap!important;overflow-x:auto;padding:4px 8px!important}#viewbar button{white-space:nowrap;padding:4px 10px}main{flex:1;min-height:0}#stage{flex:none;flex-direction:column;height:auto;min-height:0;max-height:none;padding:3px;overflow:hidden}#stage svg{height:auto;max-height:54vh;max-height:54dvh}#ztools{position:static;align-self:flex-end;margin-top:3px}aside{flex:1;min-height:0}#panel{flex:1;min-height:0;overflow:auto;padding:8px 12px}footer{position:static;padding:5px 12px}}
 </style>
 </head>
 <body>
-<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.1.0: nothing is saved</span><span class="file">Sample House.draw</span></header>
+<header><b>Vastu Draw</b><span class="tag">MOCK-UP v0.1.1: nothing is saved</span><span class="file">Sample House.draw</span></header>
 <div id="journey"></div>
 <nav id="steps"></nav>
 <main>
@@ -557,7 +562,7 @@ function handles(){HS=[];const el=$("#stage svg");if(!el||$("#stage").classList.
  const vb=el.viewBox.baseVal.width,k=Math.max(.7,vb/520);
  el.insertAdjacentHTML("beforeend",HS.map((h,i)=>`<g data-hd="${i}" style="cursor:grab"><circle cx="${h.at[0]}" cy="${h.at[1]}" r="${14*k}" fill="transparent"/><rect x="${h.at[0]-(h.small?4:6)*k}" y="${h.at[1]-(h.small?4:6)*k}" width="${(h.small?8:12)*k}" height="${(h.small?8:12)*k}" fill="#fff" stroke="#c8650a" stroke-width="${2.5*k}"/></g>`).join("")+(sizing?`<g pointer-events="none"><rect x="${sizing.p[0]-60}" y="${sizing.p[1]-34}" width="120" height="20" rx="4" fill="#1c2b3a"/>${txt([sizing.p[0],sizing.p[1]-24],sizing.h.label(),11,"#fff",700)}</g>`:""));
  if(step>=2&&step<=4&&past.length)$("#panel").insertAdjacentHTML("afterbegin",`<div class="row" style="margin:0 0 8px"><button data-unsize="1">↶ Undo size change</button></div>`)}
-document.addEventListener("pointerdown",e=>{const g=e.target.closest("[data-hd]");if(!g)return;e.preventDefault();e.stopPropagation();sizing={h:HS[+g.dataset.hd],before:grab(),p:stagePt(e)};eatClick=true},true);
+document.addEventListener("pointerdown",e=>{const g=e.target.closest("[data-hd]");if(!g)return;e.preventDefault();e.stopPropagation();const far=n=>{const b=n.getBoundingClientRect();return Math.hypot(b.x+b.width/2-e.clientX,b.y+b.height/2-e.clientY)},near=[...document.querySelectorAll("#stage [data-hd]")].sort((a,b)=>far(a)-far(b))[0];sizing={h:HS[+near.dataset.hd],before:grab(),p:stagePt(e)};eatClick=true},true);
 document.addEventListener("pointermove",e=>{if(!sizing)return;const raw=stagePt(e),front=step===3&&wallView>=0,q=front?raw:toPlan(e);if(!q)return;sizing.p=raw;sizing.h.drag(q);render()},true);
 document.addEventListener("pointerup",()=>{if(!sizing)return;if(grab()!==sizing.before)past.push(sizing.before);sizing=null;render();setTimeout(()=>eatClick=false,0)},true);
 document.addEventListener("click",e=>{if(eatClick){eatClick=false;if(e.target.closest("#stage")){e.stopPropagation();return}}
@@ -647,9 +652,8 @@ document.addEventListener("change",e=>{if(e.target.id==="vdoor"){vDoor=+e.target
 let rulersOn=true,calibrated=false,RU=null,down=false;
 const wide=()=>innerWidth>=700;
 const say=v=>{if(unit!=="ft")return v.toFixed(2)+" m";let i=Math.round(Math.abs(v)*12);const s=v<0&&i?"-":"",f=Math.floor(i/12);i%=12;return s+f+" ft"+(i?" "+i+" in":"")};
-function rulers(){RU=null;$("#rubtn")?.remove();if(step<1||step>4||viewMode!=="top")return;
+function rulers(){RU=null;if(step<1||step>4||viewMode!=="top")return;
  const el=$("#stage svg");if(!el)return;
- $("#stage").insertAdjacentHTML("beforeend",`<button id="rubtn" data-ru="1" class="${rulersOn?"sel":""}" style="position:absolute;right:18px;bottom:18px;font-size:12px;padding:4px 10px">Rulers</button>`);
  if(!rulersOn)return;
  const v=el.viewBox.baseVal,x=v.x,y=v.y,w=v.width,h=v.height,m=w*.065,front=step===3&&wallView>=0;
  el.setAttribute("viewBox",`${x-m} ${y-m} ${w+2*m} ${h+2*m}`);
@@ -670,7 +674,7 @@ function rulers(){RU=null;$("#rubtn")?.remove();if(step<1||step>4||viewMode!=="t
 /* the cursor (or finger): marks on the rulers, position, and gaps to the walls */
 function cursor(e){const el=$("#stage svg"),g=$("#cur");if(!RU||!el||!g)return;
  const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(el.getScreenCTM().inverse()),{x,y,w,h,m,zx,zy,sx,sy,front}=RU;
- if(q.x<x||q.x>x+w||q.y<y||q.y>y+h){g.innerHTML="";return}
+ if(q.x<x||q.x>x+w||q.y<y||q.y>y+h||(e.pointerType==="touch"&&!down)){g.innerHTML="";return}
  const c="#d11f1f",fs=m*.4;
  let s=line([q.x,y-m],[q.x,y],c,2)+line([x-m,q.y],[x,q.y],c,2);
  if(wide())s+=line([q.x,y+h],[q.x,y+h+m],c,2)+line([x+w,q.y],[x+w+m,q.y],c,2);
@@ -685,9 +689,36 @@ function cursor(e){const el=$("#stage svg"),g=$("#cur");if(!RU||!el||!g)return;
 document.addEventListener("pointermove",e=>{const ev={clientX:e.clientX,clientY:e.clientY,pointerType:e.pointerType};requestAnimationFrame(()=>cursor(ev))},true);
 document.addEventListener("pointerdown",e=>{down=true;const ev={clientX:e.clientX,clientY:e.clientY,pointerType:e.pointerType};requestAnimationFrame(()=>cursor(ev))},true);
 document.addEventListener("pointerup",e=>{down=false;if(e.pointerType==="touch"){const g=$("#cur");if(g)g.innerHTML=""}},true);
+document.addEventListener("pointercancel",()=>{down=false;const g=$("#cur");if(g)g.innerHTML=""},true);
 document.addEventListener("change",e=>{if(e.target.id==="cal")calibrated=true},true);
 document.addEventListener("click",e=>{if(e.target.closest("[data-ru]")){rulersOn=!rulersOn;render()}});
 addEventListener("resize",()=>{if(RU)render()});
+/* ---- zoom: two fingers to zoom and move, or the - + Fit buttons ---- */
+let Z={k:1,x:0,y:0},zStep=-1,pinch=null,firstTouch=null;
+const fingers=new Map();
+function zoom(){if(zStep!==step+"|"+viewMode+"|"+wallView){zStep=step+"|"+viewMode+"|"+wallView;Z={k:1,x:0,y:0}}
+ const el=$("#stage svg");$("#ztools")?.remove();if(!el||step<1||step===7||viewMode!=="top")return;
+ const v=el.viewBox.baseVal,w=v.width/Z.k,h=v.height/Z.k;
+ if(Z.k>1)el.setAttribute("viewBox",`${v.x+(v.width-w)/2+Z.x} ${v.y+(v.height-h)/2+Z.y} ${w} ${h}`);
+ $("#stage").insertAdjacentHTML("beforeend",`<div id="ztools"><button data-z="out">−</button><button data-z="in">+</button><button data-z="fit">Fit</button>${step<=4?`<button data-ru="1" class="${rulersOn?"sel":""}">Rulers</button>`:""}</div>`)}
+/* handles big enough for a finger, whatever the zoom */
+function fatten(){const el=$("#stage svg");if(!el)return;const m=el.getScreenCTM();if(!m)return;const px=1/m.a;
+ el.querySelectorAll("[data-hd]").forEach(g=>{const h=HS[+g.dataset.hd],c=g.querySelector("circle"),r=g.querySelector("rect"),side=(h.small?10:14)*px;c.setAttribute("r",22*px);r.setAttribute("x",h.at[0]-side/2);r.setAttribute("y",h.at[1]-side/2);r.setAttribute("width",side);r.setAttribute("height",side);r.setAttribute("stroke-width",2.5*px)})}
+const setZoom=k=>{Z.k=Math.min(5,Math.max(1,k));if(Z.k===1){Z.x=0;Z.y=0}render()};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-z]");if(b)setZoom(b.dataset.z==="in"?Z.k*1.4:b.dataset.z==="out"?Z.k/1.4:1)});
+const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}};
+window.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"||!e.target.closest("#stage svg"))return;
+ if(!fingers.size)firstTouch={snap:grab(),angle};
+ fingers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(fingers.size===2){e.stopPropagation();sizing=null;/* the first finger may have moved something: put it back */
+  if(grab()!==firstTouch.snap)restore(firstTouch.snap);angle=firstTouch.angle;
+  pinch={...two(),k:Z.k,x:Z.x,y:Z.y,per:1/$("#stage svg").getScreenCTM().a};drag=turning=moving=bdrag=live=null;down=false;render()}},true);
+window.addEventListener("pointermove",e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(!pinch)return;e.stopPropagation();if(fingers.size<2)return;const n=two();
+ Z.k=Math.min(5,Math.max(1,pinch.k*n.d/pinch.d));Z.x=Z.k===1?0:pinch.x-(n.c[0]-pinch.c[0])*pinch.per*pinch.k/Z.k;Z.y=Z.k===1?0:pinch.y-(n.c[1]-pinch.c[1])*pinch.per*pinch.k/Z.k;render()},true);
+const lift=e=>{if(!fingers.delete(e.pointerId))return;if(pinch){e.stopPropagation();if(!fingers.size)setTimeout(()=>pinch=null,50)}};
+window.addEventListener("pointerup",lift,true);window.addEventListener("pointercancel",lift,true);
+window.addEventListener("click",e=>{if(pinch&&e.target.closest("#stage svg"))e.stopPropagation()},true);
 /* the user's goal: My Vastu Report, in 5 milestones */
 const MILES=[["My Home",["Choose type","Name it","Add plan"]],["My Rooms",["Check walls","Name rooms","Mark objects"]],["My Directions",["Set centre","Set north","See main door gate"]],["My Findings",["Zones to check","One zone free","Chart preview"]],["My Report",["Pay ₹499","Photos","Download PDF"]]];
 const AT=[[0,10],[0,20],[1,30],[1,40],[2,50],[2,55],[2,65],[3,80],[4,90],[4,100]];
@@ -701,7 +732,7 @@ function gate(){const st=$("#stage"),pn=$("#panel");st.classList.toggle("locked"
   pn.innerHTML=head("My Findings",`${bad.length} of 16 zones need attention in this sample.`)+(bad.length?`<table><tr><td>${bad[0][0]}</td><td>${bad[0][1]} (free preview)</td></tr><tr><td colspan="2">🔒 ${bad.length-1} more zones, full chart and notes</td></tr></table>`:"")+`<div class="row">${lockBtn}</div><p class="hint" style="margin-top:10px">One-time payment. The chart method is still to be confirmed by an expert.</p>`}
  else pn.innerHTML=head(STEPS[step],"This is part of your full report.")+`<div class="row">${lockBtn}</div>`}
 document.addEventListener("click",e=>{if(e.target.closest("[data-pay]")){paid=true;render();toast("Mock payment: nothing is charged")}});
-const renderStep=render;render=function(){renderStep();step1();step2();step3();roomSizes();gate();needCentre();needMobile();floorBar();journey();handles();views();rulers()};
+const renderStep=render;render=function(){renderStep();step1();step2();step3();roomSizes();gate();needCentre();needMobile();floorBar();journey();handles();views();zoom();rulers();fatten()};
 /* their own map on the chakra, blurred until a mobile number is given (not verified) */
 let mobileOk=false;
 function needMobile(){if(mobileOk||!confirmed||step<5||step>7)return;$("#stage").innerHTML=chakraView();$("#stage").classList.add("locked");

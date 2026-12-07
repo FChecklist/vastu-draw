@@ -1,5 +1,15 @@
 # Version notes
 
+## 0.1.1 - 2026-12-07
+
+Phone fixes after testing v0.1.0 on a OnePlus.
+
+- Back and Next always in sight; shorter top bars on phones
+- Plan no longer has large empty space above and below
+- Two-finger zoom, and - + Fit buttons
+- Size handles have a much larger touch area
+- Measurement label clears when the finger is lifted
+
 ## 0.1.0 - 2026-12-07
 
 First recorded version: clickable mock-up and project plan.
