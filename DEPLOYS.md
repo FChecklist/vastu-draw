@@ -4,5 +4,6 @@
 |---|---|---|---|
 | 0.1.0 (59e21de) | 2026-12-07 | e94b4ba6-4851-496e-a476-cffb5c68c17e | none (first deploy) |
 | 0.1.1 (61c6d71) | 2026-12-07 | bc2dc747-ab30-4df9-b862-96a13215cfe7 | e94b4ba6-4851-496e-a476-cffb5c68c17e |
+| 0.2.0 (a16062c) | 2026-12-07 | ade0abb6-1cb5-47cb-b440-d7cb532a6b2c | bc2dc747-ab30-4df9-b862-96a13215cfe7 |
 
 Test link: https://vastu-draw.pages.dev (Pages project `vastu-draw`, hidden from search engines)
