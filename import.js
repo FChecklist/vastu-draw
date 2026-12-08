@@ -25,7 +25,7 @@
   const view = () => box.querySelector(".rbody");
 
   /* a wheel, a clock and a bar, so a long step never looks stuck */
-  const busy = () => `<div class="busy"><span class="wheel"></span><b data-clock>0:00</b><span data-now>Working…</span></div><div class="bar"><i data-bar></i></div>`;
+  const busy = () => `<div class="busy"><span class="wheel"></span><b data-clock>0:00</b><span data-now>Working…</span></div><div class="readbar"><i data-bar></i></div>`;
   function startClock() {
     const el = box.querySelector("[data-clock]"), from = Date.now();
     const timer = setInterval(() => {
@@ -42,11 +42,12 @@
   function close() { box.hidden = true; box.innerHTML = ""; S = null; }
 
   /* ---- 1 open ---- */
-  function open() {
+  function open(file) {
     S = { quarters: 0, pdfText: null, dxf: null };
     frame(0, `<h3>Open your plan</h3><label class="btn primary">Choose a file<input data-r="file" type="file" accept=".pdf,.dxf,.dwg,image/*" hidden></label>
       ${note("PDF, scanned page, phone photo, hand sketch, or CAD saved as DXF.")}
       ${note("The file stays on this device. Nothing is uploaded.")}<div data-msg></div>`);
+    if (file) load(file);
   }
   const say = m => { const el = box.querySelector("[data-msg]"); if (el) el.innerHTML = m; };
 

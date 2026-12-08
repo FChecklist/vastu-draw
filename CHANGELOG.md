@@ -1,5 +1,11 @@
 # Version notes
 
+## 0.5.2 - 2026-12-08
+
+- Step 1: one button, "Upload PDF, image or drawing", opens the file picker directly (also .draw files)
+- The "Concern" question is removed from step 1 and the report
+- Fixed: in 0.5.1 the tool buttons under the step names were squashed out of sight
+
 ## 0.5.1 - 2026-12-08
 
 - While a file is opened and read: turning wheel, running clock, progress bar and the present step

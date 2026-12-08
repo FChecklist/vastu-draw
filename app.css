@@ -26,7 +26,7 @@ footer{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;backgr
 #sheet[hidden],#toast[hidden]{display:none}
 #sheet svg{width:100%;height:auto;max-height:75vh;border:1px solid #e3ded4}
 #sheet figure{display:inline-block;width:46%;margin:0 2% 8px 0;vertical-align:top}#sheet img{max-width:100%}
-#toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#1c2b3a;color:#fff;padding:8px 14px;border-radius:8px;z-index:30;max-width:92vw}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#1c2b3a;color:#fff;padding:8px 14px;border-radius:8px;z-index:30;max-width:92vw}
 @media(max-width:760px){main{flex-direction:column}aside{width:auto;flex:none;height:28dvh;border-left:0;border-top:1px solid #e3ded4}#zoomers button{padding:7px 8px}#sheet table{font-size:12px}}
 @media print{body{height:auto;overflow:visible;display:block;background:#fff}body>*:not(#sheet){display:none!important}#sheet{position:static;overflow:visible;padding:0}.noprint{display:none!important}}
 #reader{position:fixed;inset:0;z-index:25;background:#fff;display:flex;flex-direction:column}
@@ -39,7 +39,8 @@ footer{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;backgr
 .rfoot{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-top:1px solid #e3ded4;flex:none;flex-wrap:wrap}.rfoot span{display:flex;gap:6px;flex-wrap:wrap}
 p.warn{background:#fdf0e2;padding:6px 10px;border-radius:8px}tr.warn td{background:#fdf0e2}
 .log li{color:#6b7684}.log li.on{color:#1c2b3a;font-weight:600}
+.upload{display:block;text-align:center;padding:16px;font-size:17px;margin-bottom:4px}
 .busy{display:flex;align-items:center;gap:10px;margin:12px 0 6px}.busy b{font-size:22px;font-variant-numeric:tabular-nums}
 .wheel{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid #e3ded4;border-top-color:#c8650a;animation:spin 1s linear infinite;will-change:transform}
 @keyframes spin{to{transform:rotate(360deg)}}
-.bar{height:8px;background:#eee9df;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#c8650a;transition:width .3s}
+.readbar{height:8px;background:#eee9df;border-radius:4px;overflow:hidden}.readbar i{display:block;height:100%;width:0;background:#c8650a;transition:width .3s}
