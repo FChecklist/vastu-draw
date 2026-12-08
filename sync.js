@@ -11,10 +11,25 @@ const Sync = (() => {
     const g = { ...D };
     for (const k of [...FLOORKEYS, "floors", "scope", "info"]) delete g[k];
     const info = { ...D.info }; delete info.floor;
-    return JSON.parse(JSON.stringify({ g, info, floors: Object.fromEntries([floorData(), ...D.floors].map(f => [f.fid, f])) }));
+    return JSON.parse(JSON.stringify({ g, info, floors: Object.fromEntries([floorData(), ...D.floors].map(f => [f.fid, canon(f)])) }));
+  }
+  function canon(f) {
+    const out = { ...f, versions: { ...f.other, [f.stage || "before"]: { items: f.items, marks: f.marks } } };
+    delete out.items; delete out.marks; delete out.other; delete out.stage;
+    return out;
+  }
+  function uncanon(f, stage) {
+    if (!f.versions) return { stage: "before", other: {}, ...f };   /* shared from 0.12 */
+    const versions = { ...f.versions }, name = versions[stage] ? stage : "before", open = versions[name];
+    delete versions[name];
+    const out = { ...f, ...open, stage: name, other: versions };
+    delete out.versions;
+    return out;
   }
   function fromWire(w) {
-    const all = JSON.parse(JSON.stringify(w)), open = all.floors[D.fid] || Object.values(all.floors)[0];
+    const all = JSON.parse(JSON.stringify(w)), mine = Object.fromEntries([floorData(), ...D.floors].map(f => [f.fid, f.stage]));
+    for (const [fid, f] of Object.entries(all.floors)) all.floors[fid] = uncanon(f, mine[fid] || "before");
+    const open = all.floors[D.fid] || Object.values(all.floors)[0];
     const next = { ...all.g, scope: D.scope, info: { ...all.info, floor: open.floor }, floors: Object.values(all.floors).filter(f => f.fid !== open.fid) };
     for (const k of FLOORKEYS) next[k] = open[k];
     return normalize(next);

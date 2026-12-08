@@ -53,7 +53,8 @@
   /* after putting two sides together, the next new number must be above every number in use */
   function counters(f) {
     if (!f || !f.plan) return;
-    const items = f.items || [], openings = f.openings || [], top = (list, k) => Math.max(0, ...list.map(x => x[k] || 0));
+    /* the same object lives in several stages: count each once for numbering */
+    const items = f.items || Object.values(f.versions || {}).flatMap(v => v.items || []), openings = f.openings || [], top = (list, k) => Math.max(0, ...list.map(x => x[k] || 0));
     f.plan.next = Math.max(f.plan.next || 1, 1 + Math.max(top(items, "id"), top(openings, "id")));
     if (f.nextNo) {
       f.nextNo.o = Math.max(f.nextNo.o, 1 + top(items, "no"));

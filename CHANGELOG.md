@@ -1,5 +1,11 @@
 # Version notes
 
+## 0.13.0 - 2026-12-08
+
+- Before, Suggested, After: move objects and change colours in a copy; Before is locked against slips
+- Compare: plans side by side (laptop) or one tap between them (phone), old positions marked, and a list of what changed with room and zone
+- Chosen colours show on walls, doors, windows and objects; the report includes the comparison
+
 ## 0.12.1 - 2026-12-08
 
 - Fix: the 0.12.0 release did not include the sync files

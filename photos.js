@@ -28,12 +28,34 @@ function placeGroups() {
   const outside = D.items.filter(it => !roomAt(it, r)).map(it => ({ key: "i" + it.id, name: `O${it.no} ${it.name}` }));
   const used = new Set(groups.flatMap(g => g.places.map(p => p.key)).concat(outside.map(p => p.key)));
   /* photos taken in an earlier version, or on a place since removed from a room */
-  const other = floorPhotos().filter(p => !used.has(p.at)).map(p => ({ key: p.at, name: spotName(p.at.replace(/[LR]$/, "")) }));
+  const other = stagePhotos().filter(p => !used.has(p.at)).map(p => ({ key: p.at, name: spotName(p.at.replace(/[LR]$/, "")) }));
   const rest = outside.concat(other.filter((p, i) => other.findIndex(x => x.key === p.key) === i));
   if (rest.length) groups.push({ title: "Outside the rooms", face: null, places: rest });
   return groups;
 }
-const photoOf = key => floorPhotos().filter(p => p.at === key).pop();
+/* each stage has its own photos */
+const stagePhotos = () => floorPhotos().filter(p => (p.stage || "before") === (D.stage || "before"));
+const photoOf = key => stagePhotos().filter(p => p.at === key).pop();
+/* a thin line of the chosen colour on the room's side of a wall, door or window */
+function paintSvg(k) {
+  let s = "";
+  for (const [key, m] of Object.entries(D.marks)) {
+    const hit = key.match(/^([wo])(\d+)([LR])$/);
+    if (!hit || !m.hex) continue;
+    const opening = hit[1] === "o" && D.openings.find(o => o.id === +hit[2]), w = P().walls.find(x => x.id === (opening ? opening.wall : +hit[2]));
+    if (!w) continue;
+    const a = E.node(P(), w.a), b = E.node(P(), w.b), L = E.dist(a, b) || 1, side = hit[3] === "R" ? 1 : -1;
+    const n = { x: -(b.y - a.y) / L * side * 6 * k, y: (b.x - a.x) / L * side * 6 * k };
+    let from = a, to = b;
+    if (opening) {
+      const q = E.openingPoint(P(), opening), half = Math.min(opening.width * D.perFt, L) / 2, u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+      from = { x: q.x - u.x * half, y: q.y - u.y * half }; to = { x: q.x + u.x * half, y: q.y + u.y * half };
+    }
+    const A = { x: from.x + n.x, y: from.y + n.y }, B = { x: to.x + n.x, y: to.y + n.y };
+    s += line(A, B, "#555", 6 * k) + line(A, B, esc(m.hex), 4.5 * k);
+  }
+  return s;
+}
 const markOf = key => D.marks[key] || {};
 let openRoom = 0;
 
@@ -68,8 +90,8 @@ function setColour(key, name, hex) {
 async function addPhoto(key, file) {
   try {
     const small = await shrink(file, 1200);
-    for (const p of floorPhotos().filter(p => p.at === key)) await store("readwrite", s => s.delete(p.id));
-    await store("readwrite", s => s.put({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, at: key, src: small.src }));
+    for (const p of stagePhotos().filter(p => p.at === key)) await store("readwrite", s => s.delete(p.id));
+    await store("readwrite", s => s.put({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src }));
     await loadPhotos(); draw();
   } catch { toast("This photo could not be added"); }
 }

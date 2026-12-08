@@ -59,3 +59,7 @@ button.pic svg{width:46px;height:36px;flex:none}
 #syncButton{min-height:30px;padding:3px 10px;margin-left:auto;font-size:13px}header #syncButton+*{margin-left:0}header a{margin-left:auto}header a~#syncButton{margin-left:8px}#syncButton.on{border-color:#2f7d3a;color:#2f7d3a}#syncButton.waiting{border-color:#c8650a;color:#c8650a}
 #syncBox{position:fixed;inset:0;z-index:28;background:rgba(28,43,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}#syncBox[hidden]{display:none}
 #syncBox>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%}#syncBox input{width:100%;font-size:20px;text-transform:uppercase;letter-spacing:2px}.code{font:700 26px/1.4 Consolas,monospace;text-align:center;letter-spacing:2px;background:#fdf0e2;border-radius:8px;padding:8px}
+.stages{border-bottom:1px solid #e3ded4;padding-bottom:8px}
+#compare{position:fixed;inset:0;z-index:22;background:#fff;overflow:auto;padding:12px}#compare[hidden]{display:none}
+.plans{display:flex;gap:10px;align-items:flex-start}.plans figure{flex:1;min-width:0;margin:0}.plans svg{width:100%;height:auto;border:1px solid #e3ded4}figcaption{font-weight:700;margin-bottom:4px}
+@media print{#compare{display:none!important}}
