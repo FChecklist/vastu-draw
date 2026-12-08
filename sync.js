@@ -1,0 +1,181 @@
+/* Keeps this phone and laptop on the same drawing. Everything is encrypted here with a key made from the
+   pairing code before it leaves the device; the relay never sees the code or the drawing. Loaded after app.js. */
+const Sync = (() => {
+  const HOME = location.protocol === "https:" ? location.origin : "https://vastu-draw.pages.dev";
+  const STORE = "vastudraw.sync", LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const me = Math.random().toString(36).slice(2, 10);
+  let on = null, socket = null, running = false, again = false, timer = 0, state = "off", applying = false;
+
+  /* ---- the drawing as it travels: all floors side by side; which one is open stays with each device ---- */
+  function toWire() {
+    const g = { ...D };
+    for (const k of [...FLOORKEYS, "floors", "scope", "info"]) delete g[k];
+    const info = { ...D.info }; delete info.floor;
+    return JSON.parse(JSON.stringify({ g, info, floors: Object.fromEntries([floorData(), ...D.floors].map(f => [f.fid, f])) }));
+  }
+  function fromWire(w) {
+    const all = JSON.parse(JSON.stringify(w)), open = all.floors[D.fid] || Object.values(all.floors)[0];
+    const next = { ...all.g, scope: D.scope, info: { ...all.info, floor: open.floor }, floors: Object.values(all.floors).filter(f => f.fid !== open.fid) };
+    for (const k of FLOORKEYS) next[k] = open[k];
+    return normalize(next);
+  }
+
+  /* ---- keys and encryption ---- */
+  async function keys(code) {
+    const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode("vastu-draw-sync-1"), iterations: 250000 }, raw, 384));
+    return { room: [...bits.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join(""), key: await crypto.subtle.importKey("raw", bits.slice(16), "AES-GCM", false, ["encrypt", "decrypt"]) };
+  }
+  async function seal(value) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, on.key, new TextEncoder().encode(JSON.stringify(value))));
+    const out = new Uint8Array(12 + body.length); out.set(iv); out.set(body, 12);
+    return out;
+  }
+  async function open(buffer) {
+    const b = new Uint8Array(buffer);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, on.key, b.slice(12))));
+  }
+  async function call(path, options = {}) {
+    const url = `${HOME}/r/${on.room}${path}${path.includes("?") ? "&" : "?"}c=${me}`;
+    const res = await fetch(url, { cache: "no-store", ...options });
+    if (!res.ok && res.status !== 409 && res.status !== 404) throw new Error("relay " + res.status);
+    return res;
+  }
+  const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: on.rev, base: on.base, known: on.known })); } catch { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: -1, base: null, known: on.known })); } };
+
+  const busy = () => held || press || drag || pinch;
+  async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
+  function apply(wire) {
+    const chosen = sel;
+    applying = true;
+    D = fromWire(wire); past = []; future = [];
+    sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
+    ask = null;
+    save();
+    applying = false;
+    draw();
+  }
+
+  async function round() {
+    const s = on, head = await (await call("")).json();
+    if (head.rev === 0 && s.joining) { stop(); toast("No drawing found for this code. Check the code."); return; }
+    if (head.rev !== s.rev) {
+      const res = await call("/drawing");
+      if (res.ok) {
+        const theirs = await open(await res.arrayBuffer());
+        await waitForHands();
+        if (on !== s) return;
+        const mine = toWire(), merged = s.joining || !s.base ? theirs : Merge.merge(s.base, mine, theirs);
+        s.base = theirs; s.rev = head.rev;
+        if (!Merge.same(merged, mine)) apply(merged);
+        if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
+      } else { s.base = null; s.rev = head.rev; }
+    }
+    const mine = toWire();
+    if (!s.base || !Merge.same(mine, s.base)) {
+      const res = await call(`/drawing?base=${s.rev}`, { method: "PUT", body: await seal(mine) });
+      if (res.status === 409) { again = true; return; }
+      s.base = mine; s.rev = (await res.json()).rev;
+    }
+    /* photos: one the other side had before and no longer has was deleted; a new one is copied across */
+    await loadPhotos();
+    const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
+    let changed = false;
+    for (const id of there) if (!here.has(id)) {
+      if (known.has(id)) { await call(`/p-${id}`, { method: "DELETE" }); there.delete(id); continue; }
+      const res = await call(`/p-${id}`);
+      if (!res.ok) continue;
+      const photo = await open(await res.arrayBuffer());
+      await store("readwrite", x => x.put(photo)); here.add(id); changed = true;
+    }
+    for (const p of photos) if (!there.has(p.id)) {
+      if (known.has(p.id)) { await store("readwrite", x => x.delete(p.id)); here.delete(p.id); changed = true; continue; }
+      await call(`/p-${p.id}`, { method: "PUT", body: await seal(p) }); there.add(p.id);
+    }
+    if (on !== s) return;
+    s.known = [...here].filter(id => there.has(id));
+    if (changed) { await loadPhotos(); draw(); }
+    remember();
+  }
+  async function run() {
+    if (!on) return;
+    if (running) { again = true; return; }
+    running = true;
+    try {
+      do { again = false; show("sending"); await round(); } while (again && on);
+      if (on) show("on");
+    } catch (e) { console.warn("sync", e); show("waiting"); clearTimeout(timer); timer = setTimeout(run, 4000); }
+    running = false;
+  }
+  const changed = () => { if (!on || applying) return; clearTimeout(timer); timer = setTimeout(run, 250); };
+
+  function listen() {
+    socket?.close();
+    if (!on) return;
+    const ws = socket = new WebSocket(`${HOME.replace(/^http/, "ws")}/r/${on.room}/live?c=${me}`);
+    ws.onmessage = run;
+    ws.onopen = run;
+    ws.onclose = () => { if (socket === ws && on) setTimeout(() => { if (socket === ws) listen(); }, 3000); };
+  }
+  async function connect(code, saved) {
+    on = { code, ...(await keys(code)), rev: -1, base: null, known: [], joining: false, ...saved };
+    show("sending"); listen(); await run();
+  }
+  async function start() {
+    const code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => LETTERS[b % LETTERS.length]).join("");
+    await connect(code); if (on) { remember(); panel(); }
+  }
+  async function join(text) {
+    const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 12) return toast("The code has 12 letters and numbers");
+    if ((P().walls.length || D.items.length) && !confirm("The drawing on this device will be replaced by the one from your other device. Continue?")) return;
+    await store("readwrite", s => s.clear()); await loadPhotos();
+    await connect(code, { joining: true });
+    if (on) { remember(); close(); }
+  }
+  function stop() { on = null; socket?.close(); socket = null; clearTimeout(timer); localStorage.removeItem(STORE); show("off"); }
+
+  /* ---- the button and its box ---- */
+  const button = document.createElement("button"); button.id = "syncButton";
+  const box = document.createElement("div"); box.id = "syncBox"; box.hidden = true;
+  const pretty = c => c.match(/.{4}/g).join("-");
+  function show(next) {
+    state = next;
+    button.textContent = { off: "⇄ Sync", on: "● Synced", sending: "⇄ Syncing…", waiting: "○ Offline" }[state];
+    button.className = state;
+  }
+  function panel() {
+    box.hidden = false;
+    box.innerHTML = `<div>${on ? `<h3>This drawing is shared</h3><p>On your other device open <b>${HOME.replace("https://", "")}</b>, press <b>Sync</b> and type this code:</p>
+        <p class="code">${pretty(on.code)}</p><p>Anyone with this code can see and change the drawing. It is erased from the relay after 7 days without use.</p>
+        <button data-sync="stop">Stop sync on this device</button> <button class="primary" data-sync="close">Done</button>`
+      : `<h3>Same drawing on phone and laptop</h3><p><button class="primary" data-sync="start">Share this drawing</button></p>
+        <p>or type the code shown on your other device:</p><input id="syncCode" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">
+        <p><button data-sync="join">Connect</button> <button data-sync="close">Close</button></p>`}</div>`;
+  }
+  const close = () => { box.hidden = true; };
+  button.onclick = panel;
+  box.onclick = async e => {
+    const what = e.target.dataset.sync;
+    if (what === "close" || e.target === box) close();
+    else if (what === "start") await start();
+    else if (what === "join") await join(document.querySelector("#syncCode").value);
+    else if (what === "stop") { stop(); close(); }
+  };
+  document.querySelector("header").append(button);
+  document.body.append(box);
+  show("off");
+
+  /* every kept change is sent: drawing changes pass through save(), photo changes through loadPhotos() */
+  const keep = save; save = function () { keep(); changed(); };
+  const reload = loadPhotos; loadPhotos = async function () { await reload(); if (!running) changed(); };
+  /* "New drawing" must not empty the other device */
+  document.addEventListener("click", e => { if (on && e.target.closest("[data-new]")) setTimeout(() => { if (!D.plan.walls.length && !D.items.length) stop(); }); }, true);
+  addEventListener("online", run);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { if (socket?.readyState !== 1) listen(); run(); } });
+  setInterval(run, 15000);
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.code) connect(s.code, s); } catch { /* not shared */ }
+
+  return { start, join, stop, run, toWire, get code() { return on?.code; }, get state() { return state; } };
+})();

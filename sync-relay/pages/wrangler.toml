@@ -1,0 +1,7 @@
+name = "vastu-draw"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "./out"
+
+[[services]]
+binding = "RELAY"
+service = "vastu-draw-sync"

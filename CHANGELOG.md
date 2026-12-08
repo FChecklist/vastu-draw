@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.12.1 - 2026-12-08
+
+- Fix: the 0.12.0 release did not include the sync files
+
 ## 0.12.0 - 2026-12-08
 
 - Sync: the same drawing and photos on phone and laptop, joined with a 12-letter code. Changes appear on the other device by themselves
