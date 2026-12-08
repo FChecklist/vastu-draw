@@ -9,11 +9,18 @@
     const t = String(text).trim();
     const metric = t.match(/^\D{0,3}(\d{1,2}\.\d{1,2})\s*M?\s*[xX×*]\s*(\d{1,2}\.\d{1,2})\s*M?\W*$/i);
     if (metric) return { a: +metric[1] * 3.28084, b: +metric[2] * 3.28084, text: t };
+    const mm = t.match(/^(\d{3,5})\s*(?:MM)?\s*[xX×]\s*(\d{3,5})\s*(?:MM)?$/i);
+    if (mm && [mm[1], mm[2]].every(v => v >= 600 && v <= 30000)) return { a: mm[1] / 304.8, b: mm[2] / 304.8, text: t };
     if (!/['’°]/.test(t) || !/[xX×]/.test(t)) return null;
-    const sides = t.replace(/[^0-9xX×]+/g, " ").split(/[xX×](?:\s*[xX×])*/).map(s => s.trim().split(/\s+/).filter(Boolean).map(Number));
-    if (sides.length !== 2) return null;
-    const feet = s => (s.length === 2 && s[0] >= 2 && s[0] <= 200 && inchesOk(s[1]) ? s[0] + s[1] / 12 : null);
-    const a = feet(sides[0]), b = feet(sides[1]);
+    const raw = t.split(/[xX×](?:\s*[xX×])*/);
+    if (raw.length !== 2) return null;
+    const feet = side => {
+      const s = (side.match(/\d+/g) || []).map(Number);
+      /* 12' with no inches counts only when nothing else follows the foot mark */
+      if (s.length === 1 && /\d\s*['’]\s*$/.test(side.trim()) && s[0] >= 2 && s[0] <= 200) return s[0];
+      return s.length === 2 && s[0] >= 2 && s[0] <= 200 && inchesOk(s[1]) ? s[0] + s[1] / 12 : null;
+    };
+    const a = feet(raw[0]), b = feet(raw[1]);
     return a && b ? { a, b, text: t } : null;
   }
   /* a single length typed by the user: 22'5, 22 ft 5, 22.4 */
@@ -25,10 +32,14 @@
   }
 
   const NAMES = [
-    ["Drawing room", /DRAWING/], ["Living room", /LIVING|LOUNGE|\bHALL\b/], ["Dining room", /DIN+ING/], ["Bedroom", /BED\s*R|^BED$|BEDROOM|MASTER\s*BED/],
-    ["Kitchen", /KITCHEN|^KIT\.?$/], ["Toilet", /TOILET|\bW\.?C\.?\b|LAVATORY/], ["Bathroom", /BATH/], ["Puja room", /PUJA|POOJA|MANDIR|PRAYER/],
-    ["Study", /STUDY|OFFICE/], ["Store room", /STORE/], ["Terrace", /TERR?ACE|TERRECE/], ["Balcony", /BALCON|^BAL\.?$/], ["Courtyard", /COURT\s*YARD|COURT$/],
-    ["Stairs", /STAIR/], ["Lift", /\bLIFT\b|ELEVATOR/], ["Shaft", /SHAFT|\bDUCT\b/], ["Garage", /GARAGE|PARKING/], ["Open area", /OPEN\s*(SPACE|AREA|TO\s*SKY)|\bLAWN\b|GARDEN/]
+    ["Drawing room", /DRAWING/], ["Dining room", /DIN+ING|DINETTE/], ["Entrance", /FOYER|LOBBY|ENTRANCE|\bENTRY\b|VESTIBULE|RECEPTION/],
+    ["Living room", /LIVING|LOUNGE|SITTING|PARLOU?R|GREAT\s*ROOM|FAMILY\s*R/], ["Passage", /PASSAGE|CORRIDOR/], ["Living room", /\bHALL\b/],
+    ["Bedroom", /BED\s*R|^BED$|BEDROOM|MASTER\s*BED|CHAMBER/], ["Kitchen", /KITCHEN|^KIT\.?$/], ["Toilet", /TOILET|\bW\.? ?C\.?\b|LAVATORY|POWDER/],
+    ["Bathroom", /BATH|SHOWER/], ["Puja room", /PUJA|POOJA|MANDIR|PRAYER/], ["Study", /STUDY|LIBRARY/], ["Office", /OFFICE|CABIN|CONFERENCE|MEETING/],
+    ["Utility", /UTILITY|LAUNDRY|WASH\s*(AREA|ROOM)/], ["Store room", /STOR(E|AGE)|PANTRY|CLOSET|\bCLO\b|WARDROBE|GODOWN|WAREHOUSE/],
+    ["Work area", /WORK\s*(SHOP|AREA)|PRODUCTION|ASSEMBLY|MACHINE\s*(ROOM|AREA|HALL)/], ["Terrace", /TERR?ACE|TERRECE/], ["Balcony", /BALCON|^BAL\.?$/],
+    ["Verandah", /VERAND|PORCH|PATIO|\bDECK\b|SIT\s*OUT/], ["Courtyard", /COURT\s*YARD|COURT$/], ["Stairs", /STAIR/], ["Lift", /\bLIFT\b|ELEVATOR/],
+    ["Shaft", /SHAFT|\bDUCT\b/], ["Garage", /GARAGE|PARKING|CAR\s*PORT/], ["Open area", /OPEN\s*(SPACE|AREA|TO\s*SKY)|\bLAWN\b|GARDEN/]
   ];
   function roomName(text) {
     const t = String(text).toUpperCase().replace(/[^A-Z. ]+/g, " ").trim();
@@ -181,43 +192,78 @@
 
   /* ---------- CAD (DXF text file) ---------- */
   const FEET_PER_UNIT = { 1: 1 / 12, 2: 1, 4: 0.00328084, 5: 0.0328084, 6: 3.28084 };
+  const cadText = t => String(t)
+    .replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/%%[dD]/g, "°").replace(/%%[uUoO]/g, "")
+    .replace(/\\P/g, " ").replace(/\\S([^;^\/#]*)[\^\/#]([^;]*);/g, "$1/$2").replace(/\\[A-Za-z][^;\\]*;|\\[LlOoKk]|[{}]/g, "").trim();
+
   function readDxf(source) {
-    const rows = source.split(/\r?\n/), pairs = [];
-    for (let i = 0; i + 1 < rows.length; i += 2) pairs.push([+rows[i].trim(), rows[i + 1].trim()]);
-    const segs = [], texts = [];
-    let unit = 0, section = "", type = "", e = null, poly = null;
-    const finish = () => {
-      if (!e || section !== "ENTITIES") return;
-      if (type === "LINE") segs.push({ x1: +e[10], y1: +e[20], x2: +e[11], y2: +e[21] });
-      if (type === "LWPOLYLINE") {
-        e.pts.forEach((p, i) => { if (i) segs.push({ x1: e.pts[i - 1].x, y1: e.pts[i - 1].y, x2: p.x, y2: p.y }); });
-        if (+e[70] & 1 && e.pts.length > 2) segs.push({ x1: e.pts[e.pts.length - 1].x, y1: e.pts[e.pts.length - 1].y, x2: e.pts[0].x, y2: e.pts[0].y });
-      }
-      if (type === "POLYLINE") poly = { pts: [], closed: +e[70] & 1 };
-      if (type === "VERTEX" && poly) poly.pts.push({ x: +e[10], y: +e[20] });
-      if (type === "SEQEND" && poly) {
-        const p = poly.pts;
-        for (let i = 1; i < p.length; i++) segs.push({ x1: p[i - 1].x, y1: p[i - 1].y, x2: p[i].x, y2: p[i].y });
-        if (poly.closed && p.length > 2) segs.push({ x1: p[p.length - 1].x, y1: p[p.length - 1].y, x2: p[0].x, y2: p[0].y });
-        poly = null;
-      }
-      if (type === "TEXT" || type === "MTEXT") texts.push({ x: +e[10], y: +e[20], size: +e[40] || 1, text: String(e[1] || "").replace(/\\P/g, " ").replace(/\\[A-Za-z][^;]*;|[{}]/g, "") });
+    const rows = source.split(/\r?\n/), blocks = {}, top = [];
+    let unit = 0, section = "", e = null, block = null;
+    const keep = () => {
+      if (!e) return;
+      if (section === "ENTITIES" && e[67] !== "1") top.push(e); /* 67=1 is the print layout, not the plan */
+      if (section === "BLOCKS" && block && e.type !== "BLOCK" && e.type !== "ENDBLK") block.ents.push(e);
+      if (section === "BLOCKS" && e.type === "BLOCK") block = blocks[e[2]] = { x: +e[10] || 0, y: +e[20] || 0, ents: [] };
     };
-    for (let i = 0; i < pairs.length; i++) {
-      const [code, value] = pairs[i];
-      if (code === 9 && value === "$INSUNITS") unit = +pairs[i + 1][1];
+    for (let i = 0; i + 1 < rows.length; i += 2) {
+      const code = +rows[i].trim(), value = rows[i + 1].trim();
+      if (code === 9 && value === "$INSUNITS") unit = +(rows[i + 3] || "").trim();
       if (code === 0) {
-        finish(); type = value; e = { pts: [] };
+        keep();
         if (value === "ENDSEC") section = "";
-      } else if (code === 2 && type === "SECTION") section = value;
+        e = { type: value, pts: [], pre: "" };
+      } else if (code === 2 && e && e.type === "SECTION") section = value;
       else if (e) {
-        if (type === "LWPOLYLINE" && code === 10) e.pts.push({ x: +value, y: 0 });
-        else if (type === "LWPOLYLINE" && code === 20 && e.pts.length) e.pts[e.pts.length - 1].y = +value;
+        if (e.type === "LWPOLYLINE" && code === 10) e.pts.push({ x: +value, y: 0 });
+        else if (e.type === "LWPOLYLINE" && code === 20 && e.pts.length) e.pts[e.pts.length - 1].y = +value;
+        else if (e.type === "MTEXT" && code === 3) e.pre += value;
         else e[code] = value;
       }
     }
-    finish();
-    return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => t.text && Number.isFinite(t.x)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
+    keep();
+
+    const segs = [], texts = [];
+    /* m turns a point of a block into a point of the drawing: [a, b, c, d, e, f] */
+    const walk = (ents, m, depth) => {
+      const X = (x, y) => m[0] * x + m[2] * y + m[4], Y = (x, y) => m[1] * x + m[3] * y + m[5];
+      const grow = Math.hypot(m[0], m[1]);
+      const line = (x1, y1, x2, y2) => { if (segs.length < 80000) segs.push({ x1: X(x1, y1), y1: Y(x1, y1), x2: X(x2, y2), y2: Y(x2, y2) }); };
+      const chain = (p, closed) => { for (let i = 1; i < p.length; i++) line(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y); if (closed && p.length > 2) line(p[p.length - 1].x, p[p.length - 1].y, p[0].x, p[0].y); };
+      const arc = (cx, cy, r, from, to) => {
+        const sweep = ((to - from) % 360 + 360) % 360 || 360, n = Math.max(2, Math.ceil(sweep / 15));
+        chain(Array.from({ length: n + 1 }, (_, i) => { const a = (from + (sweep * i) / n) * Math.PI / 180; return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }; }));
+      };
+      let poly = null;
+      for (const q of ents) {
+        const t = q.type;
+        if (t === "LINE") line(+q[10], +q[20], +q[11], +q[21]);
+        else if (t === "LWPOLYLINE") chain(q.pts, +q[70] & 1);
+        else if (t === "POLYLINE") poly = { pts: [], closed: +q[70] & 1 };
+        else if (t === "VERTEX" && poly) poly.pts.push({ x: +q[10], y: +q[20] });
+        else if (t === "SEQEND" && poly) { chain(poly.pts, poly.closed); poly = null; }
+        else if (t === "ARC") arc(+q[10], +q[20], +q[40], +q[50], +q[51]);
+        else if (t === "CIRCLE") arc(+q[10], +q[20], +q[40], 0, 360);
+        else if (t === "TEXT" || t === "MTEXT" || t === "ATTRIB") {
+          /* where the given point sits on the text: ha 0 left, .5 middle, 1 right; va 0 bottom, .5 middle, 1 top */
+          let x = +q[10], y = +q[20], ha = 0, va = 0;
+          if (t === "MTEXT") { const k = (+q[71] || 1) - 1; ha = (k % 3) / 2; va = 1 - Math.floor(k / 3) / 2; }
+          else if ((+q[72] || +q[73] || +q[74]) && q[11] !== undefined) {
+            x = +q[11]; y = +q[21];
+            ha = +q[72] === 1 || +q[72] === 4 ? 0.5 : +q[72] === 2 ? 1 : 0;
+            va = +q[73] === 2 || +q[74] === 2 || +q[72] === 4 ? 0.5 : +q[73] === 3 || +q[74] === 3 ? 1 : 0;
+          }
+          const text = cadText(q.pre + (q[1] || ""));
+          if (text) texts.push({ x: X(x, y), y: Y(x, y), size: (+q[40] || 1) * grow, text, ha, va });
+        } else if (t === "INSERT" && blocks[q[2]] && depth < 4) {
+          const b = blocks[q[2]], sx = +q[41] || 1, sy = +q[42] || 1, r = ((+q[50] || 0) * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+          const a = c * sx, bb = s * sx, cc = -s * sy, d = c * sy, ex = +q[10] - a * b.x - cc * b.y, ey = +q[20] - bb * b.x - d * b.y;
+          walk(b.ents, [m[0] * a + m[2] * bb, m[1] * a + m[3] * bb, m[0] * cc + m[2] * d, m[1] * cc + m[3] * d, X(ex, ey), Y(ex, ey)], depth + 1);
+        }
+      }
+    };
+    walk(top, [1, 0, 0, 1, 0, 0], 0);
+    return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
   const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, findScale, readDxf };

@@ -7,7 +7,7 @@ enters the drawing without being shown first. Everything runs in the browser.
 | Step | If | Then |
 |---|---|---|
 | 1 Open | DWG | ask the user to Save As DXF |
-| | DXF | read the CAD lines and texts directly |
+| | DXF | read the CAD lines, arcs, circles, blocks and texts directly |
 | | PDF with several pages | ask which page |
 | | PDF with real text (10 or more pieces) | use that text, no OCR |
 | | scan, photo, sketch | read the picture with OCR |

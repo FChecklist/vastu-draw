@@ -86,3 +86,16 @@ test('area shares add up to the floor and are even for a square', () => {
   near(s.reduce((a, b) => a + b), 160000, 1); near(s[0], s[8], 1); near(s[4], s[12], 1);
   const turned = E.shares(r, c, 90); near(turned[4], s[0], 1);
 });
+
+test('a courtyard standing inside the house can be left out', () => {
+  const E = require('./engine.js'), p = E.empty();
+  const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].forEach((q, i, all) => { const r = all[(i + 1) % 4]; E.addWall(p, { x: q[0], y: q[1] }, { x: r[0], y: r[1] }, 1); });
+  box(0, 0, 400, 400); box(200, 100, 100, 100);
+  p.names.push({ x: 250, y: 150, name: 'Courtyard' });
+  const faces = E.rooms(p), skip = f => f.name === 'Courtyard', assert = require('node:assert');
+  assert.strictEqual(Math.round(E.gravity(faces, skip).area), 150000);
+  assert.ok(Math.abs(E.gravity(faces, skip).x - (200 * 160000 - 250 * 10000) / 150000) < 1e-6);
+  const shares = E.shares(faces, E.gravity(faces, skip), 0, skip);
+  assert.strictEqual(Math.round(shares.reduce((a, b) => a + b)), 150000);
+  assert.strictEqual(Math.round(E.gravity(faces).area), 160000);
+});

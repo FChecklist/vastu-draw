@@ -144,15 +144,19 @@
     }
     return faces.sort((a, b) => a.centre.y - b.centre.y || a.centre.x - b.centre.x);
   }
+  /* +1 floor to add, -1 a space left out from inside a counted room, 0 nothing */
+  const weight = (f, skip) => {
+    const around = f.within && !skip(f.within);
+    return skip(f) ? (around ? -1 : 0) : around ? 0 : 1; /* 0: already counted in the room around it */
+  };
   /* centre of gravity of the whole drawn floor */
   function gravity(faces, skip = () => false) {
     let A = 0, x = 0, y = 0;
     for (const f of faces) {
-      if (skip(f)) continue;
-      if (f.within && !skip(f.within)) continue; /* already counted in the room around it */
-      A += f.area; x += f.centre.x * f.area; y += f.centre.y * f.area;
+      const a = f.area * weight(f, skip);
+      A += a; x += f.centre.x * a; y += f.centre.y * a;
     }
-    return A ? { x: x / A, y: y / A, area: A } : null;
+    return A > EPS ? { x: x / A, y: y / A, area: A } : null;
   }
   function setName(p, face, name) {
     p.names = p.names.filter(n => !inside(n, face.pts));
@@ -202,8 +206,7 @@
       poly.forEach((q, i) => { const r = poly[(i + 1) % poly.length], s = side(q), t = side(r); if (s >= 0) out.push(q); if (s * t < 0) { const k = s / (s - t); out.push({ x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k }); } });
       return out;
     };
-    const used = faces.filter(f => !skip(f) && !(f.within && !skip(f.within)));
-    return DIRS.map((_, k) => used.reduce((sum, f) => sum + Math.abs(signed(clip(clip(f.pts, k * 22.5 - 11.25, 1), k * 22.5 + 11.25, -1))), 0));
+    return DIRS.map((_, k) => Math.max(0, faces.reduce((sum, f) => { const w = weight(f, skip); return w ? sum + w * Math.abs(signed(clip(clip(f.pts, k * 22.5 - 11.25, 1), k * 22.5 + 11.25, -1))) : sum; }, 0)));
   }
 
   const api = { openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };

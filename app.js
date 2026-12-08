@@ -1,9 +1,9 @@
 /* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses. */
 const E=Engine,KEY="vastudraw.app",$=s=>document.querySelector(s),svg=$("#board");
 const STEPS=["Details","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
-const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Drawing room","Terrace","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area"];
-const COUNTABLE=["Balcony","Terrace","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
-const TINT={"Drawing room":"#fdf3dc",Terrace:"#e2f2da","Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6"};
+const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Drawing room","Terrace","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area","Entrance","Passage","Verandah","Utility","Office","Work area"];
+const COUNTABLE=["Balcony","Verandah","Terrace","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
+const TINT={"Drawing room":"#fdf3dc",Terrace:"#e2f2da","Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6",Entrance:"#fbeecf",Passage:"#eeeeee",Verandah:"#e2f2da",Utility:"#dcedfa",Office:"#e6efe0","Work area":"#e9e4da"};
 /* name: [length ft, width ft, colour] */
 const ITEMS={
  Kitchen:{"Cooking gas":[2.5,1.5,"#555555"],"Gas cylinder":[1,1,"#b3362c"],"Kitchen sink":[2,1.5,"#6fb7c9"],Refrigerator:[2.5,2.5,"#9fb4c4"],Microwave:[1.8,1.2,"#666666"],"Water purifier":[1,.6,"#4a90c2"],Chimney:[2.5,1,"#777777"],"Mixer grinder":[1,1,"#888888"],Dustbin:[1,1,"#5f6b5f"],"Counter slab":[6,2,"#b8b2a8"]},
@@ -17,7 +17,7 @@ const ITEMS={
  Outside:{"Main gate":[8,1,"#444444"],Road:[20,6,"#8b8b8b"],"Water body":[8,6,"#5fa8d3"],"Big tree":[5,5,"#3d7a3a"],"Electric pole":[1.2,1.2,"#555555"],"Taller building":[12,10,"#9a8f86"],"Temple nearby":[6,6,"#d4a24c"],"Compound wall":[10,.6,"#777777"]}};
 const SPEC=Object.assign({},...Object.values(ITEMS));
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
-const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true},confirmed:false,north:0,
+const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,north:0,
  info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""]}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
@@ -115,12 +115,13 @@ const field=(k,l)=>`<label>${l}</label><input data-info="${k}" value="${esc(D.in
 const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
 const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","North stays at the top. Turn the drawing to match the site.","Each door with its gate and zone.","Floor share in each direction.","Tap a wall, corner or item, then add its photo.","Open the report, print it, or keep your drawing."];
 const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move corner"],["erase","🗑 Delete wall"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
-let shownStep=-1,held=false;
+let shownStep=-1,held=false,onField=false;
 /* a button must not be rebuilt while it is being pressed, or the first tap after typing is lost */
 /* lists, fields and file buttons are left alone: redrawing the panel would close the list or lose the chosen file */
-document.addEventListener("pointerdown",e=>{if(!e.target.closest("select,input,textarea,label")&&e.target.closest("#side,#steps,#tools,footer"))held=true},true);
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#side,#steps,#tools,footer"))return;held=true;onField=!!e.target.closest("select,input,textarea,label");
+ if(!onField&&document.activeElement?.tagName==="SELECT")document.activeElement.blur()},true);
 /* on a phone the field loses focus after the finger lifts, so wait for the click itself */
-let holdTimer;const letGo=()=>{clearTimeout(holdTimer);if(held){held=false;setTimeout(draw)}};
+let holdTimer;const letGo=()=>{clearTimeout(holdTimer);if(held){held=false;if(!onField)setTimeout(draw)}};
 document.addEventListener("click",letGo,true);document.addEventListener("pointercancel",letGo,true);
 document.addEventListener("pointerup",()=>{clearTimeout(holdTimer);holdTimer=setTimeout(letGo,500)},true);
 function chrome_(r,c){
@@ -136,7 +137,7 @@ function chrome_(r,c){
  $("#hint").textContent=HINTS[stepNo];
  $("#back").disabled=stepNo===0;$("#next").disabled=stepNo===9;$("#undo").disabled=!past.length;$("#redo").disabled=!future.length;
  /* do not rebuild a panel while the user is typing in it */
- if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea"))return;
+ if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea,#side select"))return;
  $("#side").innerHTML=panel(r,c)}
 function roomTable(r,c){return r.length?`<table><tr><th>Room</th><th>Sq ft</th>${c?"<th>Zone</th>":""}</tr>${r.map((f,i)=>`<tr><td>${esc(roomName(f,i))}</td><td>${sqft(f.net)}</td>${c?`<td>${dirAt(c,f.centre)}</td>`:""}</tr>`).join("")}</table>`:""}
 /* each printed size against the closed room it stands in */

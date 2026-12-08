@@ -94,9 +94,9 @@
   function loadDxf(source) {
     const d = Reader.readDxf(source);
     if (!d.segs.length) return say("No lines were found in this DXF file.");
-    const xs = d.segs.flatMap(s => [s.x1, s.x2]), ys = d.segs.flatMap(s => [s.y1, s.y2]);
-    const x0 = Math.min(...xs), y1 = Math.max(...ys), span = Math.max(Math.max(...xs) - x0, y1 - Math.min(...ys)) || 1;
-    const k = (MAX - 80) / span, c = canvas((Math.max(...xs) - x0) * k + 80, (y1 - Math.min(...ys)) * k + 80), g = white(c);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const s of d.segs) { x0 = Math.min(x0, s.x1, s.x2); x1 = Math.max(x1, s.x1, s.x2); y0 = Math.min(y0, s.y1, s.y2); y1 = Math.max(y1, s.y1, s.y2); }
+    const k = (MAX - 80) / (Math.max(x1 - x0, y1 - y0) || 1), c = canvas((x1 - x0) * k + 80, (y1 - y0) * k + 80), g = white(c);
     const X = x => (x - x0) * k + 40, Y = y => (y1 - y) * k + 40;
     g.strokeStyle = "#000"; g.lineWidth = 2; g.beginPath();
     for (const s of d.segs) { g.moveTo(X(s.x1), Y(s.y1)); g.lineTo(X(s.x2), Y(s.y2)); }
@@ -106,7 +106,7 @@
       const h = Math.max(10, t.size * k);
       g.font = `${h}px sans-serif`;
       const w = g.measureText(t.text).width;
-      return { text: t.text, x: X(t.x), y: Y(t.y) - h, w, h, score: 1 };
+      return { text: t.text, x: X(t.x) - w * t.ha, y: Y(t.y) - h * (1 - t.va), w, h, score: 1 };
     });
     S.dxfPerFt = d.feetPerUnit ? k / d.feetPerUnit : 0;
     S.page = c; turnStage();

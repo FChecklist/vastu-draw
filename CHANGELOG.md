@@ -1,5 +1,13 @@
 # Version notes
 
+## 0.6.0 - 2026-12-08
+
+- CAD files: blocks, arcs, circles and block labels are read; special characters show correctly; layout sheets are skipped
+- More room names are recognised; sizes in whole feet or millimetres are read
+- New room types: Entrance, Passage, Verandah (not counted for the centre unless ticked), Utility, Office, Work area
+- Fixed: a courtyard drawn inside the house was not taken out of the centre and area chart when not counted
+- Fixed: after typing in one box, tapping the next box lost the cursor
+
 ## 0.5.4 - 2026-12-08
 
 - Fixed: the Property and Floor lists closed by themselves

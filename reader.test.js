@@ -38,3 +38,27 @@ test("CAD file: lines, closed polyline, text and units", () => {
   const d = R.readDxf(dxf);
   assert.strictEqual(d.segs.length, 4); assert.strictEqual(d.texts[0].text, "KITCHEN"); assert.strictEqual(d.feetPerUnit, 1);
 });
+
+test("sizes without inches and in millimetres", () => {
+  assert.strictEqual(R.parseSize("12' x 14'").b, 14);
+  assert.strictEqual(R.parseSize("12'x14'-6\"").b, 14.5);
+  assert.ok(Math.abs(R.parseSize("3048 x 4572").a - 10) < 0.01);
+  assert.strictEqual(R.parseSize("1906 x 12"), null);
+});
+
+test("room names found in houses and factories", () => {
+  const want = { "WALK-IN CLOSET": "Store room", FOYER: "Entrance", "COVERED BACK PATIO": "Verandah", "GREAT ROOM": "Living room", LAUNDRY: "Utility", "Entrance Lobby": "Entrance", "OFFICE": "Office", "WORKSHOP": "Work area", "Dinette": "Dining room" };
+  for (const [text, name] of Object.entries(want)) assert.strictEqual(R.roomName(text), name, text);
+});
+
+test("CAD blocks, arcs, special characters and print layout", () => {
+  const dxf = rows => rows.join("\n");
+  const d = R.readDxf(dxf([0, "SECTION", 2, "BLOCKS", 0, "BLOCK", 2, "DOOR", 10, 0, 20, 0, 0, "LINE", 10, 0, 20, 0, 11, 1, 21, 0, 0, "ENDBLK", 0, "ENDSEC",
+    0, "SECTION", 2, "ENTITIES", 0, "INSERT", 2, "DOOR", 10, 5, 20, 5, 41, 2, 42, 2, 50, 90,
+    0, "ARC", 10, 0, 20, 0, 40, 1, 50, 0, 51, 90, 0, "LINE", 67, 1, 10, 0, 20, 0, 11, 99, 21, 99,
+    0, "TEXT", 10, 0, 20, 0, 40, 1, 1, "10'-0\" " + String.fromCharCode(92) + "U+00D7 12'-0\"", 0, "ENDSEC", 0, "EOF"]));
+  const block = d.segs[0];
+  assert.ok(Math.abs(block.x1 - 5) < 1e-9 && Math.abs(block.x2 - 5) < 1e-9 && Math.abs(block.y2 - 7) < 1e-9, "block moved, scaled, turned");
+  assert.strictEqual(d.segs.length, 7, "1 block line and 6 arc pieces, nothing from the print layout");
+  assert.strictEqual(d.texts[0].text, "10'-0\" × 12'-0\"");
+});
