@@ -1,5 +1,13 @@
 # Version notes
 
+## 0.7.0 - 2026-12-08
+
+- Items are drawn as pictures (4-burner cooking gas, washing machine and so on), also on the item buttons; Water tap added
+- Zones and gates show only after the centre is confirmed (step 5) and North is confirmed (step 6); moving walls or changing North asks for it again
+- Rooms are numbered R1, R2...; step 3 has a name list for every room, and you can type your own name
+- Step 5: the ticks read "Include Balcony", "Include Verandah" and so on
+- Step 8: average, upper and lower lines; each zone marked higher, balanced or lower; largest and smallest named
+
 ## 0.6.1 - 2026-12-08
 
 - Fixed: slanted walls in a CAD file drawn with single lines were left out, so the room stayed open

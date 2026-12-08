@@ -45,3 +45,5 @@ button.manual{width:100%;margin-bottom:8px}
 .wheel{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid #e3ded4;border-top-color:#c8650a;animation:spin 1s linear infinite;will-change:transform}
 @keyframes spin{to{transform:rotate(360deg)}}
 .readbar{height:8px;background:#eee9df;border-radius:4px;overflow:hidden}.readbar i{display:block;height:100%;width:0;background:#c8650a;transition:width .3s}
+button.pic{display:flex;align-items:center;gap:6px;padding:4px 9px 4px 5px}
+button.pic svg{width:46px;height:36px;flex:none}
