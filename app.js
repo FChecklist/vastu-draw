@@ -181,7 +181,7 @@ function stepPanel(r,c){const i=D.info;
  if(stepNo===3){const it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
   if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
-  return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${itemTable(floorView())}`}
+  return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${objectList()}`}
  if(stepNo===8)return photoPanel();
  if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
@@ -215,7 +215,7 @@ function report(){
 
 /* ---- taps on the drawing ---- */
 const wallAt=p=>{const n=E.nearestWall(P(),p);return n&&n.d<=tol()?n:null};
-const itemAt=p=>[...D.items].reverse().find(it=>{const a=-it.rot*Math.PI/180,dx=p.x-it.x,dy=p.y-it.y,x=dx*Math.cos(a)-dy*Math.sin(a),y=dx*Math.sin(a)+dy*Math.cos(a),pad=tol()*.5;return Math.abs(x)<=it.l*D.perFt/2+pad&&Math.abs(y)<=it.w*D.perFt/2+pad});
+const itemAt=p=>[...D.items].reverse().filter(it=>{const a=-it.rot*Math.PI/180,dx=p.x-it.x,dy=p.y-it.y,x=dx*Math.cos(a)-dy*Math.sin(a),y=dx*Math.sin(a)+dy*Math.cos(a),pad=tol()*.5;return Math.abs(x)<=it.l*D.perFt/2+pad&&Math.abs(y)<=it.w*D.perFt/2+pad}).sort((a,b)=>a.l*a.w-b.l*b.w)[0];
 const openingAt=p=>D.openings.find(o=>{const q=E.openingPoint(P(),o);return q&&E.dist(q,p)<=tol()*1.3});
 const newId=()=>D.plan.next++;
 /* doors and windows stay where they were when walls are split or joined */

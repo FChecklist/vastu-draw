@@ -1,5 +1,13 @@
 # Version notes
 
+## 0.11.0 - 2026-12-08
+
+- Separate phone screen: step list at the top, one-tap room zoom, bigger buttons, panel can be made taller or hidden
+- Separate laptop screen: steps and rooms on the left, searchable object list, keyboard (arrows, R, Delete, Ctrl+Z)
+- Labels no longer cover each other; zooming in shows more
+- A tap on stacked objects picks the smallest one
+- Two windows on the same computer follow each other
+
 ## 0.10.1 - 2026-12-08
 
 - Fix: the 0.10.0 release did not include the compass calculation, so step 6 did not open

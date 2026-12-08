@@ -1,0 +1,18 @@
+/* phone screen only */
+body.phone header{padding:4px 8px;gap:6px}
+body.phone header a,body.phone header span{display:none}
+body.phone header b{font-size:13px;white-space:nowrap}
+body.phone #stepPick{flex:1;min-width:0;min-height:42px;font-weight:600}
+body.phone #roomBar{display:flex;gap:6px;overflow-x:auto;padding:5px 8px;background:#fff;border-bottom:1px solid #e3ded4;flex:none}
+body.phone #roomBar[hidden]{display:none}
+body.phone main{flex-direction:column}
+body.phone #handle{flex:none;min-height:30px;padding:3px;border-width:1px 0;border-radius:0;font-size:12px;color:#6b7684}
+body.phone aside{width:auto;flex:none;height:30dvh;border:0}
+body.phone.tall aside{height:56dvh}
+body.phone.gone aside{display:none}
+body.phone button,body.phone .btn,body.phone select,body.phone input:not([type=checkbox]):not([type=range]){min-height:44px}
+body.phone #handle{min-height:30px}
+body.phone td{padding:10px 4px}
+body.phone #zoomers button{padding:7px 9px}
+body.phone #steps,body.phone #hint{display:none}
+body.phone #tools{padding:4px 8px}

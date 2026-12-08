@@ -1,0 +1,86 @@
+/* What the phone screen and the laptop screen share: which screen to use, one room at a time,
+   an object list that can be searched, and labels that never sit on top of each other.
+   phone.js and laptop.js hold what differs. Loaded after app.js. */
+const Screen = { mode: "", room: null, find: "", build: {}, after: {} };
+
+const isPhone = () => matchMedia("(max-width:760px), (pointer:coarse) and (max-height:600px)").matches;
+/* steps where choosing one room helps */
+const ROOM_STEPS = [2, 3, 8];
+function focusRoom(i) {
+  const r = rooms(), f = i === null ? null : r[i];
+  Screen.room = f ? i : null;
+  if (stepNo === 8 && f) openRoom = i;
+  sel = null;
+  if (!f) { fit(); return; }
+  const xs = f.pts.map(p => p.x), ys = f.pts.map(p => p.y), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
+  const asp = svg.clientWidth / svg.clientHeight, w = Math.max(b - a, (d - c) * asp, 60) * 1.15;
+  view = { x: (a + b) / 2 - w / 2, y: (c + d) / 2 - w / asp / 2, w };
+  draw();
+}
+
+/* step 4: the objects of the chosen room, or all of them */
+function objectRows() {
+  const r = rooms(), f = Screen.room === null ? null : r[Screen.room], q = Screen.find.trim().toLowerCase(), c = centre(r);
+  const list = D.items.filter(it => (!f || roomAt(it, r) === f) && (!q || `o${it.no} ${it.name}`.toLowerCase().includes(q)));
+  if (!list.length) return "<p>No objects here.</p>";
+  return `<table><tr><th>No.</th><th>Object</th><th>${c && ready() ? "Zone" : ""}</th></tr>${list.map(it =>
+    `<tr data-obj="${+it.id}" tabindex="0"><td>O${+it.no}</td><td>${esc(it.name)}</td><td>${c && ready() ? dirAt(c, it) : ""}</td></tr>`).join("")}</table>`;
+}
+function objectList() {
+  if (Screen.mode === "phone" && Screen.room === null && D.items.length > 12)
+    return `<p><b>${D.items.length} objects.</b> Choose a room above to see and edit its objects.</p>`;
+  return `<input id="find" placeholder="Search: bed, O12" value="${esc(Screen.find)}" aria-label="Search objects"><div id="objects">${objectRows()}</div>`;
+}
+function pickObject(id) {
+  const it = D.items.find(x => x.id === id);
+  if (!it) return;
+  sel = { t: "item", id };
+  const h = view.w * svg.clientHeight / svg.clientWidth;
+  if (it.x < view.x || it.x > view.x + view.w || it.y < view.y || it.y > view.y + h) { view.x = it.x - view.w / 2; view.y = it.y - h / 2; }
+  draw();
+  document.querySelector("#side").scrollTop = 0;
+}
+document.addEventListener("click", e => { const row = e.target.closest("[data-obj]"); if (row) pickObject(+row.dataset.obj); });
+document.addEventListener("input", e => { if (e.target.id === "find") { Screen.find = e.target.value; document.querySelector("#objects").innerHTML = objectRows(); } });
+
+/* hide a label that would cover a more important one; zooming in brings it back */
+function tidyLabels() {
+  if (stepNo === 7) return;
+  /* on the chakra the drawing is turned and small: many object numbers only hide the directions */
+  if (stepNo === 5) { if (D.items.length > 30) svg.querySelectorAll("text").forEach(e => { if (/^(O|WN|D|W)\d+$/.test(e.textContent)) e.setAttribute("display", "none"); }); return; }
+  const k = 1 / scale(), chosen = sel?.t === "item" && D.items.find(x => x.id === sel.id);
+  const rank = t => (chosen && t === "O" + chosen.no) ? 0 : /^D\d+ main$/.test(t) || t === "Centre" ? 1 : /^R\d+/.test(t) ? 2 : /^D\d|^WN\d/.test(t) ? 3 : /^W\d|^C\d/.test(t) ? 4 : 5;
+  const labels = [...svg.querySelectorAll("text")].filter(e => !/^-?\d+$/.test(e.textContent)).map(e => ({ e, rank: rank(e.textContent) })).sort((a, b) => a.rank - b.rank);
+  const taken = [];
+  for (const { e, rank: n } of labels) {
+    const size = +e.getAttribute("font-size"), w = e.textContent.length * size * .62, x = +e.getAttribute("x") - w / 2, y = +e.getAttribute("y") - size * .6;
+    const box = [x - k, y, x + w + k, y + size * 1.2];
+    if (n && taken.some(t => box[0] < t[2] && t[0] < box[2] && box[1] < t[3] && t[1] < box[3])) e.setAttribute("display", "none");
+    else taken.push(box);
+  }
+}
+
+const baseChrome = chrome_;
+let chromeStep = -1;
+chrome_ = function (r, c) {
+  if (chromeStep !== stepNo) { chromeStep = stepNo; if (!ROOM_STEPS.includes(stepNo)) Screen.room = null; Screen.find = ""; }
+  if (stepNo === 8 && Screen.room !== null) openRoom = Screen.room;
+  tidyLabels();
+  baseChrome(r, c);
+  if (!held) Screen.after[Screen.mode]?.(r);
+};
+/* one drawing, two screens: switch when the window or phone turns */
+function useScreen() {
+  const mode = isPhone() ? "phone" : "laptop";
+  if (mode === Screen.mode) return;
+  Screen.mode = mode;
+  document.body.classList.toggle("phone", mode === "phone");
+  document.body.classList.toggle("laptop", mode === "laptop");
+  Screen.build[mode]();
+  draw(); fit();
+}
+/* a second window on the same computer follows at once */
+addEventListener("storage", e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { D = normalize(JSON.parse(e.newValue)); past = []; future = []; sel = ask = start = null; loadPhotos().then(draw); draw(); } catch { /* keep what is on screen */ }
+});
