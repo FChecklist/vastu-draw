@@ -35,7 +35,7 @@ function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos",mode),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})};
-const loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
+let loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
 function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok({src:c.toDataURL("image/jpeg",.7),w:c.width,h:c.height})};img.onerror=no;img.src=url})}
 
 /* ---- facts about the drawing ---- */

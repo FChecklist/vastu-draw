@@ -1,5 +1,10 @@
 # Version notes
 
+## 0.12.0 - 2026-12-08
+
+- Sync: the same drawing and photos on phone and laptop, joined with a 12-letter code. Changes appear on the other device by themselves
+- Encrypted on the device before sending; the relay keeps only scrambled data and erases it after 7 days without use
+
 ## 0.11.1 - 2026-12-08
 
 - Fix: the 0.11.0 release did not upload the phone and laptop style files
