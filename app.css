@@ -39,3 +39,7 @@ footer{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;backgr
 .rfoot{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-top:1px solid #e3ded4;flex:none;flex-wrap:wrap}.rfoot span{display:flex;gap:6px;flex-wrap:wrap}
 p.warn{background:#fdf0e2;padding:6px 10px;border-radius:8px}tr.warn td{background:#fdf0e2}
 .log li{color:#6b7684}.log li.on{color:#1c2b3a;font-weight:600}
+.busy{display:flex;align-items:center;gap:10px;margin:12px 0 6px}.busy b{font-size:22px;font-variant-numeric:tabular-nums}
+.wheel{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid #e3ded4;border-top-color:#c8650a;animation:spin 1s linear infinite;will-change:transform}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bar{height:8px;background:#eee9df;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#c8650a;transition:width .3s}

@@ -106,20 +106,22 @@
   }
 
   /* the page is searched in tiles, so a phone does not run out of memory */
-  async function find(ort, session, img, size = 960, overlap = 192) {
+  async function find(ort, session, img, progress, size = 960, overlap = 192) {
     const starts = len => { const out = [0]; while (out[out.length - 1] + size < len) out.push(Math.min(len - size, out[out.length - 1] + size - overlap)); return out; };
-    const all = [];
-    for (const y of starts(img.h))
-      for (const x of starts(img.w)) {
+    const all = [], ys = starts(img.h), xs = starts(img.w);
+    let done = 0;
+    for (const y of ys)
+      for (const x of xs) {
         const tile = crop(img, x, y, size, size);
         for (const b of await detect(ort, session, tile, size)) all.push({ x: b.x + x, y: b.y + y, w: b.w, h: b.h });
+        if (progress) progress("find", ++done, ys.length * xs.length);
       }
     return merge(all);
   }
 
   /* every piece of text on the page; tall boxes are read sideways both ways */
   async function read(ort, sessions, dict, img, progress) {
-    const found = await find(ort, sessions.det, img), out = [];
+    const found = await find(ort, sessions.det, img, progress), out = [];
     for (let i = 0; i < found.length; i++) {
       const b = found[i], piece = crop(img, b.x, b.y, b.w, b.h);
       let best;
@@ -128,7 +130,7 @@
         best = a.score > c.score ? a : c; best.sideways = true;
       } else best = await recognise(ort, sessions.rec, dict, piece);
       if (best.text && best.score > 0.45) out.push(Object.assign(best, { x: b.x, y: b.y, w: b.w, h: b.h }));
-      if (progress) progress(i + 1, found.length);
+      if (progress) progress("read", i + 1, found.length);
     }
     return out;
   }

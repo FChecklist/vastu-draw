@@ -1,5 +1,10 @@
 # Version notes
 
+## 0.5.1 - 2026-12-08
+
+- While a file is opened and read: turning wheel, running clock, progress bar and the present step
+- The text is read in a background worker, so the screen stays responsive
+
 ## 0.5.0 - 2026-12-08
 
 Read a plan from a file, step by step: open, turn, pick the floor, read, check, size, finish.

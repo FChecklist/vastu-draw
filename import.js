@@ -23,6 +23,22 @@
       <div class="rbody">${body}</div><div class="rfoot"><button data-r="cancel">Cancel</button><span>${buttons}</span></div>`;
   }
   const view = () => box.querySelector(".rbody");
+
+  /* a wheel, a clock and a bar, so a long step never looks stuck */
+  const busy = () => `<div class="busy"><span class="wheel"></span><b data-clock>0:00</b><span data-now>Working…</span></div><div class="bar"><i data-bar></i></div>`;
+  function startClock() {
+    const el = box.querySelector("[data-clock]"), from = Date.now();
+    const timer = setInterval(() => {
+      if (!el.isConnected) return clearInterval(timer);
+      const s = Math.floor((Date.now() - from) / 1000);
+      el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    }, 250);
+  }
+  function now(text, percent) {
+    const t = box.querySelector("[data-now]"), b = box.querySelector("[data-bar]");
+    if (t) t.textContent = text;
+    if (b && percent !== undefined) b.style.width = percent + "%";
+  }
   function close() { box.hidden = true; box.innerHTML = ""; S = null; }
 
   /* ---- 1 open ---- */
@@ -38,7 +54,10 @@
     const name = file.name.toLowerCase();
     try {
       if (name.endsWith(".dwg")) return say("<b>DWG cannot be read in a browser.</b> In your CAD program use <i>Save As → DXF</i>, then open that file.");
-      say("Opening…");
+      say(busy());
+      startClock();
+      now("Opening your file…", 20);
+      await pause();
       if (name.endsWith(".dxf")) return loadDxf(await file.text());
       if (name.endsWith(".pdf") || file.type === "application/pdf") return await loadPdf(file);
       const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
@@ -135,6 +154,8 @@
       await script("vendor/ort.wasm.min.js");
       ort.env.wasm.wasmPaths = new URL("vendor/", location.href).href;
       ort.env.wasm.numThreads = 1;
+      /* read in a background worker, so the clock keeps running */
+      ort.env.wasm.proxy = true;
       ort.env.logLevel = "error";
       /* keep memory low: phones stop the reader otherwise */
       const lean = { logSeverityLevel: 3, enableCpuMemArena: false, enableMemPattern: false };
@@ -152,25 +173,30 @@
     const c = canvas(p.w * k, p.h * k);
     white(c).drawImage(S.page, p.x, p.y, p.w, p.h, 0, 0, c.width, c.height);
     S.plan = c;
-    frame(3, `<h3>Reading your plan</h3><ol class="log"><li data-s="clean">Removing stamps and coloured marks</li><li data-s="lines">Finding straight lines</li><li data-s="text">Reading the text</li></ol><div data-msg></div>`);
-    const step = (n, extra = "") => { const li = box.querySelector(`[data-s=${n}]`); if (li) { li.classList.add("on"); if (extra) li.dataset.extra = extra; li.setAttribute("data-extra", extra); } };
+    frame(3, `<h3>Reading your plan</h3><ol class="log"><li data-s="clean">Removing stamps and coloured marks</li><li data-s="lines">Finding straight lines</li><li data-s="text">Reading the text</li></ol>${busy()}${note("Usually under a minute. The first time takes longer. Keep this page open.")}`);
+    startClock();
+    const step = (n, percent) => { box.querySelector(`[data-s=${n}]`)?.classList.add("on"); now(box.querySelector(`[data-s=${n}]`)?.textContent + "…", percent); };
     const mine = S;
-    step("clean"); await pause();
+    step("clean", 3); await pause();
     const rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     const { grey, ink } = Reader.clean(rgba, c.width, c.height);
-    step("lines"); await pause();
+    step("lines", 8); await pause();
     S.lines = Reader.findLines(ink, c.width, c.height, Math.round(Math.max(c.width, c.height) / 90));
     if (!S.pick && !S.dxfPerFt) S.lines = Reader.dropFrame(S.lines, c.width, c.height);
-    step("text"); await pause();
+    step("text", 12); await pause();
     let items = [];
     if (S.pdfText) {
       items = S.pdfText.map(t => ({ ...t, x: (t.x - p.x) * k, y: (t.y - p.y) * k, w: t.w * k, h: t.h * k })).filter(t => t.x >= 0 && t.y >= 0 && t.x < c.width && t.y < c.height);
     } else {
       try {
-        say("First time only: loading the text reader (about 25 MB).");
+        now("Getting the text reader ready (first time: about 25 MB)…", 15);
         const R = await textReader();
         if (S !== mine) return;
-        items = await OCR.read(ort, R.sessions, R.dict, { data: grey, w: c.width, h: c.height }, (i, n) => say(`Reading piece ${i} of ${n}`));
+        items = await OCR.read(ort, R.sessions, R.dict, { data: grey, w: c.width, h: c.height }, (stage, i, n) => {
+          if (S !== mine) return;
+          if (stage === "find") now(`Looking for text: part ${i} of ${n}`, 20 + Math.round((30 * i) / n));
+          else now(`Reading text: ${i} of ${n}`, 50 + Math.round((50 * i) / n));
+        });
       } catch (e) {
         console.error(e);
         S.textFailed = true;
@@ -206,7 +232,9 @@
 
   /* ---- 6 size, walls, North ---- */
   async function sizeStage() {
-    frame(5, `<h3>Working out the size…</h3>`);
+    frame(5, `<h3>Working out the size…</h3>${busy()}`);
+    startClock();
+    now("Comparing printed sizes with the lines…", 50);
     await pause();
     const guess = S.dxfPerFt ? { perFt: S.dxfPerFt * (S.plan.width / (S.pick ? S.pick.w : S.page.width)), support: 0, of: 0, cad: true } : Reader.findScale(S.sizes, S.lines);
     S.guess = guess;
