@@ -109,6 +109,7 @@
       return { text: t.text, x: X(t.x) - w * t.ha, y: Y(t.y) - h * (1 - t.va), w, h, score: 1 };
     });
     S.dxfPerFt = d.feetPerUnit ? k / d.feetPerUnit : 0;
+    S.slant = d.segs.map(s => [X(s.x1) - c.width / 2, Y(s.y1) - c.height / 2, X(s.x2) - c.width / 2, Y(s.y2) - c.height / 2]);
     S.page = c; turnStage();
   }
 
@@ -246,8 +247,11 @@
   function wallsFor(perFt) {
     let found = Reader.findWalls(S.lines, perFt);
     /* a CAD file drawn with single lines: every long line is a wall */
-    if (S.dxfPerFt && found.length < 3)
-      found = S.lines.h.map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(S.lines.v.map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })));
+    if (S.dxfPerFt && found.length < 3) {
+      const box = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };
+      found = S.lines.h.map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(S.lines.v.map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })),
+        Reader.slantWalls(S.slant, S.quarters, S.page.width, S.page.height, box, S.plan.width / box.w, perFt));
+    }
     return found.map(w => ({ ...w, on: true }));
   }
   function drawSizeStage() {

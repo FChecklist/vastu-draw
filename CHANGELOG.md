@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.6.1 - 2026-12-08
+
+- Fixed: slanted walls in a CAD file drawn with single lines were left out, so the room stayed open
+
 ## 0.6.0 - 2026-12-08
 
 - CAD files: blocks, arcs, circles and block labels are read; special characters show correctly; layout sheets are skipped

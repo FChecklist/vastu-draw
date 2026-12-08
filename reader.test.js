@@ -62,3 +62,12 @@ test("CAD blocks, arcs, special characters and print layout", () => {
   assert.strictEqual(d.segs.length, 7, "1 block line and 6 arc pieces, nothing from the print layout");
   assert.strictEqual(d.texts[0].text, "10'-0\" × 12'-0\"");
 });
+
+test("slanted CAD lines become walls, after turning and cropping", () => {
+  const segs = [[-100, -50, 100, 50], [-100, 0, 100, 0], [0, 0, 3, 3]];
+  const box = { x: 0, y: 0, w: 400, h: 200 };
+  assert.deepStrictEqual(R.slantWalls(segs, 0, 400, 200, box, 2, 20), [{ x1: 200, y1: 100, x2: 600, y2: 300 }]);
+  const turned = R.slantWalls(segs, 1, 200, 400, { x: 0, y: 0, w: 200, h: 400 }, 1, 20);
+  assert.deepStrictEqual(turned, [{ x1: 150, y1: 100, x2: 50, y2: 300 }]);
+  assert.strictEqual(R.slantWalls(segs, 0, 400, 200, { x: 150, y: 80, w: 100, h: 40 }, 1, 20).length, 0);
+});

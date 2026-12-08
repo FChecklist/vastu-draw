@@ -153,6 +153,20 @@
     return hs.map(s => ({ x1: s.a, y1: s.at, x2: s.b, y2: s.at })).concat(vs.map(s => ({ x1: s.at, y1: s.a, x2: s.at, y2: s.b })));
   }
 
+  /* slanted lines of a CAD file, as walls; segments are measured from the page centre and
+     follow the quarter turns, then the picked box (box.x, box.y) and its enlargement k */
+  function slantWalls(segs, quarters, W, H, box, k, perFt) {
+    const place = (u, v) => {
+      for (let i = 0; i < quarters % 4; i++) [u, v] = [-v, u];
+      return [(u + W / 2 - box.x) * k, (v + H / 2 - box.y) * k];
+    };
+    const inside = (x, y) => x >= 0 && y >= 0 && x <= box.w * k && y <= box.h * k;
+    return segs.map(s => { const [x1, y1] = place(s[0], s[1]), [x2, y2] = place(s[2], s[3]); return { x1, y1, x2, y2 }; }).filter(w => {
+      const dx = Math.abs(w.x2 - w.x1), dy = Math.abs(w.y2 - w.y1), len = Math.hypot(dx, dy);
+      return len >= perFt * 1.5 && Math.min(dx, dy) > len * 0.05 && inside(w.x1, w.y1) && inside(w.x2, w.y2);
+    });
+  }
+
   /* pixels per foot, from rooms whose size is printed: try every scale and keep the one at which
      rectangles of the printed sizes, around their labels, have all four sides drawn */
   function findScale(sizes, lines) {
@@ -266,7 +280,7 @@
     return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
-  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, findScale, readDxf };
+  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf };
   if (typeof module !== "undefined") module.exports = api;
   else root.Reader = api;
 })(this);
