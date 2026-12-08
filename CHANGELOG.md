@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.11.1 - 2026-12-08
+
+- Fix: the 0.11.0 release did not upload the phone and laptop style files
+
 ## 0.11.0 - 2026-12-08
 
 - Separate phone screen: step list at the top, one-tap room zoom, bigger buttons, panel can be made taller or hidden
