@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.7.1 - 2026-12-08
+
+- The selection border sits outside an item, so its picture stays visible on a phone
+
 ## 0.7.0 - 2026-12-08
 
 - Items are drawn as pictures (4-burner cooking gas, washing machine and so on), also on the item buttons; Water tap added

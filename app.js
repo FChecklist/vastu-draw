@@ -74,7 +74,7 @@ function planSvg(r,k,o={}){
   s+=line({x:q.x-u.x*half,y:q.y-u.y*half},{x:q.x+u.x*half,y:q.y+u.y*half},on?"#c8650a":op.type==="door"?"#8a5a2b":"#3b8fd0",9*k)+text(q.x,q.y-12*k,label(op)+(op.main?" main":""),10,"#1c2b3a",700,k)});
  if(o.names!==false)r.forEach((f,i)=>s+=text(f.centre.x,f.centre.y,esc(roomName(f,i)),13,"#1c2b3a",600,k));
  if(o.items!==false)D.items.forEach(it=>{const w=it.l*D.perFt,h=it.w*D.perFt,on=sel?.t==="item"&&sel.id===it.id;
-  s+=`<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})">${Pictures.picture(it.name,w,h,esc(it.colour))}${on?`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="none" stroke="#c8650a" stroke-width="${4*k}"/>`:""}</g>`+text(it.x-w/2,it.y-h/2,"O"+(+it.no),10,"#1c2b3a",700,k);
+  s+=`<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})">${Pictures.picture(it.name,w,h,esc(it.colour))}${on?`<rect x="${-w/2-4*k}" y="${-h/2-4*k}" width="${w+8*k}" height="${h+8*k}" fill="none" stroke="#c8650a" stroke-width="${2*k}"/>`:""}</g>`+text(it.x-w/2,it.y-h/2,"O"+(+it.no),10,"#1c2b3a",700,k);
   if(it.face!=null){const v=[[0,-1],[1,0],[0,1],[-1,0]][it.face],e={x:it.x+v[0]*26*k,y:it.y+v[1]*26*k};s+=line(it,e,"#d11f1f",2*k)+`<circle cx="${e.x}" cy="${e.y}" r="${4*k}" fill="#d11f1f"/>`}});
  if(o.wallNo)P().walls.forEach((w,i)=>{const a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b);if(L/k>46)s+=text(a.x+(b.x-a.x)*.3,a.y+(b.y-a.y)*.3,"W"+(i+1)+(o.lengths?" "+ft(L):""),11,"#8a4a0c",600,k)});
  if(o.corners)P().nodes.forEach((n,i)=>s+=`<circle cx="${n.x}" cy="${n.y}" r="${6*k}" fill="#0e7c6e"/>`+text(n.x,n.y-14*k,"C"+(i+1),10,"#0e7c6e",700,k));
