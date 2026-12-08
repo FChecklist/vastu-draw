@@ -19,7 +19,7 @@ const SPEC=Object.assign({},...Object.values(ITEMS));
 /* an item's shape inside a small 44 by 34 button picture */
 const thumb=([l,w])=>{const k=Math.min(44/l,34/w);return[l*k,Math.max(8,w*k)]};
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
-const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,
+const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,fid:"f1",floors:[],scope:"floor",picks:[],anchor:null,buildingBy:"all",roomPages:false,
  info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""]}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
@@ -46,7 +46,7 @@ const rooms=()=>{const row=f=>Math.round(f.centre.y/(5*D.perFt));return E.rooms(
 /* something standing on the centre has no direction */
 const dirAt=(c,q)=>E.dist(c,q)<D.perFt?"Centre":E.zone(E.bearing(c,q,D.north));
 const ft=u=>{let i=Math.round(u/D.perFt*12);const f=Math.floor(i/12);i%=12;return`${f}'${i?i+'"':""}`};
-const sqft=a=>Math.round(a/D.perFt/D.perFt);
+const sqft=(a,pf=D.perFt)=>Math.round(a/pf/pf);
 /* directions are named only after the centre is confirmed (step 5) and the plan is set on the chakra (step 6) */
 const ready=()=>!!(D.confirmed&&D.mapped);
 const roomName=(f,i)=>"R"+(i+1)+(f.name?" "+f.name:"");
@@ -68,12 +68,13 @@ const line=(a,b,col,w,extra="")=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="
 function planSvg(r,k,o={}){
  let s="";const traced=o.photo&&D.photo&&showPhoto;
  if(traced)s+=`<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".55"/>`;
- r.forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.5:.95}"/>`);
- P().walls.forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on?"#c8650a":"#1c2b3a",(on?8:5)*k,'stroke-linecap="round"')});
- D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q)return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
+ const only=o.only,wallOn=w=>!only||onOutline({x:(E.node(P(),w.a).x+E.node(P(),w.b).x)/2,y:(E.node(P(),w.a).y+E.node(P(),w.b).y)/2},only);
+ (only||r).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.5:.95}"/>`);
+ P().walls.filter(wallOn).forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on?"#c8650a":"#1c2b3a",(on?8:5)*k,'stroke-linecap="round"')});
+ D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q||only&&!onOutline(q,only))return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
   s+=line({x:q.x-u.x*half,y:q.y-u.y*half},{x:q.x+u.x*half,y:q.y+u.y*half},on?"#c8650a":op.type==="door"?"#8a5a2b":"#3b8fd0",9*k)+text(q.x,q.y-12*k,label(op)+(op.main?" main":""),10,"#1c2b3a",700,k)});
- if(o.names!==false)r.forEach((f,i)=>s+=text(f.centre.x,f.centre.y,esc(roomName(f,i)),13,"#1c2b3a",600,k));
- if(o.items!==false)D.items.forEach(it=>{const w=it.l*D.perFt,h=it.w*D.perFt,on=sel?.t==="item"&&sel.id===it.id;
+ if(o.names!==false)(only||r).forEach(f=>s+=text(f.centre.x,f.centre.y,esc(roomName(f,r.indexOf(f))),13,"#1c2b3a",600,k));
+ if(o.items!==false)D.items.filter(it=>!only||only.some(f=>E.inside(it,f.pts))).forEach(it=>{const w=it.l*D.perFt,h=it.w*D.perFt,on=sel?.t==="item"&&sel.id===it.id;
   s+=`<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})">${Pictures.picture(it.name,w,h,esc(it.colour))}${on?`<rect x="${-w/2-4*k}" y="${-h/2-4*k}" width="${w+8*k}" height="${h+8*k}" fill="none" stroke="#c8650a" stroke-width="${2*k}"/>`:""}</g>`+text(it.x-w/2,it.y-h/2,"O"+(+it.no),10,"#1c2b3a",700,k);
   if(it.face!=null){const v=[[0,-1],[1,0],[0,1],[-1,0]][it.face],e={x:it.x+v[0]*26*k,y:it.y+v[1]*26*k};s+=line(it,e,"#d11f1f",2*k)+`<circle cx="${e.x}" cy="${e.y}" r="${4*k}" fill="#d11f1f"/>`}});
  if(o.wallNo)P().walls.forEach((w,i)=>{const a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b);if(L/k>46)s+=text(a.x+(b.x-a.x)*.3,a.y+(b.y-a.y)*.3,"W"+(i+1)+(o.lengths?" "+ft(L):""),11,"#8a4a0c",600,k)});
@@ -81,11 +82,11 @@ function planSvg(r,k,o={}){
  return s}
 const dot=(c,k)=>`<circle cx="${c.x}" cy="${c.y}" r="${6*k}" fill="#c8650a" stroke="#fff" stroke-width="${2*k}"/>`;
 /* the chakra stands still with north at the top; the drawing turns under it */
-function chakraSvg(r,c,size){
- const R=Math.max(...P().nodes.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size;
+function chakraSvg(v,size){
+ const c=v.c,R=Math.max(...v.pts.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size;
  const on=(rad,deg)=>({x:c.x+rad*Math.sin(deg*Math.PI/180),y:c.y-rad*Math.cos(deg*Math.PI/180)});
  let s=`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="#fffaf2"/>`;
- s+=`<g transform="rotate(${D.north} ${c.x} ${c.y})">${planSvg(r,k,{faint:true,names:size>500})}</g>`;
+ s+=`<g transform="rotate(${D.north} ${c.x} ${c.y})">${v.layer(k,size>500)}</g>`;
  s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-width="${k}"/>`).join("");
  for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
  for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
@@ -93,32 +94,33 @@ function chakraSvg(r,c,size){
 /* each zone against the average of the 16. Upper line: half way from the average to the largest zone.
    Lower line: half way from the average to the smallest zone. */
 const LEVEL={higher:"#c8650a",balanced:"#4f8a4c",lower:"#2f6f9f"};
-function zoneShares(r,c){const a=E.shares(r,c,D.north,skip),total=a.reduce((x,y)=>x+y,0)||1,avg=total/16,max=Math.max(...a),min=Math.min(...a),upper=(avg+max)/2,lower=(avg+min)/2,
+function zoneShares(r,c,sk=skip){const a=E.shares(r,c,D.north,sk),total=a.reduce((x,y)=>x+y,0)||1,avg=total/16,max=Math.max(...a),min=Math.min(...a),upper=(avg+max)/2,lower=(avg+min)/2,
  level=a.map(v=>v>upper+1e-6?"higher":v<lower-1e-6?"lower":"balanced");
  return{a,total,avg,max,min,upper,lower,level,pc:v=>(v/total*100).toFixed(1)+"%"}}
-function chartSvg(r,c){
- const z=zoneShares(r,c),top=z.max*1.2||1,y=v=>330-v/top*270;
+function chartSvg(r,c,sk=skip){
+ const z=zoneShares(r,c,sk),top=z.max*1.2||1,y=v=>330-v/top*270;
  let g=text(375,16,"Floor area in each of the 16 zones (% of total)",15,"#1c2b3a",700,1);
  g+=text(375,36,`Orange: higher · Green: balanced · Blue: lower · Average ${z.pc(z.avg)}`,11,"#555",400,1);
  z.a.forEach((v,i)=>{const x=30+i*44;g+=`<rect x="${x}" y="${y(v)}" width="30" height="${330-y(v)}" fill="${LEVEL[z.level[i]]}"/>`+text(x+15,y(v)-9,(v/z.total*100).toFixed(1),10,"#1c2b3a",600,1)+text(x+15,344,E.DIRS[i],11,"#1c2b3a",700,1)});
  [["Upper",z.upper,"#c8650a"],["Average",z.avg,"#1c2b3a"],["Lower",z.lower,"#2f6f9f"]].forEach(([n,v,col])=>g+=line({x:24,y:y(v)},{x:734,y:y(v)},col,1.5,'stroke-dasharray="6 4"')+text(724,y(v)-7,n,10,col,700,1));
  return{...z,body:g}}
-function zoneTable(z){const names=l=>E.DIRS.filter((_,i)=>z.level[i]===l).join(", ")||"none",off=v=>{const d=((v-z.avg)/z.total*100).toFixed(1);return(+d>0?"+":"")+(+d===0?"0.0":d)};
- return`<p>Average of a zone: <b>${sqft(z.avg)} sq ft (${z.pc(z.avg)})</b><br>Largest: <b>${E.DIRS[z.a.indexOf(z.max)]} ${z.pc(z.max)}</b> · Smallest: <b>${E.DIRS[z.a.indexOf(z.min)]} ${z.pc(z.min)}</b></p><p><b style="color:${LEVEL.higher}">Higher:</b> ${names("higher")}<br><b style="color:${LEVEL.balanced}">Balanced:</b> ${names("balanced")}<br><b style="color:${LEVEL.lower}">Lower:</b> ${names("lower")}</p><table><tr><th>Zone</th><th>Sq ft</th><th>Share</th><th>+/- avg</th><th>Level</th></tr>${z.a.map((v,n)=>`<tr><td>${E.DIRS[n]}</td><td>${sqft(v)}</td><td>${z.pc(v)}</td><td>${off(v)}</td><td style="color:${LEVEL[z.level[n]]}">${z.level[n]}</td></tr>`).join("")}</table><p>Upper line ${z.pc(z.upper)}, lower line ${z.pc(z.lower)}. Higher is above the upper line, lower is below the lower line.</p>`}
+function zoneTable(z,pf){const names=l=>E.DIRS.filter((_,i)=>z.level[i]===l).join(", ")||"none",off=v=>{const d=((v-z.avg)/z.total*100).toFixed(1);return(+d>0?"+":"")+(+d===0?"0.0":d)};
+ return`<p>Average of a zone: <b>${sqft(z.avg,pf)} sq ft (${z.pc(z.avg)})</b><br>Largest: <b>${E.DIRS[z.a.indexOf(z.max)]} ${z.pc(z.max)}</b> · Smallest: <b>${E.DIRS[z.a.indexOf(z.min)]} ${z.pc(z.min)}</b></p><p><b style="color:${LEVEL.higher}">Higher:</b> ${names("higher")}<br><b style="color:${LEVEL.balanced}">Balanced:</b> ${names("balanced")}<br><b style="color:${LEVEL.lower}">Lower:</b> ${names("lower")}</p><table><tr><th>Zone</th><th>Sq ft</th><th>Share</th><th>+/- avg</th><th>Level</th></tr>${z.a.map((v,n)=>`<tr><td>${E.DIRS[n]}</td><td>${sqft(v,pf)}</td><td>${z.pc(v)}</td><td>${off(v)}</td><td style="color:${LEVEL[z.level[n]]}">${z.level[n]}</td></tr>`).join("")}</table><p>Upper line ${z.pc(z.upper)}, lower line ${z.pc(z.lower)}. Higher is above the upper line, lower is below the lower line.</p>`}
 function draw(){
  if(!svg.clientWidth)return;
  const r=rooms(),c=centre(r),k=1/scale(),h=view.w*svg.clientHeight/svg.clientWidth;
  let box=`${view.x} ${view.y} ${view.w} ${h}`,body="",par="xMinYMin meet";
- if(stepNo===5&&c){const ch=chakraSvg(r,c,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
- else if(stepNo===7&&c&&ready()){box="0 0 750 360";body=chartSvg(r,c).body;par="xMidYMid meet"}
+ const v=stepNo===5||stepNo===7?scopeView():null;
+ if(stepNo===5&&v.c){const ch=chakraSvg(v,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
+ else if(stepNo===7&&v.c&&v.ready){box="0 0 750 360";body=chartSvg(v.faces,v.c,v.sk).body;par="xMidYMid meet"}
  else{
   const grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
-  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===8,items:stepNo>=3});
+  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===8||stepNo===4&&D.floors.length>0,items:stepNo>=3});
   if(stepNo===1)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${(tool==="move"?8:4)*k}" fill="#0e7c6e"/>`);
   if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
-  if(stepNo===8)photos.forEach(ph=>{const q=spot(ph.at);if(q)body+=`<circle cx="${q.x+14*k}" cy="${q.y+12*k}" r="${6*k}" fill="#d11f1f"/>`});
+  if(stepNo===8)floorPhotos().forEach(ph=>{const q=spot(ph.at);if(q)body+=`<circle cx="${q.x+14*k}" cy="${q.y+12*k}" r="${6*k}" fill="#d11f1f"/>`});
   if(start&&stepNo===1){body+=`<circle cx="${start.x}" cy="${start.y}" r="${8*k}" fill="none" stroke="#c8650a" stroke-width="${3*k}"/>`;
    if(hover){const e=E.snap(P(),E.straighten(start,hover),tol());body+=line(start,e,"#c8650a",3*k,`stroke-dasharray="${8*k} ${5*k}"`)+text((start.x+e.x)/2,(start.y+e.y)/2-14*k,ft(E.dist(start,e)),12,"#c8650a",700,k)}}
  }
@@ -164,10 +166,12 @@ function checks(r){return(D.printed||[]).map(p=>{const f=r.filter(f=>E.inside(p,
  const xs=f.pts.map(q=>q.x),ys=f.pts.map(q=>q.y),got=[(Math.max(...xs)-Math.min(...xs))/D.perFt,(Math.max(...ys)-Math.min(...ys))/D.perFt].sort((a,b)=>a-b),want=[p.a,p.b].sort((a,b)=>a-b);
  return{f,p,got,off:Math.max(...got.map((g,i)=>Math.abs(g-want[i])/want[i]))}}).filter(Boolean)}
 function checkTable(r){const c=checks(r),f=v=>ft(v*D.perFt);return c.length?`<h4>Printed against measured</h4><table><tr><th>Room</th><th>Printed</th><th>Drawn</th></tr>${c.map(x=>`<tr${x.off>.08?' class="warn"':""}><td>${esc(x.f.name||"Room")}</td><td>${f(x.p.a)} x ${f(x.p.b)}</td><td>${f(x.got[0])} x ${f(x.got[1])}${x.off>.08?" ⚠":""}</td></tr>`).join("")}</table><div class="row"><button data-fit-size>Set size from printed sizes</button></div>`:""}
-function itemTable(c){return D.items.length?`<table><tr><th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${D.items.map(it=>`<tr><td>O${+it.no}</td><td>${esc(it.name)}</td><td>${c&&ready()?dirAt(c,it):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items yet.</p>"}
-function doorTable(c){const d=doors();return d.length?`<table><tr><th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${d.map(o=>{const b=E.bearing(c,E.openingPoint(P(),o),D.north);return`<tr><td>${label(o)}${o.main?" (main)":""}</td><td>${wallNo(o.wall)}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors yet. Add them in step 3.</p>"}
-function panel(r,c){const i=D.info;
- if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select>`+field("expert","Astrologer / Vastu expert");
+const floorCol=v=>v.mode==="building";
+function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${v.items.map(it=>`<tr>${floorCol(v)?`<td>${esc(it.floor)}</td>`:""}<td>O${+it.no}</td><td>${esc(it.name)}</td><td>${v.c&&v.ready?dirAt(v.c,it.q):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items here.</p>"}
+function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
+function panel(r,c){return floorBar()+stepPanel(r,c)}
+function stepPanel(r,c){const i=D.info;
+ if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
@@ -178,21 +182,23 @@ function panel(r,c){const i=D.info;
  if(stepNo===3){const it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
   if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
-  return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${itemTable(c)}`}
- if(stepNo===8){const key=sel?.t==="spot"?sel.key:null,mine=photos.filter(p=>p.at===key);
-  return key?`<b>${esc(spotName(key))}</b><div class="row"><label class="btn">📷 Add photo<input data-addphoto type="file" accept="image/*" hidden></label></div><div class="thumbs">${mine.map(p=>`<div><img src="${imgSrc(p.src)}" alt=""><button data-delphoto="${esc(p.id)}">Delete</button></div>`).join("")||"No photo here yet."}</div>`:`<p>Tap a wall, a corner or an item.</p><p>${photos.length} photo(s) added.</p>`}
- if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
+  return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${itemTable(floorView())}`}
+ if(stepNo===8){const key=sel?.t==="spot"?sel.key:null,mine=floorPhotos().filter(p=>p.at===key);
+  return key?`<b>${esc(spotName(key))}</b><div class="row"><label class="btn">📷 Add photo<input data-addphoto type="file" accept="image/*" hidden></label></div><div class="thumbs">${mine.map(p=>`<div><img src="${imgSrc(p.src)}" alt=""><button data-delphoto="${esc(p.id)}">Delete</button></div>`).join("")||"No photo here yet."}</div>`:`<p>Tap a wall, a corner or an item.</p><p>${floorPhotos().length} photo(s) added.</p>`}
+ if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
- if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>`;
- if(stepNo===5)return`<label>Direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><label>Compass readings</label><div class="two">${i.readings.map((v,n)=>`<div><input data-read="${n}" type="number" step="0.1" value="${esc(v)}" placeholder="${n+1}"></div>`).join("")}</div><div class="row"><button data-average>Use the average</button></div><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
- if((stepNo===6||stepNo===7)&&!ready())return notYet;
- if(stepNo===6)return doorTable(c)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
- return zoneTable(zoneShares(r,c))}
+ if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
+ const v=scopeView();
+ if(stepNo===5)return scopeBar(v)+`<label>Direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><label>Compass readings</label><div class="two">${i.readings.map((v,n)=>`<div><input data-read="${n}" type="number" step="0.1" value="${esc(v)}" placeholder="${n+1}"></div>`).join("")}</div><div class="row"><button data-average>Use the average</button></div><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
+ if(!v.c)return scopeBar(v);
+ if(!v.ready)return scopeBar(v)+notYet;
+ if(stepNo===6)return scopeBar(v)+doorTable(v)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
+ return scopeBar(v)+zoneTable(zoneShares(v.faces,v.c,v.sk),v.pf)}
 
 function report(){
  const r=rooms(),c=centre(r),i=D.info;if(!c){toast("Close the outer walls first");return}
  const keep=sel;sel=null;
- const ch=chakraSvg(r,c,800),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
+ const whole=floorView(),ch=chakraSvg(whole,800),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
   box=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m],k=box[2]/800,
   plain=planSvg(r,k,{wallNo:true,lengths:true,corners:true});
  sel=keep;
@@ -201,10 +207,11 @@ function report(){
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
  <p>Top of drawing points to ${D.north}°. Compass readings: ${esc(i.readings.filter(Boolean).join(", "))||"not recorded"}.<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
- ${ready()?`<h3>Entrances</h3>${doorTable(c)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(c)}<p>${sizes}</p>
+ ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
- ${photos.length?`<h3>Photos</h3>${photos.map(p=>`<figure><img src="${imgSrc(p.src)}" alt=""><figcaption>${esc(spotName(p.at))}</figcaption></figure>`).join("")}`:""}
+ ${extraPages()}
+ ${floorPhotos().length?`<h3>Photos</h3>${floorPhotos().map(p=>`<figure><img src="${imgSrc(p.src)}" alt=""><figcaption>${esc(spotName(p.at))}</figcaption></figure>`).join("")}`:""}
  <h3>Astrologer's notes</h3><p style="white-space:pre-wrap">${esc(i.notes)||"<br><br><br>"}</p><p style="margin-top:30px">${esc(i.expert)||"______________"}<br><br>Signature: ______________</p>`;
  $("#sheet").hidden=false;$("#sheet").scrollTop=0}
 
@@ -285,6 +292,10 @@ document.addEventListener("click",async e=>{
  if(t.id==="back")go(stepNo-1);else if(t.id==="next")go(stepNo+1);else if(d.go!==undefined)go(+d.go);
  else if(t.id==="undo")travel(past,future);else if(t.id==="redo")travel(future,past);
  else if(t.id==="zin")zoom(1.3);else if(t.id==="zout")zoom(1/1.3);else if(t.id==="fit")fit();
+ else if(d.floor)switchFloor(d.floor);
+ else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
+ else if("delfloor" in d)await removeFloor();
+ else if(d.scope){D.scope=d.scope;save();draw()}
  else if(d.tool){tool=d.tool;start=ask=sel=null;draw()}
  else if(d.group){group=d.group;placing=sel=null;draw()}
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
@@ -315,7 +326,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
 async function openFile(f){
  const x=JSON.parse(await f.text());
  if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
- D=x.drawing;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
+ D=normalize(x.drawing);await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
@@ -325,14 +336,19 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
   if((P().walls.length||D.items.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
   try{await openFile(f)}catch{toast("This drawing file could not be opened")}}
  else if(d.room!==undefined){const f=rooms()[+d.room],v=t.value;if(!f)return;if(v==="*"){t.blur();ask={room:f};draw()}else change(()=>E.setName(P(),f,v))}
+ else if(d.pick!==undefined)change(()=>pickRoom(+d.pick,t.checked));
+ else if("roompages" in d)change(()=>D.roomPages=t.checked);
+ else if("by" in d){t.blur();change(()=>D.buildingBy=t.value)}
+ else if("anchor" in d){t.blur();change(()=>D.anchor=t.value?+t.value:null)}
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
- else if("addphoto" in d&&f){const key=sel.key;try{const ph=await shrink(f,1200);await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),at:key,src:ph.src}));await loadPhotos();draw()}catch{toast("This photo could not be added")}}
+ else if("addphoto" in d&&f){const key=sel.key;try{const ph=await shrink(f,1200);await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),floor:D.fid,at:key,src:ph.src}));await loadPhotos();draw()}catch{toast("This photo could not be added")}}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
 addEventListener("keydown",e=>{if(e.key==="Escape"){start=hover=placing=null;draw()}});
-function loadDrawing(data){const before=snapshot();D=data;showPhoto=true;commit(before);go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+/* an uploaded plan fills the open floor; the other floors stay */
+function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
-try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=x}}catch{toast("The saved drawing could not be opened")}
+try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
 go(0);
 loadPhotos().then(draw);

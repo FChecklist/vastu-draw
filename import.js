@@ -321,8 +321,8 @@
     data.printed = S.sizes.map(s => ({ x: s.x, y: s.y, a: s.a, b: s.b }));
     data.plan.names = S.rooms.map(r => ({ x: r.x, y: r.y, name: r.name }));
     const floor = S.found.floor.toUpperCase();
-    if (/GROUND/.test(floor)) data.info.floor = "Ground";
-    else if (/FIRST|UPPER/.test(floor)) data.info.floor = "1st";
+    if (!D.floors.length && /GROUND/.test(floor)) data.info.floor = "Ground";
+    else if (!D.floors.length && /FIRST|UPPER/.test(floor)) data.info.floor = "1st";
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
     close();
     loadDrawing(data);

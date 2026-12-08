@@ -1,5 +1,12 @@
 # Version notes
 
+## 0.8.0 - 2026-12-08
+
+- Several floors in one drawing: add, copy or delete a floor in step 1; switch floors from the side panel
+- "What to check" in steps 6, 7 and 8: this floor, chosen rooms (own centre and chakra), or the whole building
+- Building: choose the same corner on every floor (step 5); centre from all floors added, or the ground floor only
+- Report: optional page for each room, chosen rooms together, and the whole building
+
 ## 0.7.1 - 2026-12-08
 
 - The selection border sits outside an item, so its picture stays visible on a phone
