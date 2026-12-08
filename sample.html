@@ -728,7 +728,7 @@ window.addEventListener("click",e=>{if(pinch&&e.target.closest("#stage svg"))e.s
 /* ---- 0.2.0: saving, client concern, facing, outside items, expert rules, findings, compass, report ---- */
 const KEY="vastudraw.v1",RKEY="vastudraw.rules";
 const CONCERNS=["Money","Health","Work","Marriage","Studies","Peace at home"];
-const CASE={concern:[],expert:"",client:"",readings:["","",""],fix:"",slope:""};
+const CASE={concern:[],expert:"",client:"",readings:["","",""],fix:""};
 let RULES={version:0,rows:{}};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* new items */
@@ -761,7 +761,7 @@ function report(){const keep=sel,t=tints;sel={t:"x",i:0};const plan=chakraView()
  sheet(`<div class="row noprint"><button data-x="1">Close</button><button class="primary" data-print="1">Print or save as PDF</button></div>
  <h2>Vastu report</h2><p>Client: <b>${esc(CASE.client||PROP.name||"-")}</b> · House no: ${esc(PROP.no||"-")} · ${esc(PROP.type)}<br>Concern: ${CASE.concern.join(", ")||"-"} · Date: ${new Date().toLocaleDateString("en-IN")}</p>
  <h3>Plan on the chakra</h3>${plan}
- <p>Drawing turned ${angle}° to true north. Compass readings: ${CASE.readings.filter(Boolean).join(", ")||"not recorded"}. Floor slopes down towards: ${CASE.slope||"-"}.<br>Centre: centre of gravity. Counted: ${SP.filter(q=>q.on).map(q=>q.n).join(", ")||"rooms only"}.</p>
+ <p>Drawing turned ${angle}° to true north. Compass readings: ${CASE.readings.filter(Boolean).join(", ")||"not recorded"}.<br>Centre: centre of gravity. Counted: ${SP.filter(q=>q.on).map(q=>q.n).join(", ")||"rooms only"}.</p>
  <h3>Entrances</h3>${doorTable()}
  <h3>Floor share by direction</h3>${bars}<table>${[0,4,8,12].map(i=>`<tr>${[0,1,2,3].map(j=>`<td><b>${DIR[i+j]}</b> ${(s.a[i+j]/s.total*100).toFixed(1)}%</td>`).join("")}</tr>`).join("")}</table>
  <p>Remedies are not part of this release.</p><p style="margin-top:40px">Vastu expert: <b>${esc(CASE.expert||"______________")}</b><br><br>Signature: ______________</p>`)}
@@ -776,7 +776,7 @@ function useReadings(){const v=CASE.readings.filter(x=>x!=="").map(Number).filte
  const sum=f=>v.reduce((t,d)=>t+f(d*Math.PI/180),0),mean=Math.atan2(sum(Math.sin),sum(Math.cos))*180/Math.PI+(+CASE.fix||0);
  const spread=Math.max(...v.map(d=>Math.abs(((d-mean+540)%360)-180)));setAngle(mean);render();if(spread>5)toast("The readings differ by more than 5°. Please measure again.")}
 function extras(){const pn=$("#panel"),add=h=>pn.insertAdjacentHTML("beforeend",h);
- if(step===0)add(`<label>Client name</label><input data-case="client" value="${esc(CASE.client)}"><label>Floor slopes down towards</label><select data-case="slope">${["",...DIR.filter((_,i)=>i%2===0),"Level"].map(d=>`<option${CASE.slope===d?" selected":""}>${d}</option>`).join("")}</select>`);
+ if(step===0)add(`<label>Client name</label><input data-case="client" value="${esc(CASE.client)}">`);
  if(step===3&&viewMode==="top"&&sel.t==="o"){const o=picked();if(o&&FACE[o.n])pn.querySelector("h2")?.nextElementSibling?.insertAdjacentHTML("afterend",`<label>${FACE[o.n]}</label><select data-face="1"><option value="">Not set</option>${SIDES.map((v,i)=>`<option value="${i}"${o.face===i?" selected":""}>${compass(v)}</option>`).join("")}</select>`)}
  if(step===5&&confirmed&&mobileOk)pn.querySelector("h2")?.nextElementSibling?.insertAdjacentHTML("afterend",`<label>Compass readings: direction of the top of your drawing (degrees)</label><div class="two">${CASE.readings.map((r,i)=>`<div><input type="number" step="0.1" min="0" max="359.9" data-read="${i}" value="${esc(r)}" placeholder="${i+1}"></div>`).join("")}</div><label>Correction to true north (optional, degrees)</label><input type="number" step="0.1" data-case="fix" value="${esc(CASE.fix)}"><div class="row"><button class="primary" data-useread="1">Use the average</button></div>`);
  if(step===9&&confirmed)add(`<label>Vastu expert's name</label><input data-case="expert" value="${esc(CASE.expert)}"><div class="row">${paid?`<button class="primary" data-report="1">Open full report</button>`:""}<button data-save="1">Download my drawing</button><label class="filebtn">Open a drawing<input type="file" accept=".draw,application/json" data-open="1" hidden></label><button data-new="1">Start a new drawing</button></div>`);

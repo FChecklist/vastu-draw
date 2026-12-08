@@ -18,7 +18,7 @@ const ITEMS={
 const SPEC=Object.assign({},...Object.values(ITEMS));
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
 const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true},confirmed:false,north:0,
- info:{client:"",house:"",type:"House",floor:"Ground",slope:"",expert:"",notes:"",ceiling:10,readings:["","",""]}});
+ info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""]}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -146,7 +146,7 @@ function checkTable(r){const c=checks(r),f=v=>ft(v*D.perFt);return c.length?`<h4
 function itemTable(c){return D.items.length?`<table><tr><th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${D.items.map(it=>`<tr><td>O${+it.no}</td><td>${esc(it.name)}</td><td>${c?dirAt(c,it):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items yet.</p>"}
 function doorTable(c){const d=doors();return d.length?`<table><tr><th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${d.map(o=>{const b=E.bearing(c,E.openingPoint(P(),o),D.north);return`<tr><td>${label(o)}${o.main?" (main)":""}</td><td>${wallNo(o.wall)}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors yet. Add them in step 3.</p>"}
 function panel(r,c){const i=D.info;
- if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><p>No file? Fill in the details and press Next to draw it yourself.</p>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select><label>Floor slopes down towards</label><select data-info="slope">${opt(["","N","NE","E","SE","S","SW","W","NW","Level"],i.slope)}</select>`+field("expert","Astrologer / Vastu expert");
+ if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><p>No file? Fill in the details and press Next to draw it yourself.</p>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select>`+field("expert","Astrologer / Vastu expert");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div>`;
@@ -176,7 +176,7 @@ function report(){
  sel=keep;
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
- <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Floor slopes down towards: ${esc(i.slope)||"-"} · Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
+ <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg><h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>
  <p>Top of drawing points to ${D.north}°. Compass readings: ${esc(i.readings.filter(Boolean).join(", "))||"not recorded"}.<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  <h3>Entrances</h3>${doorTable(c)}<h3>Rooms</h3>${roomTable(r,c)}<h3>Items</h3>${itemTable(c)}<p>${sizes}</p>

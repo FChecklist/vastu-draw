@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.5.3 - 2026-12-08
+
+- "Floor slopes down towards" is removed from step 1 and the report
+
 ## 0.5.2 - 2026-12-08
 
 - Step 1: one button, "Upload PDF, image or drawing", opens the file picker directly (also .draw files)
