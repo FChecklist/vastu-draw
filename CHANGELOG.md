@@ -1,5 +1,9 @@
 # Version notes
 
+## 0.10.1 - 2026-12-08
+
+- Fix: the 0.10.0 release did not include the compass calculation, so step 6 did not open
+
 ## 0.10.0 - 2026-12-08
 
 - Compass reading at the main entrance: 3 readings facing in (average A), 3 facing out (average B)

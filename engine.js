@@ -199,6 +199,29 @@
   const bearing = (c, q, north) => ((Math.atan2(q.x - c.x, c.y - q.y) * 180 / Math.PI + north) % 360 + 360) % 360;
   const zone = deg => DIRS[Math.round(deg / 22.5) % 16];
   const gate = deg => { const k = Math.floor(((deg + 45) % 360) / 11.25); return 'NESW'[Math.floor(k / 8)] + (k % 8 + 1); };
+  /* compass readings go round a circle: the average of 359 and 1 is 0, not 180 */
+  const turn = d => ((d % 360) + 360) % 360;
+  const apart = (a, b) => Math.abs(turn(a - b + 180) - 180);
+  function meanAngle(list) {
+    if (!list.length) return null;
+    const sum = f => list.reduce((s, d) => s + f(d * Math.PI / 180), 0), y = sum(Math.sin), x = sum(Math.cos);
+    return Math.hypot(x, y) < 1e-6 ? null : turn(Math.atan2(y, x) * 180 / Math.PI);
+  }
+  /* readings taken at the main entrance facing in, then facing out. facing = the way into the house;
+     gap = how far the two sets are from being exactly opposite */
+  function compass(inside, outside) {
+    const nums = l => (l || []).filter(v => v !== '' && v != null && isFinite(v)).map(Number);
+    const i = nums(inside), o = nums(outside), a = meanAngle(i), b = meanAngle(o);
+    const back = b === null ? null : turn(b - 180);
+    const spread = (l, m) => (m === null ? 0 : Math.max(0, ...l.map(v => apart(v, m))));
+    return {
+      a, b, count: i.length + o.length,
+      facing: a === null || back === null ? null : meanAngle([a, back]),
+      gap: a === null || back === null ? null : apart(a, back),
+      spread: Math.max(spread(i, a), spread(o, b))
+    };
+  }
+
   /* floor area in each of the 16 zones seen from the centre */
   function shares(faces, c, north, skip = () => false) {
     const clip = (poly, deg, keep) => {
@@ -209,6 +232,6 @@
     return DIRS.map((_, k) => Math.max(0, faces.reduce((sum, f) => { const w = weight(f, skip); return w ? sum + w * Math.abs(signed(clip(clip(f.pts, k * 22.5 - 11.25, 1), k * 22.5 + 11.25, -1))) : sum; }, 0)));
   }
 
-  const api = { openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
+  const api = { meanAngle, compass, openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
   if (typeof module !== 'undefined') module.exports = api; else g.Engine = api;
 })(this);

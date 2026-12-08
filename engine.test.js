@@ -99,3 +99,13 @@ test('a courtyard standing inside the house can be left out', () => {
   assert.strictEqual(Math.round(shares.reduce((a, b) => a + b)), 150000);
   assert.strictEqual(Math.round(E.gravity(faces).area), 160000);
 });
+
+test('compass: averages go round the circle', () => {
+  const E = require('./engine.js'), assert = require('node:assert');
+  assert.ok(Math.abs(((E.meanAngle([359, 1]) + 180) % 360) - 180) < 1e-6);
+  const c = E.compass([11, 12, 13], [193, 194, 195]);
+  assert.ok(Math.abs(c.a - 12) < 1e-6 && Math.abs(c.b - 194) < 1e-6 && Math.abs(c.facing - 13) < 1e-6 && Math.abs(c.gap - 2) < 1e-6);
+  const n = E.compass([358, 0, 2], [178, 180, 182]);
+  assert.ok(Math.min(n.facing, 360 - n.facing) < 1e-6 && n.gap < 1e-6);
+  assert.strictEqual(E.compass(['', '', ''], [90]).facing, null);
+});
