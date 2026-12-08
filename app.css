@@ -55,3 +55,4 @@ button.pic svg{width:46px;height:36px;flex:none}
 .colour select{flex:1;min-width:120px}.colour input[type=color]{width:52px;padding:2px}
 .chip{display:inline-block;width:20px;height:20px;border-radius:5px;border:1px solid #888;vertical-align:middle}
 .marks img{max-width:150px;max-height:110px}
+.compass h4{margin:10px 0 4px}.compass .two input{width:100%}.result{background:#fdf0e2;border-radius:8px;padding:8px 10px;margin:10px 0}

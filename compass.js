@@ -1,0 +1,52 @@
+/* Step 6: compass readings taken at the main entrance. North on the drawing follows from them and the main door.
+   Uses the globals of app.js. */
+const SIDES = [["in", "readings", "A", "Stand in the main door, face INTO the house"], ["out", "readingsOut", "B", "Stand in the main door, face OUT of the house"]];
+const deg = v => (v === null ? "-" : Math.round(v * 10) / 10 % 360 + "°");
+
+/* which way "into the house" points on the drawing (0 = up, clockwise), from the main door */
+function doorInward() {
+  const door = doors().find(o => o.main);
+  if (!door) return { why: "Mark the main door in step 3." };
+  const w = P().walls.find(x => x.id === door.wall), a = E.node(P(), w.a), b = E.node(P(), w.b), q = E.openingPoint(P(), door);
+  const L = E.dist(a, b) || 1, n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, r = rooms();
+  const inHouse = s => r.some(f => E.inside({ x: q.x + n.x * s * 4, y: q.y + n.y * s * 4 }, f.pts));
+  const one = inHouse(1), other = inHouse(-1);
+  if (one === other) return { why: "The main door is not on an outside wall. Mark the outside door as main (step 3)." };
+  const s = one ? 1 : -1;
+  return { angle: (Math.atan2(n.x * s, -n.y * s) * 180 / Math.PI + 360) % 360, door: label(door) };
+}
+function compassState() {
+  const c = E.compass(D.info.readings, D.info.readingsOut || []), fix = +D.info.declination || 0, d = doorInward();
+  const facing = c.facing === null ? null : (c.facing + fix + 360) % 360;
+  return { ...c, fix, door: d, facing, top: facing === null || d.angle === undefined ? null : (facing - d.angle + 360) % 360 };
+}
+function compassResult() {
+  const c = compassState();
+  const check = c.gap === null ? "" : c.gap <= 5 ? `✅ Good: A and B are opposite (off by ${deg(c.gap)}).`
+    : c.gap <= 10 ? `⚠ Off by ${deg(c.gap)}. Better to read again.`
+      : `⛔ Off by ${deg(c.gap)}. Move away from iron, wires and phones, and read again.`;
+  return `<p>Average A (facing in): <b>${deg(c.a)}</b><br>Average B (facing out): <b>${deg(c.b)}</b></p>
+    ${c.facing === null ? "<p>Enter readings on both sides.</p>" : `<p>Into the house is <b>${deg(c.facing)} (${E.zone(c.facing)})</b></p><p>${check}</p>`}
+    ${c.spread > 5 ? "<p>⚠ The 3 readings on one side differ by more than 5°.</p>" : ""}
+    ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;
+}
+function compassPanel() {
+  return `<div class="compass">${SIDES.map(([side, key, letter, title]) => `<h4>${letter}. ${title}</h4><div class="two">${[0, 1, 2].map(n =>
+    `<div><input data-read="${side}${n}" type="number" inputmode="decimal" step="0.1" min="0" max="360" value="${esc((D.info[key] || [])[n])}" placeholder="Reading ${n + 1}" aria-label="${letter} reading ${n + 1}"></div>`).join("")}</div>`).join("")}
+    <div class="result" id="compassResult">${compassResult()}</div>
+    <label>True north correction in degrees (leave empty for magnetic north)</label><input data-declination type="number" step="0.1" value="${esc(D.info.declination)}"></div>`;
+}
+function showCompass() { const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult(); }
+function takeReading(which, value) {
+  const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
+  list[+which.slice(-1)] = value; D.info[key] = list; save(); showCompass();
+}
+/* when a field is left: turn the drawing to match */
+function useCompass() {
+  const c = compassState();
+  if (c.top !== null && Math.abs(c.top - D.north) > .05) setNorth(c.top);
+}
+function compassText() {
+  const c = compassState(), list = k => esc((D.info[k] || []).filter(v => v !== "").join(", ")) || "not recorded";
+  return `Compass at the main entrance. Facing in: ${list("readings")} (average ${deg(c.a)}). Facing out: ${list("readingsOut")} (average ${deg(c.b)}).${c.facing === null ? "" : ` Into the house: ${deg(c.facing)}; A and B off by ${deg(c.gap)}.`}${c.fix ? ` True north correction ${c.fix}°.` : ""}`;
+}

@@ -1,5 +1,11 @@
 # Version notes
 
+## 0.10.0 - 2026-12-08
+
+- Compass reading at the main entrance: 3 readings facing in (average A), 3 facing out (average B)
+- The system works out the direction into the house from A and B, warns if they are not opposite, and sets North on the drawing from the main door
+- Optional true-north correction; the readings and result are in the report
+
 ## 0.9.0 - 2026-12-08
 
 - Step 9 is room by room: every wall, door, window and object has its own photo (take or upload), colour (list or palette) and comment

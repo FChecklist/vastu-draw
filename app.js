@@ -20,7 +20,7 @@ const SPEC=Object.assign({},...Object.values(ITEMS));
 const thumb=([l,w])=>{const k=Math.min(44/l,34/w);return[l*k,Math.max(8,w*k)]};
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
 const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,fid:"f1",floors:[],scope:"floor",picks:[],anchor:null,marks:{},buildingBy:"all",roomPages:false,
- info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""]}});
+ info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""],readingsOut:["","",""],declination:""}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -131,7 +131,7 @@ const opt=(list,cur)=>list.map(v=>`<option value="${esc(v)}"${String(v)===String
 const field=(k,l)=>`<label>${l}</label><input data-info="${k}" value="${esc(D.info[k])}">`;
 const notYet=`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
 const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
-const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","North stays at the top. Turn the drawing to match the site.","Each door with its gate and zone.","Floor share in each direction.","Choose a room, then add a photo, colour and comment for each thing in it.","Open the report, print it, or keep your drawing."];
+const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","Take the compass readings at the main door. North is set for you.","Each door with its gate and zone.","Floor share in each direction.","Choose a room, then add a photo, colour and comment for each thing in it.","Open the report, print it, or keep your drawing."];
 const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move corner"],["erase","🗑 Delete wall"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
 let shownStep=-1,held=false,onField=false;
 /* a button must not be rebuilt while it is being pressed, or the first tap after typing is lost */
@@ -187,7 +187,7 @@ function stepPanel(r,c){const i=D.info;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
- if(stepNo===5)return scopeBar(v)+`<label>Direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><label>Compass readings</label><div class="two">${i.readings.map((v,n)=>`<div><input data-read="${n}" type="number" step="0.1" value="${esc(v)}" placeholder="${n+1}"></div>`).join("")}</div><div class="row"><button data-average>Use the average</button></div><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
+ if(stepNo===5)return scopeBar(v)+compassPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
  if(!v.c)return scopeBar(v);
  if(!v.ready)return scopeBar(v)+notYet;
  if(stepNo===6)return scopeBar(v)+doorTable(v)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
@@ -204,7 +204,7 @@ function report(){
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
- <p>Top of drawing points to ${D.north}°. Compass readings: ${esc(i.readings.filter(Boolean).join(", "))||"not recorded"}.<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
+ <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
@@ -310,7 +310,6 @@ document.addEventListener("click",async e=>{
  else if("done" in d){sel=null;draw()}
  else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
- else if("average" in d){const v=D.info.readings.filter(x=>x!=="").map(Number);if(!v.length){toast("Enter at least one reading");return}const sum=f=>v.reduce((s,x)=>s+f(x*Math.PI/180),0),m=Math.atan2(sum(Math.sin),sum(Math.cos))*180/Math.PI;setNorth(m);if(v.some(x=>Math.abs(((x-m+540)%360)-180)>5))toast("The readings differ by more than 5°. Please measure again.")}
  else if("manual" in d)go(1);
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
@@ -321,7 +320,8 @@ document.addEventListener("click",async e=>{
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(d.info){D.info[d.info]=t.value;save()}
  else if(d.comment){D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}};save()}
- else if(d.read!==undefined){D.info.readings[+d.read]=t.value;save()}
+ else if(d.read!==undefined)takeReading(d.read,t.value);
+ else if("declination" in d){D.info.declination=t.value;save();showCompass()}
  else if("north" in d&&t.value!=="")setNorth(t.value)});
 async function openFile(f){
  const x=JSON.parse(await f.text());
@@ -343,6 +343,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.colour){t.blur();if(t.value!=="*")setColour(d.colour,t.value,COLOURS[t.value])}
  else if(d.palette){t.blur();setColour(d.palette,Object.keys(COLOURS).find(n=>COLOURS[n]===t.value)||"",t.value)}
  else if(d.comment){save()}
+ else if(d.read!==undefined||"declination" in d)useCompass();
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
