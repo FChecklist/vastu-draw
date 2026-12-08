@@ -210,7 +210,7 @@
   /* readings taken at the main entrance facing in, then facing out. facing = the way into the house;
      gap = how far the two sets are from being exactly opposite */
   function compass(inside, outside) {
-    const nums = l => (l || []).filter(v => v !== '' && v != null && isFinite(v)).map(Number);
+    const nums = l => (l || []).filter(v => v !== '' && v != null && isFinite(v)).map(Number).filter(v => v >= 0 && v <= 360);
     const i = nums(inside), o = nums(outside), a = meanAngle(i), b = meanAngle(o);
     const back = b === null ? null : turn(b - 180);
     const spread = (l, m) => (m === null ? 0 : Math.max(0, ...l.map(v => apart(v, m))));

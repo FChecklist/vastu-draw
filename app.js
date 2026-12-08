@@ -114,7 +114,7 @@ function draw(){
  if(stepNo===5&&v.c){const ch=chakraSvg(v,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
  else if(stepNo===7&&v.c&&v.ready){box="0 0 750 360";body=chartSvg(v.faces,v.c,v.sk).body;par="xMidYMid meet"}
  else{
-  const grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);
+  let grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);while((view.w+h)/grid>200)grid*=10;
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
   body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3,paint:stepNo===8});
@@ -302,7 +302,7 @@ document.addEventListener("click",async e=>{
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
  else if("own" in d){const room=ask.room,name=$("#own").value.trim();ask=null;change(()=>E.setName(P(),room,name))}
  else if(d.name!==undefined){const room=ask.room;ask=null;change(()=>E.setName(P(),room,d.name))}
- else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5)){toast("Type the length in feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
+ else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5&&v<=2000)){toast("Type a length from 0.5 to 2000 feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
  else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
  else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
  else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
@@ -348,9 +348,9 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.comment){save()}
  else if(d.read!==undefined||"declination" in d)useCompass();
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
- else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
+ else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&!(v>0&&v<=100)){toast("Type a number up to 100");t.blur();draw()}else if(o)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item&&locked()){t.blur();toast("Before is locked. Choose Suggested.");draw()}
- else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
+ else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes go from 0.25 to 200 feet")})}
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
 addEventListener("keydown",e=>{if(e.key==="Escape"){start=hover=placing=null;draw()}});

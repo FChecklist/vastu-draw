@@ -3,7 +3,17 @@
 const LEVELS = ["Basement", "Ground", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 /* what belongs to one floor; the open floor lives in D itself, the others in D.floors */
 const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other"];
-function normalize(d) { d.fid ||= "f1"; d.floors ||= []; d.scope ||= "floor"; d.picks ||= []; d.marks ||= {}; d.stage ||= "before"; d.other ||= {}; d.buildingBy ||= "all"; return d; }
+/* numbers must be numbers, and no text may start a tag */
+const NUMBERS = new Set(["id", "no", "x", "y", "l", "w", "h", "rot", "t", "width", "height", "north", "perFt", "next", "wall", "a", "b", "d", "o", "face", "anchor"]);
+function safe(v, key) {
+  if (Array.isArray(v)) return v.map(x => safe(x, key === "picks" ? "id" : ""));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/[<>"'&`]/g, ""), safe(x, k)]));
+  if (NUMBERS.has(key) && v !== null) return Number.isFinite(+v) ? +v : 0;
+  if (typeof v !== "string") return v;
+  if (key === "fid") return v.replace(/[^\w-]/g, "");
+  return key === "src" ? v : v.replace(/</g, "\u2039");
+}
+function normalize(d) { d = safe(d, ""); if (!(d.perFt >= .01)) d.perFt = 20; d.fid ||= "f1"; d.floors ||= []; d.scope ||= "floor"; d.picks ||= []; d.marks ||= {}; d.stage ||= "before"; d.other ||= {}; d.buildingBy ||= "all"; return d; }
 const floorData = () => ({ ...Object.fromEntries(FLOORKEYS.map(k => [k, D[k]])), floor: D.info.floor });
 const level = f => { const i = LEVELS.indexOf(f.floor); return i < 0 ? LEVELS.length : i; };
 const allFloors = () => [floorData(), ...D.floors].sort((a, b) => level(a) - level(b));
@@ -43,7 +53,10 @@ async function removeFloor() {
 /* run something as if another floor were open */
 function onFloor(f, work) {
   const keep = D, picked = sel;
-  D = { ...keep, ...f, info: { ...keep.info, floor: f.floor } }; sel = null;
+  /* every floor is seen at the stage that is open now */
+  const want = keep.stage || "before", all = { ...f.other, [f.stage || "before"]: { items: f.items, marks: f.marks } };
+  const at = all[want] || (want === "after" && all.suggested) || all.before || { items: f.items, marks: f.marks };
+  D = { ...keep, ...f, ...at, stage: want, info: { ...keep.info, floor: f.floor } }; sel = null;
   try { return work(); } finally { D = keep; sel = picked; }
 }
 function floorBar() {

@@ -25,7 +25,8 @@ function compassResult() {
   const check = c.gap === null ? "" : c.gap <= 5 ? `✅ Good: A and B are opposite (off by ${deg(c.gap)}).`
     : c.gap <= 10 ? `⚠ Off by ${deg(c.gap)}. Better to read again.`
       : `⛔ Off by ${deg(c.gap)}. Move away from iron, wires and phones, and read again.`;
-  return `<p>Average A (facing in): <b>${deg(c.a)}</b><br>Average B (facing out): <b>${deg(c.b)}</b></p>
+  const wrong = [...D.info.readings, ...(D.info.readingsOut || [])].some(v => v !== "" && !(+v >= 0 && +v <= 360));
+  return `${wrong ? "<p>⛔ A reading must be from 0 to 360. Wrong ones are not counted.</p>" : ""}<p>Average A (facing in): <b>${deg(c.a)}</b><br>Average B (facing out): <b>${deg(c.b)}</b></p>
     ${c.facing === null ? "<p>Enter readings on both sides.</p>" : `<p>Into the house is <b>${deg(c.facing)} (${E.zone(c.facing)})</b></p><p>${check}</p>`}
     ${c.spread > 5 ? "<p>⚠ The 3 readings on one side differ by more than 5°.</p>" : ""}
     ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;

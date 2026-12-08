@@ -144,7 +144,13 @@ const Sync = (() => {
   async function join(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 12) return toast("The code has 12 letters and numbers");
-    if ((P().walls.length || D.items.length) && !confirm("The drawing on this device will be replaced by the one from your other device. Continue?")) return;
+    let found;
+    try {
+      const { room } = await keys(code);
+      found = (await (await fetch(`${HOME}/r/${room}`, { cache: "no-store" })).json()).rev > 0;
+    } catch { return toast("No connection. Nothing was changed."); }
+    if (!found) return toast("No drawing found for this code. Nothing was changed.");
+    if ((P().walls.length || D.items.length || photos.length) && !confirm("The drawing and photos on this device will be replaced by those from your other device. Continue?")) return;
     await store("readwrite", s => s.clear()); await loadPhotos();
     await connect(code, { joining: true });
     if (on) { remember(); close(); }

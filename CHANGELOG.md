@@ -1,5 +1,14 @@
 # Version notes
 
+## 0.13.1 - 2026-12-08
+
+- Fix: a mistyped sync code no longer removes the photos on the device
+- Fix: a very large length or size is refused, and a drawing damaged that way opens again
+- Fix: an altered drawing file cannot run code in the app
+- Fix: the locked Before and the Compare screen ignore the Delete and arrow keys
+- Fix: the whole-building view shows every floor at the same stage
+- Fix: compass readings outside 0 to 360 are not counted
+
 ## 0.13.0 - 2026-12-08
 
 - Before, Suggested, After: move objects and change colours in a copy; Before is locked against slips
