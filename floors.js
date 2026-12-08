@@ -2,8 +2,8 @@
    Uses the globals of app.js; every function here is called only after app.js has loaded. */
 const LEVELS = ["Basement", "Ground", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 /* what belongs to one floor; the open floor lives in D itself, the others in D.floors */
-const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks"];
-function normalize(d) { d.fid ||= "f1"; d.floors ||= []; d.scope ||= "floor"; d.picks ||= []; d.buildingBy ||= "all"; return d; }
+const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks"];
+function normalize(d) { d.fid ||= "f1"; d.floors ||= []; d.scope ||= "floor"; d.picks ||= []; d.marks ||= {}; d.buildingBy ||= "all"; return d; }
 const floorData = () => ({ ...Object.fromEntries(FLOORKEYS.map(k => [k, D[k]])), floor: D.info.floor });
 const level = f => { const i = LEVELS.indexOf(f.floor); return i < 0 ? LEVELS.length : i; };
 const allFloors = () => [floorData(), ...D.floors].sort((a, b) => level(a) - level(b));
@@ -27,7 +27,7 @@ function addFloor(copy) {
   if (!name) return toast("All floor names are used");
   const from = copy ? JSON.parse(JSON.stringify(floorData())) : fresh();
   const next = { ...Object.fromEntries(FLOORKEYS.map(k => [k, from[k]])), fid: "f" + Date.now().toString(36), floor: name, confirmed: false };
-  next.picks ||= [];
+  next.picks ||= []; next.marks ||= {};
   D.floors.push(floorData());
   openFloor(next);
   past = []; future = []; save(); go(copy ? stepNo : 1);

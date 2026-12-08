@@ -1,5 +1,11 @@
 # Version notes
 
+## 0.9.0 - 2026-12-08
+
+- Step 9 is room by room: every wall, door, window and object has its own photo (take or upload), colour (list or palette) and comment
+- One photo per place; a new one replaces it. The two faces of a wall are kept separately
+- Report: a table per room with colour, comment and photo
+
 ## 0.8.0 - 2026-12-08
 
 - Several floors in one drawing: add, copy or delete a floor in step 1; switch floors from the side panel

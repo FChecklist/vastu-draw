@@ -19,7 +19,7 @@ const SPEC=Object.assign({},...Object.values(ITEMS));
 /* an item's shape inside a small 44 by 34 button picture */
 const thumb=([l,w])=>{const k=Math.min(44/l,34/w);return[l*k,Math.max(8,w*k)]};
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
-const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,fid:"f1",floors:[],scope:"floor",picks:[],anchor:null,buildingBy:"all",roomPages:false,
+const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,fid:"f1",floors:[],scope:"floor",picks:[],anchor:null,marks:{},buildingBy:"all",roomPages:false,
  info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""]}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
@@ -56,8 +56,7 @@ const wallNo=id=>"W"+(P().walls.findIndex(w=>w.id===id)+1);
 const doors=()=>D.openings.filter(o=>o.type==="door"&&E.openingPoint(P(),o));
 const label=o=>(o.type==="door"?"D":"WN")+o.no;
 /* where a photo is: "w12" wall, "c5" corner, "i3" item */
-function spot(key){const id=+key.slice(1);if(key[0]==="w")return E.openingPoint(P(),{wall:id,t:.5});if(key[0]==="c")return E.node(P(),id)||null;const it=D.items.find(x=>x.id===id);return it?{x:it.x,y:it.y}:null}
-function spotName(key){const id=+key.slice(1);if(key[0]==="w")return P().walls.some(w=>w.id===id)?wallNo(id):"Removed wall";if(key[0]==="c"){const i=P().nodes.findIndex(n=>n.id===id);return i<0?"Removed corner":"C"+(i+1)}const it=D.items.find(x=>x.id===id);return it?`O${it.no} ${it.name}`:"Removed item"}
+function spotName(key){const id=+key.slice(1);if(key[0]==="w")return P().walls.some(w=>w.id===id)?wallNo(id):"Removed wall";if(key[0]==="c"){const i=P().nodes.findIndex(n=>n.id===id);return i<0?"Removed corner":"C"+(i+1)}if(key[0]==="o"){const o=D.openings.find(x=>x.id===id);return o?label(o)+(o.type==="door"?" door":" window"):"Removed door or window"}const it=D.items.find(x=>x.id===id);return it?`O${it.no} ${it.name}`:"Removed item"}
 
 /* ---- drawing ---- */
 const scale=()=>svg.clientWidth/view.w,tol=()=>16/scale();
@@ -117,10 +116,10 @@ function draw(){
   const grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
-  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===8||stepNo===4&&D.floors.length>0,items:stepNo>=3});
+  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3});
   if(stepNo===1)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${(tool==="move"?8:4)*k}" fill="#0e7c6e"/>`);
   if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
-  if(stepNo===8)floorPhotos().forEach(ph=>{const q=spot(ph.at);if(q)body+=`<circle cx="${q.x+14*k}" cy="${q.y+12*k}" r="${6*k}" fill="#d11f1f"/>`});
+  if(stepNo===8){const f=rooms()[openRoom];if(f)body+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="#c8650a" fill-opacity=".12" stroke="#c8650a" stroke-width="${4*k}"/>`}
   if(start&&stepNo===1){body+=`<circle cx="${start.x}" cy="${start.y}" r="${8*k}" fill="none" stroke="#c8650a" stroke-width="${3*k}"/>`;
    if(hover){const e=E.snap(P(),E.straighten(start,hover),tol());body+=line(start,e,"#c8650a",3*k,`stroke-dasharray="${8*k} ${5*k}"`)+text((start.x+e.x)/2,(start.y+e.y)/2-14*k,ft(E.dist(start,e)),12,"#c8650a",700,k)}}
  }
@@ -132,7 +131,7 @@ const opt=(list,cur)=>list.map(v=>`<option value="${esc(v)}"${String(v)===String
 const field=(k,l)=>`<label>${l}</label><input data-info="${k}" value="${esc(D.info[k])}">`;
 const notYet=`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
 const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
-const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","North stays at the top. Turn the drawing to match the site.","Each door with its gate and zone.","Floor share in each direction.","Tap a wall, corner or item, then add its photo.","Open the report, print it, or keep your drawing."];
+const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","North stays at the top. Turn the drawing to match the site.","Each door with its gate and zone.","Floor share in each direction.","Choose a room, then add a photo, colour and comment for each thing in it.","Open the report, print it, or keep your drawing."];
 const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move corner"],["erase","🗑 Delete wall"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
 let shownStep=-1,held=false,onField=false;
 /* a button must not be rebuilt while it is being pressed, or the first tap after typing is lost */
@@ -183,8 +182,7 @@ function stepPanel(r,c){const i=D.info;
   if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
   return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${itemTable(floorView())}`}
- if(stepNo===8){const key=sel?.t==="spot"?sel.key:null,mine=floorPhotos().filter(p=>p.at===key);
-  return key?`<b>${esc(spotName(key))}</b><div class="row"><label class="btn">📷 Add photo<input data-addphoto type="file" accept="image/*" hidden></label></div><div class="thumbs">${mine.map(p=>`<div><img src="${imgSrc(p.src)}" alt=""><button data-delphoto="${esc(p.id)}">Delete</button></div>`).join("")||"No photo here yet."}</div>`:`<p>Tap a wall, a corner or an item.</p><p>${floorPhotos().length} photo(s) added.</p>`}
+ if(stepNo===8)return photoPanel();
  if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
@@ -211,7 +209,7 @@ function report(){
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
  ${extraPages()}
- ${floorPhotos().length?`<h3>Photos</h3>${floorPhotos().map(p=>`<figure><img src="${imgSrc(p.src)}" alt=""><figcaption>${esc(spotName(p.at))}</figcaption></figure>`).join("")}`:""}
+ ${photoReport()}
  <h3>Astrologer's notes</h3><p style="white-space:pre-wrap">${esc(i.notes)||"<br><br><br>"}</p><p style="margin-top:30px">${esc(i.expert)||"______________"}<br><br>Signature: ______________</p>`;
  $("#sheet").hidden=false;$("#sheet").scrollTop=0}
 
@@ -245,7 +243,7 @@ function tap(p){
  else if(stepNo===3){
   if(placing){const name=placing,[l,w,colour]=SPEC[name];placing=null;change(()=>{const it={id:newId(),no:D.nextNo.o++,name,x:p.x,y:p.y,l,w,h:3,rot:0,face:null,colour,note:""};D.items.push(it);sel={t:"item",id:it.id}})}
   else{const it=itemAt(p);sel=it?{t:"item",id:it.id}:null}}
- else if(stepNo===8){const it=itemAt(p),n=P().nodes.find(n=>E.dist(n,p)<=tol()),w=wallAt(p);sel=n?{t:"spot",key:"c"+n.id}:it?{t:"spot",key:"i"+it.id}:w?{t:"spot",key:"w"+w.wall.id}:null}}
+ else if(stepNo===8)openRoomAt(p)}
 
 /* one finger draws or moves, two fingers zoom */
 const fingers=new Map();let pinch=null,press=null;
@@ -292,7 +290,8 @@ document.addEventListener("click",async e=>{
  if(t.id==="back")go(stepNo-1);else if(t.id==="next")go(stepNo+1);else if(d.go!==undefined)go(+d.go);
  else if(t.id==="undo")travel(past,future);else if(t.id==="redo")travel(future,past);
  else if(t.id==="zin")zoom(1.3);else if(t.id==="zout")zoom(1/1.3);else if(t.id==="fit")fit();
- else if(d.floor)switchFloor(d.floor);
+ else if(d.floor){openRoom=0;switchFloor(d.floor)}
+ else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
  else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
  else if("delfloor" in d)await removeFloor();
  else if(d.scope){D.scope=d.scope;save();draw()}
@@ -321,6 +320,7 @@ document.addEventListener("click",async e=>{
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(d.info){D.info[d.info]=t.value;save()}
+ else if(d.comment){D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}};save()}
  else if(d.read!==undefined){D.info.readings[+d.read]=t.value;save()}
  else if("north" in d&&t.value!=="")setNorth(t.value)});
 async function openFile(f){
@@ -340,10 +340,13 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if("roompages" in d)change(()=>D.roomPages=t.checked);
  else if("by" in d){t.blur();change(()=>D.buildingBy=t.value)}
  else if("anchor" in d){t.blur();change(()=>D.anchor=t.value?+t.value:null)}
+ else if(d.colour){t.blur();if(t.value!=="*")setColour(d.colour,t.value,COLOURS[t.value])}
+ else if(d.palette){t.blur();setColour(d.palette,Object.keys(COLOURS).find(n=>COLOURS[n]===t.value)||"",t.value)}
+ else if(d.comment){save()}
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
- else if("addphoto" in d&&f){const key=sel.key;try{const ph=await shrink(f,1200);await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),floor:D.fid,at:key,src:ph.src}));await loadPhotos();draw()}catch{toast("This photo could not be added")}}
+ else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
 addEventListener("keydown",e=>{if(e.key==="Escape"){start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */

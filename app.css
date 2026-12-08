@@ -50,3 +50,8 @@ button.pic svg{width:46px;height:36px;flex:none}
 #side hr{border:0;border-top:1px solid #e3ded4;margin:10px 0}
 .floors{align-items:center}
 #sheet h3.page{break-before:page}
+.place{border-top:1px solid #e3ded4;padding:10px 0}.place .row{margin:6px 0;align-items:center}.place input[data-comment]{width:100%}
+.shot{display:flex;gap:8px;align-items:center;margin:6px 0}.shot img{max-width:120px;max-height:90px;border-radius:6px}
+.colour select{flex:1;min-width:120px}.colour input[type=color]{width:52px;padding:2px}
+.chip{display:inline-block;width:20px;height:20px;border-radius:5px;border:1px solid #888;vertical-align:middle}
+.marks img{max-width:150px;max-height:110px}

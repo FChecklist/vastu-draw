@@ -1,0 +1,85 @@
+/* Step 9: room by room. Every wall, door, window and object of a room has one photo, one colour and one comment.
+   A wall has two faces, so a wall, door or window is kept with the side the room is on ("w12L", "o5R").
+   Uses the globals of app.js. */
+const COLOURS = { White: "#ffffff", "Off white": "#f7f3e8", Cream: "#fff1c9", Beige: "#e6d3ae", Yellow: "#f4d21f", Orange: "#ee8a1f", Red: "#cc2b22", Maroon: "#7a1f2b", Pink: "#f2a0b8", Purple: "#7b4fa3", "Light blue": "#a9d4f0", Blue: "#2563b0", "Light green": "#b8dfa5", Green: "#2f7d3a", Brown: "#7a4f2c", Wood: "#a8854f", Grey: "#8d9299", Black: "#1b1b1b", Silver: "#c6cbd1", Gold: "#c9a227" };
+
+/* which side of a wall the point q is on */
+function sideOf(w, q) {
+  const a = E.node(P(), w.a), b = E.node(P(), w.b);
+  return (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 0 ? "R" : "L";
+}
+/* every place of one room: [{key, name}] */
+function roomPlaces(f, r) {
+  const q = pointIn(f, r), walls = P().walls.filter(w => {
+    const a = E.node(P(), w.a), b = E.node(P(), w.b);
+    return onOutline({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, [f]);
+  });
+  const list = walls.map(w => ({ key: "w" + w.id + sideOf(w, q), name: wallNo(w.id) + " wall" }));
+  for (const type of ["door", "window"]) for (const o of D.openings) {
+    const w = o.type === type && walls.find(w => w.id === o.wall);
+    if (w) list.push({ key: "o" + o.id + sideOf(w, q), name: label(o) + (type === "door" ? " door" : " window") });
+  }
+  for (const it of D.items) if (roomAt(it, r) === f) list.push({ key: "i" + it.id, name: `O${it.no} ${it.name}` });
+  return list;
+}
+/* all rooms with their places; objects outside every room come last */
+function placeGroups() {
+  const r = rooms(), groups = r.map((f, i) => ({ title: roomName(f, i), face: f, places: roomPlaces(f, r) }));
+  const outside = D.items.filter(it => !roomAt(it, r)).map(it => ({ key: "i" + it.id, name: `O${it.no} ${it.name}` }));
+  const used = new Set(groups.flatMap(g => g.places.map(p => p.key)).concat(outside.map(p => p.key)));
+  /* photos taken in an earlier version, or on a place since removed from a room */
+  const other = floorPhotos().filter(p => !used.has(p.at)).map(p => ({ key: p.at, name: spotName(p.at.replace(/[LR]$/, "")) }));
+  const rest = outside.concat(other.filter((p, i) => other.findIndex(x => x.key === p.key) === i));
+  if (rest.length) groups.push({ title: "Outside the rooms", face: null, places: rest });
+  return groups;
+}
+const photoOf = key => floorPhotos().filter(p => p.at === key).pop();
+const markOf = key => D.marks[key] || {};
+let openRoom = 0;
+
+function placeRow(p) {
+  const photo = photoOf(p.key), m = markOf(p.key), k = esc(p.key), known = COLOURS[m.colour] ? m.colour : "";
+  const file = (text, extra) => `<label class="btn">${text}<input data-addphoto="${k}" type="file" accept="image/*" ${extra} hidden></label>`;
+  return `<div class="place"><b>${esc(p.name)}</b>
+    ${photo ? `<div class="shot"><img src="${imgSrc(photo.src)}" alt=""><button data-delphoto="${esc(photo.id)}">Remove</button></div>` : ""}
+    <div class="row">${file("📷 Take photo", 'capture="environment"')}${file("⬆ Upload", "")}</div>
+    <div class="row colour"><select data-colour="${k}" aria-label="Colour"><option value="">Colour…</option>${opt(Object.keys(COLOURS), known)}${m.hex && !known ? `<option value="*" selected>From palette</option>` : ""}</select>
+      <input data-palette="${k}" type="color" value="${esc(m.hex || "#ffffff")}" title="Pick from palette"></div>
+    <input data-comment="${k}" lang="en" maxlength="300" placeholder="Comment" value="${esc(m.note)}"></div>`;
+}
+function photoPanel() {
+  const groups = placeGroups();
+  if (!groups.length) return `<p>Close the walls of a room (step 2) to add photos.</p>`;
+  if (openRoom >= groups.length) openRoom = 0;
+  const g = groups[openRoom], done = g.places.filter(p => photoOf(p.key)).length;
+  return `<div class="row">${groups.map((x, i) => `<button data-photoroom="${i}" class="${i === openRoom ? "sel" : ""}">${esc(x.title)}</button>`).join("")}</div>
+    <p><b>${esc(g.title)}</b> · ${done} of ${g.places.length} photos</p>${g.places.map(placeRow).join("")}`;
+}
+/* a tap on the drawing opens that room */
+function openRoomAt(q) {
+  const r = rooms(), f = roomAt(q, r);
+  if (f) openRoom = r.indexOf(f);
+}
+function setColour(key, name, hex) {
+  const m = { ...markOf(key), colour: name, hex };
+  if (!hex) { delete m.colour; delete m.hex; }
+  change(() => { D.marks = { ...D.marks, [key]: m }; });
+}
+async function addPhoto(key, file) {
+  try {
+    const small = await shrink(file, 1200);
+    for (const p of floorPhotos().filter(p => p.at === key)) await store("readwrite", s => s.delete(p.id));
+    await store("readwrite", s => s.put({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, at: key, src: small.src }));
+    await loadPhotos(); draw();
+  } catch { toast("This photo could not be added"); }
+}
+/* the report: room by room, only places that have a photo, colour or comment */
+function photoReport() {
+  const parts = placeGroups().map(g => {
+    const rows = g.places.map(p => ({ ...p, photo: photoOf(p.key), m: markOf(p.key) })).filter(p => p.photo || p.m.hex || p.m.note);
+    if (!rows.length) return "";
+    return `<h4>${esc(g.title)}</h4><table class="marks"><tr><th>Place</th><th>Colour</th><th>Comment</th><th>Photo</th></tr>${rows.map(p =>
+      `<tr><td>${esc(p.name)}</td><td>${p.m.hex ? `<span class="chip" style="background:${esc(p.m.hex)}"></span> ${esc(p.m.colour || p.m.hex)}` : ""}</td><td>${esc(p.m.note)}</td><td>${p.photo ? `<img src="${imgSrc(p.photo.src)}" alt="">` : ""}</td></tr>`).join("")}</table>`;
+  }).join("");
+  return parts ? `<h3 class="page">Photos, colours and comments</h3>${parts}` : "";
+}
