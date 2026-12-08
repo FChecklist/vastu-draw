@@ -40,6 +40,7 @@ footer{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;backgr
 p.warn{background:#fdf0e2;padding:6px 10px;border-radius:8px}tr.warn td{background:#fdf0e2}
 .log li{color:#6b7684}.log li.on{color:#1c2b3a;font-weight:600}
 .upload{display:block;text-align:center;padding:16px;font-size:17px;margin-bottom:4px}
+button.manual{width:100%;margin-bottom:8px}
 .busy{display:flex;align-items:center;gap:10px;margin:12px 0 6px}.busy b{font-size:22px;font-variant-numeric:tabular-nums}
 .wheel{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid #e3ded4;border-top-color:#c8650a;animation:spin 1s linear infinite;will-change:transform}
 @keyframes spin{to{transform:rotate(360deg)}}

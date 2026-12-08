@@ -1,5 +1,11 @@
 # Version notes
 
+## 0.5.4 - 2026-12-08
+
+- Fixed: the Property and Floor lists closed by themselves
+- Fixed: the upload, open drawing and add photo buttons did nothing after choosing a file
+- Step 1: "Draw it yourself" button beside the upload button
+
 ## 0.5.3 - 2026-12-08
 
 - "Floor slopes down towards" is removed from step 1 and the report
