@@ -21,5 +21,6 @@
 | 0.10.0 (6ea20e3) | 2026-12-08 | 6f4afd94-43a9-468a-8653-e2f6be0d45dd | abb602ca-c230-4eec-be0d-8a178d047744 |
 | 0.10.1 (a6cb767) | 2026-12-08 | 2d3fb5fd-babd-403e-8776-1760aff976d0 | 6f4afd94-43a9-468a-8653-e2f6be0d45dd |
 | 0.11.0 (6ca6c6a) | 2026-12-08 | 5bdd45a0-c737-4235-a2aa-7502dc1f08e8 | 2d3fb5fd-babd-403e-8776-1760aff976d0 |
+| 0.11.1 (ef10ba2) | 2026-12-08 | 519e0f1a-f1ef-45b4-9c3c-2a9274a5af72 | 5bdd45a0-c737-4235-a2aa-7502dc1f08e8 |
 
 Test link: https://vastu-draw.pages.dev (Pages project `vastu-draw`, hidden from search engines)
