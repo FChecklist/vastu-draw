@@ -1,13 +1,14 @@
 /* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses. */
 const E=Engine,KEY="vastudraw.app",$=s=>document.querySelector(s),svg=$("#board");
 const STEPS=["Details","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
-const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area"];
-const COUNTABLE=["Balcony","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
-const TINT={"Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6"};
+const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Drawing room","Terrace","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area"];
+const COUNTABLE=["Balcony","Terrace","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
+const TINT={"Drawing room":"#fdf3dc",Terrace:"#e2f2da","Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6"};
 /* name: [length ft, width ft, colour] */
 const ITEMS={
  Kitchen:{"Cooking gas":[2.5,1.5,"#555555"],"Gas cylinder":[1,1,"#b3362c"],"Kitchen sink":[2,1.5,"#6fb7c9"],Refrigerator:[2.5,2.5,"#9fb4c4"],Microwave:[1.8,1.2,"#666666"],"Water purifier":[1,.6,"#4a90c2"],Chimney:[2.5,1,"#777777"],"Mixer grinder":[1,1,"#888888"],Dustbin:[1,1,"#5f6b5f"],"Counter slab":[6,2,"#b8b2a8"]},
  Utility:{"Washing machine":[2,2,"#b8c4cc"],AC:[3,.8,"#cfe3ea"],Cooler:[2,1.5,"#8fb8a8"],Fan:[2,2,"#c9c2b4"],Geyser:[1.5,1,"#dddddd"],Inverter:[2,1,"#444444"],Machine:[4,3,"#7a7f87"],"Broom stand":[1,1,"#a8854f"]},
+ Structure:{Pillar:[1.5,1.5,"#333333"],Beam:[8,.8,"#555555"],"Duct":[2,2,"#999999"]},
  Storage:{Almirah:[3,2,"#7d8791"],Wardrobe:[5,2,"#8a6d52"],Cupboard:[3,1.5,"#8a6d52"],Shelf:[3,1,"#a8854f"],"Cash locker":[1.5,1.5,"#4a4a4a"],"Shoe rack":[3,1.2,"#8a6d52"],Bookshelf:[3,1,"#8a6d52"]},
  Living:{Sofa:[6,3,"#8a6d52"],Chair:[1.8,1.8,"#a8854f"],Table:[3,2,"#a8854f"],"Dining table":[5,3,"#a8854f"],TV:[4,.6,"#333333"],"Plant pot":[1.2,1.2,"#4f8a4c"],Aquarium:[3,1.2,"#3f9fb5"],Mirror:[2,.4,"#9ad0e0"],Clock:[1,.4,"#333333"],Painting:[3,.4,"#b5651d"]},
  "Bed & study":{Bed:[6.5,5,"#b9826a"],"Dressing table":[3,1.5,"#a8854f"],"Study table":[3.5,2,"#a8854f"],"Temple (pooja)":[2.5,1.5,"#d4a24c"]},
@@ -16,7 +17,7 @@ const ITEMS={
  Outside:{"Main gate":[8,1,"#444444"],Road:[20,6,"#8b8b8b"],"Water body":[8,6,"#5fa8d3"],"Big tree":[5,5,"#3d7a3a"],"Electric pole":[1.2,1.2,"#555555"],"Taller building":[12,10,"#9a8f86"],"Temple nearby":[6,6,"#d4a24c"],"Compound wall":[10,.6,"#777777"]}};
 const SPEC=Object.assign({},...Object.values(ITEMS));
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
-const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,"Open area":true,Garage:true},confirmed:false,north:0,
+const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true},confirmed:false,north:0,
  info:{client:"",house:"",type:"House",floor:"Ground",concern:[],slope:"",expert:"",notes:"",ceiling:10,readings:["","",""]}});
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
 
@@ -126,7 +127,7 @@ function chrome_(r,c){
  const nav=$("#steps"),bar=$("#tools"),navX=nav.scrollLeft,barX=bar.scrollLeft;
  nav.innerHTML=STEPS.map((s,i)=>`<button data-go="${i}" class="${i===stepNo?"sel":""}">${i+1} ${s}</button>`).join("");
  let t=(TOOLS[stepNo]||[]).map(([k,l])=>`<button data-tool="${k}" class="${tool===k?"sel":""}">${l}</button>`).join("");
- if(stepNo===1)t+=`<label class="btn">🖼 Plan photo<input data-planphoto type="file" accept="image/*" hidden></label>`+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
+ if(stepNo===1)t=`<button data-read-plan class="primary">📄 Read a plan</button>`+t+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
  if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
  bar.innerHTML=t;bar.style.display=t?"flex":"none";
  nav.scrollLeft=navX;bar.scrollLeft=barX;
@@ -137,17 +138,22 @@ function chrome_(r,c){
  if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea"))return;
  $("#side").innerHTML=panel(r,c)}
 function roomTable(r,c){return r.length?`<table><tr><th>Room</th><th>Sq ft</th>${c?"<th>Zone</th>":""}</tr>${r.map((f,i)=>`<tr><td>${esc(roomName(f,i))}</td><td>${sqft(f.net)}</td>${c?`<td>${dirAt(c,f.centre)}</td>`:""}</tr>`).join("")}</table>`:""}
+/* each printed size against the closed room it stands in */
+function checks(r){return(D.printed||[]).map(p=>{const f=r.filter(f=>E.inside(p,f.pts)).sort((a,b)=>a.area-b.area)[0];if(!f)return null;
+ const xs=f.pts.map(q=>q.x),ys=f.pts.map(q=>q.y),got=[(Math.max(...xs)-Math.min(...xs))/D.perFt,(Math.max(...ys)-Math.min(...ys))/D.perFt].sort((a,b)=>a-b),want=[p.a,p.b].sort((a,b)=>a-b);
+ return{f,p,got,off:Math.max(...got.map((g,i)=>Math.abs(g-want[i])/want[i]))}}).filter(Boolean)}
+function checkTable(r){const c=checks(r),f=v=>ft(v*D.perFt);return c.length?`<h4>Printed against measured</h4><table><tr><th>Room</th><th>Printed</th><th>Drawn</th></tr>${c.map(x=>`<tr${x.off>.08?' class="warn"':""}><td>${esc(x.f.name||"Room")}</td><td>${f(x.p.a)} x ${f(x.p.b)}</td><td>${f(x.got[0])} x ${f(x.got[1])}${x.off>.08?" ⚠":""}</td></tr>`).join("")}</table><div class="row"><button data-fit-size>Set size from printed sizes</button></div>`:""}
 function itemTable(c){return D.items.length?`<table><tr><th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${D.items.map(it=>`<tr><td>O${+it.no}</td><td>${esc(it.name)}</td><td>${c?dirAt(c,it):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items yet.</p>"}
 function doorTable(c){const d=doors();return d.length?`<table><tr><th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${d.map(o=>{const b=E.bearing(c,E.openingPoint(P(),o),D.north);return`<tr><td>${label(o)}${o.main?" (main)":""}</td><td>${wallNo(o.wall)}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors yet. Add them in step 3.</p>"}
 function panel(r,c){const i=D.info;
- if(stepNo===0)return field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select><label>Concern</label><div class="row">${["Money","Health","Work","Marriage","Studies","Peace at home"].map(x=>`<button data-concern="${x}" class="${i.concern.includes(x)?"sel":""}">${x}</button>`).join("")}</div><label>Floor slopes down towards</label><select data-info="slope">${opt(["","N","NE","E","SE","S","SW","W","NW","Level"],i.slope)}</select>`+field("expert","Astrologer / Vastu expert");
+ if(stepNo===0)return`<div class="row"><button class="primary" data-read-plan>📄 Read a plan file</button></div>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(["Basement","Ground","1st","2nd","3rd","4th or higher"],i.floor)}</select><label>Concern</label><div class="row">${["Money","Health","Work","Marriage","Studies","Peace at home"].map(x=>`<button data-concern="${x}" class="${i.concern.includes(x)?"sel":""}">${x}</button>`).join("")}</div><label>Floor slopes down towards</label><select data-info="slope">${opt(["","N","NE","E","SE","S","SW","W","NW","Level"],i.slope)}</select>`+field("expert","Astrologer / Vastu expert");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div>`;
-  if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Feet</label><input id="real" type="number" step="0.1" min="0.5" value="${+(ask.len/D.perFt).toFixed(1)}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
+  if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Length, like 15'2 or 15.2</label><input id="real" value="${esc(ft(ask.len).replace(/"/g,""))}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
   const op=sel?.t==="op"&&D.openings.find(o=>o.id===sel.id);
   if(op)return`<b>${label(op)} on ${wallNo(op.wall)}</b><div class="row">${op.type==="door"?`<button data-main class="${op.main?"sel":""}">Main door</button>`:""}<button data-delop>🗑 Delete</button><button class="primary" data-done>✓ Done</button></div><label>Width (ft)</label><input data-op="width" type="number" step="0.25" min="0.5" value="${+op.width}"><label>Height (ft)</label><input data-op="height" type="number" step="0.25" min="0.5" value="${+op.height}"><label>Position along the wall (%)</label><input data-op="t" type="number" min="2" max="98" value="${Math.round(op.t*100)}">`;
-  return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${roomTable(r)}<label>Ceiling height (ft)</label><input data-info="ceiling" type="number" step="0.5" value="${esc(i.ceiling)}">`}
+  return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${checkTable(r)}${roomTable(r)}<label>Ceiling height (ft)</label><input data-info="ceiling" type="number" step="0.5" value="${esc(i.ceiling)}">`}
  if(stepNo===3){const it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
   if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
@@ -187,9 +193,15 @@ const openingAt=p=>D.openings.find(o=>{const q=E.openingPoint(P(),o);return q&&E
 const newId=()=>D.plan.next++;
 /* doors and windows stay where they were when walls are split or joined */
 const walls=f=>{E.keepOpenings(P(),D.openings,f);D.openings=D.openings.filter(o=>o.wall!==null)};
+/* a tap near a line of the plan settles onto it */
+function guided(p){
+ if(!D.guides||!showPhoto||E.snap(P(),p,tol()).node)return p;
+ const near=(list,v,w)=>list.filter(l=>Math.abs(l[0]-v)<=tol()*.7&&w>=l[1]-tol()&&w<=l[2]+tol()).sort((a,b)=>Math.abs(a[0]-v)-Math.abs(b[0]-v))[0];
+ const x=near(D.guides.v,p.x,p.y),y=near(D.guides.h,p.y,p.x);return{x:x?x[0]:p.x,y:y?y[0]:p.y}}
 function addWall(a,b){let end;walls(()=>end=E.addWall(P(),a,b,tol()));return end}
 function tap(p){
  if(stepNo===1){
+  if(tool==="wall")p=guided(p);
   if(tool==="wall"){if(!start){start=E.snap(P(),p,tol());return}
    const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);commit(before);start=!end||closing?null:{x:end.x,y:end.y}}
   else if(tool==="erase"){const w=wallAt(p);if(w)change(()=>{E.deleteWall(P(),w.wall.id);D.openings=D.openings.filter(o=>o.wall!==w.wall.id)})}}
@@ -232,7 +244,7 @@ function release(e){
  if(pinch){if(!fingers.size)pinch=null;return}
  if(press&&e.type==="pointerup"){
   if(drag&&press.moved){if(drag.node)walls(()=>E.mergeNode(P(),drag.node,tol()));commit(drag.before)}
-  else if(press.moved&&stepNo===1&&tool==="wall"&&start){const b=snapshot();addWall(start,at(e));commit(b);start=null}
+  else if(press.moved&&stepNo===1&&tool==="wall"&&start){const b=snapshot();addWall(start,guided(at(e)));commit(b);start=null}
   else if(!press.moved)tap(at(e))}
  drag=press=hover=null;draw()}
 svg.addEventListener("pointerup",release);svg.addEventListener("pointercancel",release);
@@ -256,7 +268,8 @@ document.addEventListener("click",async e=>{
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
  else if(d.concern)change(()=>{const c=D.info.concern,i=c.indexOf(d.concern);i<0?c.push(d.concern):c.splice(i,1)});
  else if(d.name!==undefined){const room=ask.room;ask=null;change(()=>E.setName(P(),room,d.name))}
- else if("real" in d){const v=+$("#real").value;if(!(v>=.5)){toast("Type the length in feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
+ else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5)){toast("Type the length in feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
+ else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
  else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
  else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
  else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
@@ -265,6 +278,7 @@ document.addEventListener("click",async e=>{
  else if("done" in d){sel=null;draw()}
  else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
  else if("average" in d){const v=D.info.readings.filter(x=>x!=="").map(Number);if(!v.length){toast("Enter at least one reading");return}const sum=f=>v.reduce((s,x)=>s+f(x*Math.PI/180),0),m=Math.atan2(sum(Math.sin),sum(Math.cos))*180/Math.PI;setNorth(m);if(v.some(x=>Math.abs(((x-m+540)%360)-180)>5))toast("The readings differ by more than 5°. Please measure again.")}
+ else if("readPlan" in d)PlanReader.open();
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
@@ -283,10 +297,10 @@ document.addEventListener("change",async e=>{const t=e.target,d=t.dataset,f=t.fi
  if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&v>0)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0)it[k]=+t.value})}
- else if("planphoto" in d&&f){try{const ph=await shrink(f,1400);showPhoto=true;change(()=>D.photo=ph);fit();toast("Trace over your photo, then set one real length")}catch{toast("This file is not a picture")}}
  else if("addphoto" in d&&f){const key=sel.key;try{const ph=await shrink(f,1200);await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),at:key,src:ph.src}));await loadPhotos();draw()}catch{toast("This photo could not be added")}}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}});
 addEventListener("keydown",e=>{if(e.key==="Escape"){start=hover=placing=null;draw()}});
+function loadDrawing(data){const before=snapshot();D=data;showPhoto=true;commit(before);go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=x}}catch{toast("The saved drawing could not be opened")}
 go(0);

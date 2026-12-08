@@ -1,0 +1,8 @@
+Third-party files used by Vastu Draw. They run only inside the browser.
+
+vendor/ort.wasm.min.js, ort-wasm-simd-threaded.*  ONNX Runtime Web 1.23.2, (c) Microsoft Corporation, MIT License
+  https://github.com/microsoft/onnxruntime
+vendor/pdf.min.mjs, pdf.worker.min.mjs            pdf.js 4.10.38, (c) Mozilla, Apache License 2.0 (see LICENSE-pdfjs.txt)
+models/det.onnx, rec.onnx, dict.json              PaddleOCR PP-OCRv5 mobile models (PP-OCRv5_mobile_det,
+  en_PP-OCRv5_mobile_rec), (c) PaddlePaddle authors, Apache License 2.0 (same text as LICENSE-pdfjs.txt)
+  https://github.com/PaddlePaddle/PaddleOCR

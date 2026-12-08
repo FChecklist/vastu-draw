@@ -1,0 +1,40 @@
+const test = require("node:test"), assert = require("node:assert");
+const R = require("./reader.js");
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} != ${b}`);
+
+test("sizes survive misread inch marks", () => {
+  for (const t of [`15'-2"X22'-5"`, `15'-2^x22'-5"`, `15°'-2*X22'-5*`, `15'-2x×22'-5°`]) {
+    const s = R.parseSize(t);
+    assert.ok(s, t); near(s.a, 15 + 2 / 12); near(s.b, 22 + 5 / 12);
+  }
+  near(R.parseSize("4.60 X 3.00").a, 15.09);
+});
+test("half-read or impossible sizes are left out", () => {
+  for (const t of [`8'-8X5'-`, `15'-14"X22'-5"`, "UNIT - 21", "LOT NO. 3", "2839 sq.ft"]) assert.strictEqual(R.parseSize(t), null, t);
+});
+test("typed lengths", () => {
+  near(R.parseLength("15'2"), 15 + 2 / 12); near(R.parseLength(`22' 5"`), 22 + 5 / 12); near(R.parseLength("12.5"), 12.5);
+  assert.strictEqual(R.parseLength("abc"), null);
+});
+test("room names with the spellings found on plans", () => {
+  assert.strictEqual(R.roomName("DINNING RM."), "Dining room");
+  assert.strictEqual(R.roomName("BED ROOM"), "Bedroom");
+  assert.strictEqual(R.roomName("DRAWING RM."), "Drawing room");
+  assert.strictEqual(R.roomName("TERRACE"), "Terrace");
+  assert.strictEqual(R.roomName("OPTIONAL BUT DISABLE FROM THE"), null);
+});
+test("a double line is a wall and the size is found from a drawn room", () => {
+  const w = 600, h = 500, ink = new Uint8Array(w * h);
+  const rect = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x++) { ink[y0 * w + x] = 1; ink[y1 * w + x] = 1; } for (let y = y0; y <= y1; y++) { ink[y * w + x0] = 1; ink[y * w + x1] = 1; } };
+  rect(100, 100, 300, 250); rect(92, 92, 308, 258); rect(350, 100, 470, 220);
+  const lines = R.findLines(ink, w, h, 30);
+  assert.ok(R.findWalls(lines, 20).length >= 4);
+  const s = R.findScale([{ x: 200, y: 170, a: 10, b: 7.5 }, { x: 410, y: 160, a: 6, b: 6 }], lines);
+  assert.ok(Math.abs(s.perFt - 20) < 1, String(s.perFt));
+});
+test("CAD file: lines, closed polyline, text and units", () => {
+  const dxf = [0,"SECTION",2,"HEADER",9,"$INSUNITS",70,2,0,"ENDSEC",0,"SECTION",2,"ENTITIES",
+    0,"LINE",10,0,20,0,11,10,21,0, 0,"LWPOLYLINE",70,1,10,0,20,0,10,10,20,0,10,10,20,8, 0,"TEXT",10,5,20,4,40,1,1,"KITCHEN",0,"ENDSEC",0,"EOF"].join("\n");
+  const d = R.readDxf(dxf);
+  assert.strictEqual(d.segs.length, 4); assert.strictEqual(d.texts[0].text, "KITCHEN"); assert.strictEqual(d.feetPerUnit, 1);
+});

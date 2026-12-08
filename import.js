@@ -1,0 +1,325 @@
+/* "Read a plan": a step by step reader for PDF, picture and CAD (DXF) files. The user confirms everything. */
+(function () {
+  "use strict";
+  const MAX = 2400, STAGES = ["Open", "Turn", "Pick floor", "Read", "Check text", "Size & walls", "Finish"];
+  const box = document.createElement("div");
+  box.id = "reader"; box.hidden = true;
+  document.body.appendChild(box);
+  let S = null, ortReady = null;
+
+  const note = (html, cls = "") => `<p class="${cls}">${html}</p>`;
+  const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  const white = c => { const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); return g; };
+  const rotated = (src, q) => {
+    const odd = q % 2, c = canvas(odd ? src.height : src.width, odd ? src.width : src.height), g = c.getContext("2d");
+    g.translate(c.width / 2, c.height / 2); g.rotate((q * Math.PI) / 2); g.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  };
+  const pause = () => new Promise(r => setTimeout(r, 30));
+
+  function frame(stage, body, buttons = "") {
+    box.hidden = false;
+    box.innerHTML = `<div class="rhead">${STAGES.map((s, i) => `<span class="${i === stage ? "on" : i < stage ? "done" : ""}">${i + 1} ${s}</span>`).join("")}</div>
+      <div class="rbody">${body}</div><div class="rfoot"><button data-r="cancel">Cancel</button><span>${buttons}</span></div>`;
+  }
+  const view = () => box.querySelector(".rbody");
+  function close() { box.hidden = true; box.innerHTML = ""; S = null; }
+
+  /* ---- 1 open ---- */
+  function open() {
+    S = { quarters: 0, pdfText: null, dxf: null };
+    frame(0, `<h3>Open your plan</h3><label class="btn primary">Choose a file<input data-r="file" type="file" accept=".pdf,.dxf,.dwg,image/*" hidden></label>
+      ${note("PDF, scanned page, phone photo, hand sketch, or CAD saved as DXF.")}
+      ${note("The file stays on this device. Nothing is uploaded.")}<div data-msg></div>`);
+  }
+  const say = m => { const el = box.querySelector("[data-msg]"); if (el) el.innerHTML = m; };
+
+  async function load(file) {
+    const name = file.name.toLowerCase();
+    try {
+      if (name.endsWith(".dwg")) return say("<b>DWG cannot be read in a browser.</b> In your CAD program use <i>Save As → DXF</i>, then open that file.");
+      say("Opening…");
+      if (name.endsWith(".dxf")) return loadDxf(await file.text());
+      if (name.endsWith(".pdf") || file.type === "application/pdf") return await loadPdf(file);
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+      const k = Math.min(1, MAX / Math.max(img.width, img.height)), c = canvas(img.width * k, img.height * k);
+      white(c).drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      S.page = c; turnStage();
+    } catch (e) { console.error(e); say("This file could not be opened. Try a PDF, JPG, PNG or DXF."); }
+  }
+
+  async function loadPdf(file) {
+    const pdfjs = await import("./vendor/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.mjs";
+    S.pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    if (S.pdf.numPages === 1) return pdfPage(1);
+    frame(0, `<h3>This PDF has ${S.pdf.numPages} pages. Which one has the plan?</h3><div class="row">${Array.from({ length: Math.min(S.pdf.numPages, 40) }, (_, i) => `<button data-r="page" data-n="${i + 1}">Page ${i + 1}</button>`).join("")}</div>`);
+  }
+  async function pdfPage(n) {
+    const page = await S.pdf.getPage(n), one = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: MAX / Math.max(one.width, one.height) });
+    const c = canvas(vp.width, vp.height);
+    white(c);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    /* if the PDF carries real text (made by CAD), use it instead of reading the picture */
+    const content = await page.getTextContent();
+    const items = content.items.filter(t => t.str.trim()).map(t => {
+      const m = t.transform, [x, y] = vp.convertToViewportPoint(m[4], m[5]), h = Math.hypot(m[2], m[3]) * vp.scale, w = t.width * vp.scale;
+      return { text: t.str.trim(), x, y: y - h, w, h, score: 1 };
+    });
+    S.pdfText = items.length >= 10 ? items : null;
+    S.page = c; turnStage();
+  }
+
+  function loadDxf(source) {
+    const d = Reader.readDxf(source);
+    if (!d.segs.length) return say("No lines were found in this DXF file.");
+    const xs = d.segs.flatMap(s => [s.x1, s.x2]), ys = d.segs.flatMap(s => [s.y1, s.y2]);
+    const x0 = Math.min(...xs), y1 = Math.max(...ys), span = Math.max(Math.max(...xs) - x0, y1 - Math.min(...ys)) || 1;
+    const k = (MAX - 80) / span, c = canvas((Math.max(...xs) - x0) * k + 80, (y1 - Math.min(...ys)) * k + 80), g = white(c);
+    const X = x => (x - x0) * k + 40, Y = y => (y1 - y) * k + 40;
+    g.strokeStyle = "#000"; g.lineWidth = 2; g.beginPath();
+    for (const s of d.segs) { g.moveTo(X(s.x1), Y(s.y1)); g.lineTo(X(s.x2), Y(s.y2)); }
+    g.stroke();
+    g.fillStyle = "#000";
+    S.pdfText = d.texts.map(t => {
+      const h = Math.max(10, t.size * k);
+      g.font = `${h}px sans-serif`;
+      const w = g.measureText(t.text).width;
+      return { text: t.text, x: X(t.x), y: Y(t.y) - h, w, h, score: 1 };
+    });
+    S.dxfPerFt = d.feetPerUnit ? k / d.feetPerUnit : 0;
+    S.page = c; turnStage();
+  }
+
+  /* ---- 2 turn, 3 pick the floor ---- */
+  function show(src, cls = "") {
+    const el = canvas(src.width, src.height);
+    el.getContext("2d").drawImage(src, 0, 0);
+    el.className = "page " + cls;
+    view().appendChild(el);
+    return el;
+  }
+  function turnStage() {
+    frame(1, `<h3>Is the writing the right way up?</h3>`, `<button data-r="left">⟲ Turn left</button><button data-r="right">Turn right ⟳</button><button class="primary" data-r="upright">Yes, continue</button>`);
+    show(S.page);
+  }
+  function turnBy(q) {
+    S.page = rotated(S.page, q);
+    if (S.pdfText) S.pdfText = null; /* the text positions no longer match: read the picture instead */
+    S.quarters += q; turnStage();
+  }
+  function floorStage() {
+    S.pick = null;
+    frame(2, `<h3>Drag a box around one floor</h3>${note("If the page has only one plan, press Whole page. Each floor is a separate drawing.")}`, `<button data-r="whole">Whole page</button><button class="primary" data-r="picked" disabled>Use my box</button>`);
+    const el = show(S.page, "pickable");
+    let from = null;
+    const at = e => { const r = el.getBoundingClientRect(); return { x: ((e.clientX - r.left) * el.width) / r.width, y: ((e.clientY - r.top) * el.height) / r.height }; };
+    const paint = () => {
+      const g = el.getContext("2d");
+      g.drawImage(S.page, 0, 0);
+      if (!S.pick) return;
+      g.strokeStyle = "#c8650a"; g.lineWidth = el.width / 250; g.strokeRect(S.pick.x, S.pick.y, S.pick.w, S.pick.h);
+    };
+    el.onpointerdown = e => { from = at(e); try { el.setPointerCapture(e.pointerId); } catch {} };
+    el.onpointermove = e => { if (!from) return; const p = at(e); S.pick = { x: Math.max(0, Math.min(from.x, p.x)), y: Math.max(0, Math.min(from.y, p.y)), w: Math.abs(p.x - from.x), h: Math.abs(p.y - from.y) }; paint(); };
+    el.onpointerup = () => { from = null; box.querySelector("[data-r=picked]").disabled = !(S.pick && S.pick.w > 100 && S.pick.h > 100); };
+  }
+
+  /* ---- 4 read ---- */
+  function script(src) {
+    return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function textReader() {
+    ortReady ||= (async () => {
+      await script("vendor/ort.wasm.min.js");
+      ort.env.wasm.wasmPaths = new URL("vendor/", location.href).href;
+      ort.env.wasm.numThreads = 1;
+      ort.env.logLevel = "error";
+      /* keep memory low: phones stop the reader otherwise */
+      const lean = { logSeverityLevel: 3, enableCpuMemArena: false, enableMemPattern: false };
+      const det = await ort.InferenceSession.create("models/det.onnx", lean), rec = await ort.InferenceSession.create("models/rec.onnx", lean);
+      const dict = await fetch("models/dict.json").then(r => r.json());
+      return { sessions: { det, rec }, dict };
+    })().catch(e => { ortReady = null; throw e; });
+    return ortReady;
+  }
+
+  async function readStage() {
+    const p = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };
+    /* a small plan is enlarged so its letters can be read */
+    const k = Math.min(2.5, MAX / Math.max(p.w, p.h));
+    const c = canvas(p.w * k, p.h * k);
+    white(c).drawImage(S.page, p.x, p.y, p.w, p.h, 0, 0, c.width, c.height);
+    S.plan = c;
+    frame(3, `<h3>Reading your plan</h3><ol class="log"><li data-s="clean">Removing stamps and coloured marks</li><li data-s="lines">Finding straight lines</li><li data-s="text">Reading the text</li></ol><div data-msg></div>`);
+    const step = (n, extra = "") => { const li = box.querySelector(`[data-s=${n}]`); if (li) { li.classList.add("on"); if (extra) li.dataset.extra = extra; li.setAttribute("data-extra", extra); } };
+    const mine = S;
+    step("clean"); await pause();
+    const rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const { grey, ink } = Reader.clean(rgba, c.width, c.height);
+    step("lines"); await pause();
+    S.lines = Reader.findLines(ink, c.width, c.height, Math.round(Math.max(c.width, c.height) / 90));
+    if (!S.pick && !S.dxfPerFt) S.lines = Reader.dropFrame(S.lines, c.width, c.height);
+    step("text"); await pause();
+    let items = [];
+    if (S.pdfText) {
+      items = S.pdfText.map(t => ({ ...t, x: (t.x - p.x) * k, y: (t.y - p.y) * k, w: t.w * k, h: t.h * k })).filter(t => t.x >= 0 && t.y >= 0 && t.x < c.width && t.y < c.height);
+    } else {
+      try {
+        say("First time only: loading the text reader (about 25 MB).");
+        const R = await textReader();
+        if (S !== mine) return;
+        items = await OCR.read(ort, R.sessions, R.dict, { data: grey, w: c.width, h: c.height }, (i, n) => say(`Reading piece ${i} of ${n}`));
+      } catch (e) {
+        console.error(e);
+        S.textFailed = true;
+      }
+    }
+    if (S !== mine) return;
+    S.found = Reader.understand(items);
+    textStage();
+  }
+
+  /* ---- 5 check the text ---- */
+  const cut = t => {
+    const c = canvas(Math.min(360, t.w + 8), t.h + 8);
+    white(c).drawImage(S.plan, t.x - t.w / 2 - 4, t.y - t.h / 2 - 4, t.w + 8, t.h + 8, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  };
+  const feet = v => { let i = Math.round(v * 12); const f = Math.floor(i / 12); return `${f}'${i % 12}"`; };
+  function textStage() {
+    const f = S.found, names = [...new Set(["", ...ROOMS])];
+    const rows = f.rooms.map((r, i) => `<tr><td><input type="checkbox" data-room="${i}" checked></td><td><img src="${cut(r)}" alt=""></td><td><select data-name="${i}">${names.slice(1).map(n => `<option${n === r.name ? " selected" : ""}>${n}</option>`).join("")}</select></td></tr>`).join("");
+    const sizes = f.sizes.map((s, i) => `<tr><td><input type="checkbox" data-size="${i}" checked></td><td><img src="${cut(s)}" alt=""></td><td><span class="two"><input data-a="${i}" value="${feet(s.a).replace(/"/g, "&quot;")}"><input data-b="${i}" value="${feet(s.b).replace(/"/g, "&quot;")}"></span></td></tr>`).join("");
+    frame(4, `<h3>Check what was read</h3>${S.textFailed ? note("<b>The text reader could not start on this device.</b> You can continue and name the rooms yourself.", "warn") : ""}
+      ${!f.rooms.length && !f.sizes.length && !S.textFailed ? note("No room names or sizes were found. You can add them yourself later.", "warn") : ""}
+      ${rows ? `<h4>Room names (${f.rooms.length})</h4><table>${rows}</table>` : ""}${sizes ? `<h4>Room sizes (${f.sizes.length})</h4><table>${sizes}</table>` : ""}
+      ${f.floor ? note("Floor: <b>" + esc(f.floor) + "</b>") : ""}${f.area ? note("Area printed on plan: <b>" + esc(f.area) + "</b>") : ""}`,
+      `<button data-r="back-floor">← Back</button><button class="primary" data-r="text-ok">Continue</button>`);
+  }
+  function keepText() {
+    const f = S.found, on = (k, i) => box.querySelector(`[data-${k}="${i}"]`).checked;
+    S.rooms = f.rooms.map((r, i) => ({ x: r.x, y: r.y, name: box.querySelector(`[data-name="${i}"]`).value, ok: on("room", i) })).filter(r => r.ok);
+    S.sizes = f.sizes.map((s, i) => ({ x: s.x, y: s.y, a: Reader.parseLength(box.querySelector(`[data-a="${i}"]`).value), b: Reader.parseLength(box.querySelector(`[data-b="${i}"]`).value), ok: on("size", i) })).filter(s => s.ok && s.a && s.b);
+  }
+
+  /* ---- 6 size, walls, North ---- */
+  async function sizeStage() {
+    frame(5, `<h3>Working out the size…</h3>`);
+    await pause();
+    const guess = S.dxfPerFt ? { perFt: S.dxfPerFt * (S.plan.width / (S.pick ? S.pick.w : S.page.width)), support: 0, of: 0, cad: true } : Reader.findScale(S.sizes, S.lines);
+    S.guess = guess;
+    S.walls = wallsFor(guess.perFt || S.plan.width / 70);
+    S.points = []; S.known = 0; S.north = 0; S.useWalls = false;
+    drawSizeStage();
+  }
+  function wallsFor(perFt) {
+    let found = Reader.findWalls(S.lines, perFt);
+    /* a CAD file drawn with single lines: every long line is a wall */
+    if (S.dxfPerFt && found.length < 3)
+      found = S.lines.h.map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(S.lines.v.map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })));
+    return found.map(w => ({ ...w, on: true }));
+  }
+  function drawSizeStage() {
+    const g = S.guess, example = S.sizes[0] ? `, for example a ${esc(feet(S.sizes[0].a))} side` : "";
+    const status = S.known ? note(`<b>Size set from your wall.</b>`) : g.cad ? note("<b>Size taken from the CAD file.</b>") :
+      g.perFt ? note(`Estimated from the printed sizes (${g.support} of ${g.of} agree). <b>An estimate can be 10% out: tap one wall to set it exactly.</b>`, "warn") :
+        note("<b>The size is not known yet.</b> Tap one wall to set it.", "warn");
+    frame(5, `<h3>Size, walls and North</h3>${note(`1. Tap both ends of one length you know${example}, then type it.`)}
+      <div class="row"><input data-r="length" placeholder="15'2" size="8" value="${esc(S.lengthText || "")}"><button data-r="set-length">Set size</button><button data-r="clear-points">Clear points</button></div>${status}
+      ${note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Start with the ${S.walls.filter(w => w.on).length} walls found (orange). <b>Rough: furniture is often taken as walls.</b> Leaving this unticked and tracing yourself is usually quicker.</label>`)}
+      ${note(`3. On this page the North arrow points: <select data-r="north">${[["Up", 0], ["Up and right", 45], ["Right", 90], ["Down and right", 135], ["Down", 180], ["Down and left", 225], ["Left", 270], ["Up and left", 315]].map(([n, v]) => `<option value="${v}"${v === S.north ? " selected" : ""}>${n}</option>`).join("")}</select>`)}<div data-msg></div>`,
+      `<button data-r="back-text">← Back</button><button class="primary" data-r="finish">Continue</button>`);
+    const el = canvas(S.plan.width, S.plan.height);
+    el.className = "page pickable";
+    view().appendChild(el);
+    const paint = () => {
+      const c = el.getContext("2d");
+      c.drawImage(S.plan, 0, 0);
+      if (S.useWalls) {
+        c.strokeStyle = "rgba(230,120,0,.85)"; c.lineWidth = el.width / 300; c.beginPath();
+        for (const w of S.walls) if (w.on) { c.moveTo(w.x1, w.y1); c.lineTo(w.x2, w.y2); }
+        c.stroke();
+      }
+      c.fillStyle = c.strokeStyle = "#d11f1f"; c.lineWidth = el.width / 400;
+      for (const p of S.points) { c.beginPath(); c.arc(p.x, p.y, el.width / 220, 0, 7); c.fill(); }
+      if (S.points.length === 2) { c.beginPath(); c.moveTo(S.points[0].x, S.points[0].y); c.lineTo(S.points[1].x, S.points[1].y); c.stroke(); }
+    };
+    el.onclick = e => {
+      const r = el.getBoundingClientRect(), p = { x: ((e.clientX - r.left) * el.width) / r.width, y: ((e.clientY - r.top) * el.height) / r.height };
+      /* settle onto a drawn line if the tap is near one */
+      const near = (list, v, w) => list.filter(l => Math.abs(l.at - v) < el.width / 150 && w >= l.a - 20 && w <= l.b + 20).sort((a, b) => Math.abs(a.at - v) - Math.abs(b.at - v))[0];
+      const vl = near(S.lines.v, p.x, p.y), hl = near(S.lines.h, p.y, p.x);
+      if (S.points.length === 2) S.points = [];
+      S.points.push({ x: vl ? vl.at : p.x, y: hl ? hl.at : p.y });
+      paint();
+    };
+    paint();
+  }
+  function setLength() {
+    const ft = Reader.parseLength(box.querySelector("[data-r=length]").value);
+    if (S.points.length !== 2) return say("Tap two points on the plan first.");
+    if (!ft || ft < 1) return say("Type the length like 15'2 or 15.2");
+    S.known = Math.hypot(S.points[0].x - S.points[1].x, S.points[0].y - S.points[1].y) / ft;
+    S.lengthText = box.querySelector("[data-r=length]").value;
+    S.walls = wallsFor(S.known);
+    drawSizeStage();
+  }
+
+  /* ---- 7 finish ---- */
+  function finishStage() {
+    const sized = S.known ? "set from your wall" : S.guess.cad ? "from the CAD file" : S.guess.perFt ? "estimated (please check one wall later)" : "not set yet";
+    frame(6, `<h3>Ready to put into your drawing</h3><ul><li>Plan picture, to trace over</li><li>${S.rooms.length} room names (they appear when the walls around them are closed)</li><li>${S.sizes.length} printed sizes, to check your rooms against</li>
+      <li>${S.useWalls ? S.walls.length + " walls" : "No walls: you trace them, and your points settle onto the lines of the plan"}</li><li>Size: ${sized}</li></ul>
+      ${D.plan.walls.length || D.items.length ? note("<b>Your present drawing will be replaced.</b> Download it first if you want to keep it. Undo also brings it back.", "warn") : ""}`,
+      `<button data-r="back-size">← Back</button><button class="primary" data-r="apply">Put into my drawing</button>`);
+  }
+  function apply() {
+    const perFt = S.known || S.guess.perFt || S.plan.width / 70;
+    const jpg = S.plan.toDataURL("image/jpeg", 0.6);
+    const data = fresh();
+    data.info = D.info;
+    data.perFt = perFt;
+    data.measured = !!(S.known || S.guess.cad);
+    data.photo = { src: jpg, w: S.plan.width, h: S.plan.height };
+    data.north = (360 - S.north) % 360;
+    data.guides = { h: S.lines.h.map(l => [Math.round(l.at), l.a, l.b]), v: S.lines.v.map(l => [Math.round(l.at), l.a, l.b]) };
+    data.printed = S.sizes.map(s => ({ x: s.x, y: s.y, a: s.a, b: s.b }));
+    data.plan.names = S.rooms.map(r => ({ x: r.x, y: r.y, name: r.name }));
+    const floor = S.found.floor.toUpperCase();
+    if (/GROUND/.test(floor)) data.info.floor = "Ground";
+    else if (/FIRST|UPPER/.test(floor)) data.info.floor = "1st";
+    if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
+    close();
+    loadDrawing(data);
+  }
+
+  box.addEventListener("click", e => {
+    const t = e.target.closest("[data-r]");
+    if (!t || t.tagName === "INPUT" || t.tagName === "SELECT" || !S) return;
+    const r = t.dataset.r;
+    if (r === "cancel") close();
+    else if (r === "page") pdfPage(+t.dataset.n);
+    else if (r === "left") turnBy(3);
+    else if (r === "right") turnBy(1);
+    else if (r === "upright") floorStage();
+    else if (r === "whole") { S.pick = null; readStage(); }
+    else if (r === "picked") readStage();
+    else if (r === "back-floor") floorStage();
+    else if (r === "text-ok") { keepText(); sizeStage(); }
+    else if (r === "back-text") textStage();
+    else if (r === "set-length") setLength();
+    else if (r === "clear-points") { S.points = []; drawSizeStage(); }
+    else if (r === "finish") finishStage();
+    else if (r === "back-size") drawSizeStage();
+    else if (r === "apply") apply();
+  });
+  box.addEventListener("change", e => {
+    const r = e.target.dataset.r;
+    if (r === "file" && e.target.files[0]) load(e.target.files[0]);
+    else if (r === "use-walls") { S.useWalls = e.target.checked; drawSizeStage(); }
+    else if (r === "north") S.north = +e.target.value;
+  });
+  window.PlanReader = { open, state: () => S };
+})();

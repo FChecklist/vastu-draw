@@ -1,5 +1,15 @@
 # Version notes
 
+## 0.5.0 - 2026-12-08
+
+Read a plan from a file, step by step: open, turn, pick the floor, read, check, size, finish.
+
+- PDF, picture and CAD saved as DXF (DWG must be saved as DXF first)
+- Text read on the device with PaddleOCR PP-OCRv5 (Apache 2.0): room names and sizes, shown for checking
+- Tracing settles onto the plan's lines; printed sizes are checked against drawn rooms
+- Walls can be proposed (rough: check each one)
+- Feet and inches, Terrace and Drawing room, pillar, beam and duct
+
 ## 0.4.0 - 2026-12-07
 
 All 10 steps now work on the user's own drawing.
