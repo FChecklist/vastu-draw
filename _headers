@@ -1,0 +1,10 @@
+# Cloudflare Pages headers (applies on the next deploy; not live until deployed).
+# version.json must never be cached, so a deploy shows at once.
+/version.json
+  Cache-Control: no-cache
+# Basic browser protections for every page. No Content-Security-Policy yet:
+# the app uses inline styles and scripts, so a CSP needs its own test first.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), geolocation=(self)
