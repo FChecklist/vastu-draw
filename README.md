@@ -22,4 +22,4 @@ Follow `VERSIONING.md`: bump VERSION, version.json, the app header and CHANGELOG
 Third-party files and their licences are listed in `vendor/LICENSES.txt` (ONNX Runtime, pdf.js, PaddleOCR models). The product licence is not yet chosen: owner decision (see `docs/drafts/`).
 
 ## Privacy and terms
-Drafts only, not yet published: `docs/drafts/PRIVACY-NOTICE.DRAFT.md`, `docs/drafts/TERMS-OF-USE.DRAFT.md`. They need the owner's approval before they appear in the app or on the live site.
+Published as `privacy.html` and `terms.html` from version 1.0.0. The drafts in `docs/drafts/` are kept as history.

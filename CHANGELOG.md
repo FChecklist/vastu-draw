@@ -1,5 +1,11 @@
 # Version notes
 
+## 1.0.0 - 2026-12-10
+
+- First public release. Free to use.
+- Privacy notice and terms of use published (privacy.html, terms.html): free, India law, New Delhi courts, grievance officer contact.
+- Repo: CI runs the tests and version check on every change; all rights reserved (LICENSE); release headers (_headers) and live version check (check_live.py).
+
 ## 0.13.1 - 2026-12-08
 
 - Fix: a mistyped sync code no longer removes the photos on the device
