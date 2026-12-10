@@ -1,0 +1,22 @@
+# Vastu Draw CI: runs on every push and pull request.
+# Why: the 32 unit tests and the version check were only run by hand before.
+# This makes a broken change or a version mismatch fail visibly before release.
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: node --test
+      - name: Version check (VERSION, version.json, app header, CHANGELOG agree)
+        run: python check_version.py
