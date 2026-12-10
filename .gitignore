@@ -1,2 +1,9 @@
 __pycache__/
 _patch.js
+
+# Release and test artefacts (added 2026-12-10, commercial prep)
+*.zip
+*.log
+dist/
+release/
+node_modules/
