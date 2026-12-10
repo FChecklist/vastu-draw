@@ -1,0 +1,11 @@
+Vastu Draw
+Copyright (c) 2026 Rajat Agarwal. All rights reserved.
+
+This software and its documentation are proprietary. No licence is granted to copy, modify,
+distribute, sublicense or sell the software, or to create derivative works, except for
+using the app in a web browser at its official address.
+
+Third-party components keep their own licences, listed in vendor/LICENSES.txt
+(ONNX Runtime: MIT; pdf.js: Apache-2.0; PaddleOCR models: Apache-2.0).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
