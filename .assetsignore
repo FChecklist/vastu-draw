@@ -1,5 +1,7 @@
 # Internal files that must not be published with the app (Cloudflare Pages honours this file).
-# The app itself needs none of these: they are repo docs, drafts, planning files, tests, CI and the relay code.
+# The app's own pages need none of these: they are repo docs, drafts, planning files, tests and CI.
+# sync-relay/ is the source of a separate Worker that is deployed from its own folder; excluding it here
+# does not remove any function, because Pages only builds functions from a root functions/ folder.
 .github/
 docs/
 project/
