@@ -16,3 +16,6 @@ body.phone td{padding:10px 4px}
 body.phone #zoomers button{padding:7px 9px}
 body.phone #steps,body.phone #hint{display:none}
 body.phone #tools{padding:4px 8px}
+
+/* 139 mark stays visible on phones, centred in the top bar (owner rule: mandatory) */
+body.phone header .m139{display:inline;margin:0 auto;font-size:13px;color:#f5820a;white-space:nowrap}
