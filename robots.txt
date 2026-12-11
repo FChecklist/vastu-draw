@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vastu-draw.pages.dev/sitemap.xml

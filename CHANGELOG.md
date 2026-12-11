@@ -1,5 +1,11 @@
 # Version notes
 
+## 1.0.1 - 2026-12-11
+
+- Fix: privacy and terms links on every page (including the sample page).
+- Fix: the sample page label no longer shows an old version number.
+- Added: robots.txt and sitemap.xml (search indexing is allowed); a not-found page.
+
 ## 1.0.0 - 2026-12-10
 
 - First public release. Free to use.
