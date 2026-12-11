@@ -1,0 +1,12 @@
+# Internal files that must not be published with the app (Cloudflare Pages honours this file).
+# The app itself needs none of these: they are repo docs, drafts, planning files, tests, CI and the relay code.
+.github/
+docs/
+project/
+sync-relay/
+*.test.js
+*.py
+TEST-REPORT-*.md
+READING-RULES.md
+DEPLOYS.md
+VERSIONING.md
