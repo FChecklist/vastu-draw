@@ -139,7 +139,7 @@ All 10 steps now work on the user's own drawing.
 - No rules, findings or verdicts. The astrologer analyses and advises
 - The older sample is kept at sample.html for the door and outside views
 
-Not yet: door and outside views on your own plan, several floors, PDF and CAD files, login, payment.
+Not yet: door and outside views on your own plan, several floors, PDF and CAD files, login, taking money.
 
 ## 0.3.0 - 2026-12-07
 
