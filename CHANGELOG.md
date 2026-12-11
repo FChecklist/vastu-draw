@@ -2,10 +2,12 @@
 
 ## 1.0.1 - 2026-12-11
 
-- Fix: privacy and terms links on every page (including the sample page).
-- Fix: the sample page label no longer shows an old version number.
-- Fix: the sample page has no payment step (payments stay off); the 139 mark is at the top centre of every page.
-- Added: robots.txt and sitemap.xml (search indexing is allowed); a not-found page.
+- Fix: privacy and terms links on every page.
+- Sample page replaced by a short notice that a sample is not part of this release (the earlier sample page had a lock and a mobile prompt; both are removed).
+- Wording: the Before stage says "protected" (was "locked"); behaviour is unchanged.
+- Fix: the 139 mark is in the top header row of every page.
+- Added: robots.txt, sitemap.xml and a not-found page.
+- Privacy page: grievance contact published (owner choice; see the owner's chat answer).
 
 ## 1.0.0 - 2026-12-10
 
