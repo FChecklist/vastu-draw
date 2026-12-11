@@ -4,6 +4,7 @@
 
 - Fix: privacy and terms links on every page (including the sample page).
 - Fix: the sample page label no longer shows an old version number.
+- Fix: the sample page has no payment step (payments stay off); the 139 mark is at the top centre of every page.
 - Added: robots.txt and sitemap.xml (search indexing is allowed); a not-found page.
 
 ## 1.0.0 - 2026-12-10

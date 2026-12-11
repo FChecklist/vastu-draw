@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vastu Draw - mock-up</title>
+<title>Vastu Draw - sample</title>
 <style>
 :root{--ink:#1c2b3a;--muted:#6b7684;--line:#e3ded4;--bg:#f6f3ec;--card:#fff;--accent:#c8650a;--soft:#fdf0e2;--teal:#0e7c6e}
 *{box-sizing:border-box}
@@ -69,7 +69,7 @@ button.pal{cursor:grab;touch-action:none;user-select:none}
 </style>
 </head>
 <body>
-<header><b>Vastu Draw</b><span class="tag">SAMPLE: saved on this device</span><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><span class="file">Sample House.draw</span></header>
+<header><b>Vastu Draw</b><span class="m139">१३९</span><span class="tag">SAMPLE: saved on this device</span><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><span class="file">Sample House.draw</span></header>
 <div id="journey"></div>
 <nav id="steps"></nav>
 <main>
@@ -795,18 +795,18 @@ document.addEventListener("change",e=>{const t=e.target;
  if(t.dataset.face){const o=picked();o.face=t.value===""?null:+t.value;render()}
  else if(t.dataset.open&&t.files[0])t.files[0].text().then(x=>{applyCase(JSON.parse(x));render();toast("Drawing opened")}).catch(()=>toast("This file is not a .draw drawing"))});
 /* the user's goal: My Vastu Report, in 5 milestones */
-const MILES=[["My Home",["Choose type","Name it","Add plan"]],["My Rooms",["Check walls","Name rooms","Mark objects"]],["My Directions",["Set centre","Set north","See main door gate"]],["My Findings",["Zones to check","One zone free","Chart preview"]],["My Report",["Pay ₹499","Photos","Download PDF"]]];
+const MILES=[["My Home",["Choose type","Name it","Add plan"]],["My Rooms",["Check walls","Name rooms","Mark objects"]],["My Directions",["Set centre","Set north","See main door gate"]],["My Findings",["Zones to check","One zone free","Chart preview"]],["My Report",["Full report","Photos","Download PDF"]]];
 const AT=[[0,10],[0,20],[1,30],[1,40],[2,50],[2,55],[2,65],[3,80],[4,90],[4,100]];
 const NEXT=["add your plan","name your rooms","place your objects","set your centre","confirm your centre","see your main door gate","see your findings","get your full report","add photos","download your report"];
 let paid=false;
 function journey(){const[m,pc]=AT[step],shown=!paid&&step>=8?80:pc;
- $("#journey").innerHTML=`<div>Goal: <b>My Vastu Report</b> · ${shown}% · Next: ${NEXT[step]}</div><div class="bar"><i style="width:${shown}%"></i></div><div class="ms">${MILES.map((x,i)=>i<m?`<b>✓ ${x[0]}</b>`:i===m?`<b>● ${x[0]}</b>`:`<span>${i+1}. ${x[0]}</span>`).join("")}</div><div class="sub">${MILES[m][1].join("  →  ")}${m<4?" · Full report ₹499, one time":""}</div>`}
-const lockBtn=`<div style="width:100%"><label>Your name (for the report)</label><input id="pname"><label>House / flat number (optional)</label><input id="pno"><div class="row"><button class="primary" data-pay="1">Get my full report, ₹499</button></div></div>`;
-function gate(){const st=$("#stage"),pn=$("#panel");st.classList.toggle("locked",!paid&&step>=7);if(paid||step<7)return;
+ $("#journey").innerHTML=`<div>Goal: <b>My Vastu Report</b> · ${shown}% · Next: ${NEXT[step]}</div><div class="bar"><i style="width:${shown}%"></i></div><div class="ms">${MILES.map((x,i)=>i<m?`<b>✓ ${x[0]}</b>`:i===m?`<b>● ${x[0]}</b>`:`<span>${i+1}. ${x[0]}</span>`).join("")}</div><div class="sub">${MILES[m][1].join("  →  ")}${m<4?"":""}</div>`}
+const lockBtn=`<div style="width:100%"><label>Your name (for the report)</label><input id="pname"><label>House / flat number (optional)</label><input id="pno"></div>`;
+function gate(){return; const st=$("#stage"),pn=$("#panel");st.classList.toggle("locked",!paid&&step>=7);if(paid||step<7)return;
  if(step===7){const s=stats(),bad=s.a.map((v,k)=>[DIR[k],state(v,s)]).filter(x=>x[1]!=="Balanced");
-  pn.innerHTML=head("My Findings",lines==="none"?"Your floor share in 16 directions is ready.":`${bad.length} of 16 zones need attention.`)+(bad.length&&lines!=="none"?`<table><tr><td>${bad[0][0]}</td><td>${bad[0][1]} (free preview)</td></tr><tr><td colspan="2">🔒 ${bad.length-1} more zones, full chart and notes</td></tr></table>`:"")+`<div class="row">${lockBtn}</div><p class="hint" style="margin-top:10px">One-time payment. The chart method is still to be confirmed by an expert.</p>`}
+  pn.innerHTML=head("My Findings",lines==="none"?"Your floor share in 16 directions is ready.":`${bad.length} of 16 zones need attention.`)+(bad.length&&lines!=="none"?`<table><tr><td>${bad[0][0]}</td><td>${bad[0][1]} (free preview)</td></tr><tr><td colspan="2">🔒 ${bad.length-1} more zones, full chart and notes</td></tr></table>`:"")+`<div class="row">${lockBtn}</div><p class="hint" style="margin-top:10px">The chart method is still to be confirmed by an expert.</p>`}
  else pn.innerHTML=head(STEPS[step],"This is part of your full report.")+`<div class="row">${lockBtn}</div>`}
-document.addEventListener("click",e=>{if(e.target.closest("[data-pay]")){paid=true;render();toast("Mock payment: nothing is charged")}});
+/* R1: no payment step in the sample. Payments stay off. */
 const renderStep=render;render=function(){renderStep();step1();step2();step3();roomSizes();gate();needCentre();needMobile();floorBar();journey();handles();views();zoom();rulers();fatten();extras()};
 /* their own map on the chakra, blurred until a mobile number is given (not verified) */
 let mobileOk=false;
