@@ -1,5 +1,9 @@
 # Version notes
 
+## 1.0.2 - 2026-12-11
+
+- Privacy notice: the mobile number is removed from the grievance contact. The email contact stays (owner decision, 11 Dec 2026).
+
 ## 1.0.1 - 2026-12-11
 
 - Fix: privacy and terms links on every page.
