@@ -65,5 +65,4 @@ button.pic svg{width:46px;height:36px;flex:none}
 @media print{#compare{display:none!important}}
 
 /* 139 mark: centred at the top of every page (owner rule: mandatory) */
-header{position:relative}
-.m139{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;color:#f5820a}
+.m139{margin:0 auto;font-weight:700;color:#f5820a;white-space:nowrap}
