@@ -8,6 +8,7 @@
 - Fix: the 139 mark is in the top header row of every page.
 - Added: robots.txt, sitemap.xml and a not-found page.
 - Privacy page: grievance contact published (owner choice; see the owner's chat answer).
+- Sync between phone and laptop: shown as not available yet (the sync relay is not reachable from this site). A saved sync code is not used.
 
 ## 1.0.0 - 2026-12-10
 
