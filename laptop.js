@@ -26,7 +26,7 @@
     if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) { e.preventDefault(); if (key === "y" || e.shiftKey) travel(future, past); else travel(past, future); return; }
     const it = stepNo === 3 && sel?.t === "item" && D.items.find(x => x.id === sel.id);
     if (!it || e.ctrlKey || e.metaKey) return;
-    if (locked() && /^(arrow|r$|delete|backspace)/.test(key)) { e.preventDefault(); toast("Before is locked. Choose Suggested."); return; }
+    if (locked() && /^(arrow|r$|delete|backspace)/.test(key)) { e.preventDefault(); toast("Before is protected. Choose Suggested."); return; }
     const move = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
     if (move) { e.preventDefault(); const by = D.perFt * (e.shiftKey ? 1 : .25); change(() => { it.x += move[0] * by; it.y += move[1] * by; }); }
     else if (key === "r") change(() => { it.rot = (it.rot + 45) % 360; });

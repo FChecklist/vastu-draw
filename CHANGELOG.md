@@ -1,5 +1,15 @@
 # Version notes
 
+## 1.0.1 - 2026-12-11
+
+- Fix: privacy and terms links on every page.
+- Sample page replaced by a short notice that a sample is not part of this release (the earlier sample page had a lock and a mobile prompt; both are removed).
+- Wording: the Before stage says "protected" (was "locked"); behaviour is unchanged.
+- Fix: the 139 mark is in the top header row of every page.
+- Added: robots.txt, sitemap.xml and a not-found page.
+- Privacy page: grievance contact published (owner choice; see the owner's chat answer).
+- Sync between phone and laptop: shown as not available yet (the sync relay is not reachable from this site). A saved sync code is not used.
+
 ## 1.0.0 - 2026-12-10
 
 - First public release. Free to use.
@@ -130,7 +140,7 @@ All 10 steps now work on the user's own drawing.
 - No rules, findings or verdicts. The astrologer analyses and advises
 - The older sample is kept at sample.html for the door and outside views
 
-Not yet: door and outside views on your own plan, several floors, PDF and CAD files, login, payment.
+Not yet: door and outside views on your own plan, several floors, PDF and CAD files, login, taking money.
 
 ## 0.3.0 - 2026-12-07
 

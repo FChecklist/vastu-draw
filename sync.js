@@ -176,7 +176,8 @@ const Sync = (() => {
         <p><button data-sync="join">Connect</button> <button data-sync="close">Close</button></p>`}</div>`;
   }
   const close = () => { box.hidden = true; };
-  button.onclick = panel;
+  /* 1.0.1: sync is not available yet, because the relay is not reachable from this site. Show a plain notice instead of a pairing panel. */
+  button.onclick = () => { box.hidden = false; box.innerHTML = '<div><h3>Sync is not available yet</h3><p>Your drawing stays on this device. Sync between phone and laptop will come in a later release.</p><p><button class="primary" data-sync="close">Done</button></p></div>'; };
   box.onclick = async e => {
     const what = e.target.dataset.sync;
     if (what === "close" || e.target === box) close();
@@ -196,7 +197,7 @@ const Sync = (() => {
   addEventListener("online", run);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { if (socket?.readyState !== 1) listen(); run(); } });
   setInterval(run, 15000);
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.code) connect(s.code, s); } catch { /* not shared */ }
+  /* 1.0.1: no automatic reconnect while sync is not available; a saved code is left alone on this device. */
 
   return { start, join, stop, run, toWire, get code() { return on?.code; }, get state() { return state; } };
 })();

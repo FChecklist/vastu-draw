@@ -242,7 +242,7 @@ function tap(p){
    change(()=>{const door=tool==="door",o={id:newId(),type:tool,no:D.nextNo[door?"d":"w"]++,wall:w.wall.id,t:Math.min(.98,Math.max(.02,w.t)),width:door?3:4,height:door?7:4,main:door&&!D.openings.some(x=>x.main)};D.openings.push(o);sel={t:"op",id:o.id}})}
   else sel=null}
  else if(stepNo===3){
-  if(placing&&locked()){placing=null;toast("Before is locked. Choose Suggested.")}
+  if(placing&&locked()){placing=null;toast("Before is protected. Choose Suggested.")}
   else if(placing){const name=placing,[l,w,colour]=SPEC[name];placing=null;change(()=>{const it={id:newId(),no:D.nextNo.o++,name,x:p.x,y:p.y,l,w,h:3,rot:0,face:null,colour,note:""};D.items.push(it);sel={t:"item",id:it.id}})}
   else{const it=itemAt(p);sel=it?{t:"item",id:it.id}:null}}
  else if(stepNo===8)openRoomAt(p)}
@@ -306,7 +306,7 @@ document.addEventListener("click",async e=>{
  else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
  else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
  else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
- else if(("turn" in d||"copy" in d||"del" in d)&&locked())toast("Before is locked. Choose Suggested.");
+ else if(("turn" in d||"copy" in d||"del" in d)&&locked())toast("Before is protected. Choose Suggested.");
  else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
@@ -349,7 +349,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.read!==undefined||"declination" in d)useCompass();
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&!(v>0&&v<=100)){toast("Type a number up to 100");t.blur();draw()}else if(o)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
- else if(d.item&&locked()){t.blur();toast("Before is locked. Choose Suggested.");draw()}
+ else if(d.item&&locked()){t.blur();toast("Before is protected. Choose Suggested.");draw()}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes go from 0.25 to 200 feet")})}
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
