@@ -32,7 +32,7 @@ function stageBar() {
   if (stepNo < 3 || !D.items.length && !Object.keys(D.marks).length && !(D.other || {}).suggested) return "";
   const now = D.stage || "before";
   return `<div class="row stages">${STAGES.map(([k, n]) => `<button data-stage="${k}" class="${k === now ? "sel" : ""}">${hasStage(k) ? "" : "+ "}${n}</button>`).join("")}${hasStage("suggested") ? '<button data-compare>⇄ Compare</button>' : ""}</div>
-    ${now === "before" && (D.other || {}).suggested && stepNo === 3 ? `<p class="warn">Before is ${unlocked ? "unlocked" : "locked"}. <button data-unlock>${unlocked ? "Lock" : "Unlock"}</button></p>` : ""}`;
+    ${now === "before" && (D.other || {}).suggested && stepNo === 3 ? `<p class="warn">Before is ${unlocked ? "open to changes" : "protected"}. <button data-unlock>${unlocked ? "Protect" : "Allow changes"}</button></p>` : ""}`;
 }
 
 /* ---- what changed from one stage to another ---- */
