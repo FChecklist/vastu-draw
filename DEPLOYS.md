@@ -27,6 +27,8 @@
 | 0.13.0 (8945016) | 2026-12-08 | ed5bfa4b-4531-4bb1-9ef2-97945f4a5ffc | 94abe365-f0a6-4b30-b7e0-528f3bec1565 |
 | 0.13.1 (2cce009) | 2026-12-08 | e10acc43-7d15-48f0-93d1-cd1df09dc27a | ed5bfa4b-4531-4bb1-9ef2-97945f4a5ffc |
 | 1.0.0 (52d9f67) | 2026-12-10 | e236be70-f07c-4ab3-bd84-0f7a01a1ec29 | e10acc43-7d15-48f0-93d1-cd1df09dc27a |
-| 1.0.1 (ba23fa6) | 2026-12-11 | pending (filled in after deploy) | e236be70-f07c-4ab3-bd84-0f7a01a1ec29 |
+| 1.0.1 (6c6bcd4) | 2026-12-11 | 9427f933-54f7-4d91-a49b-e20005345c35 | e236be70-f07c-4ab3-bd84-0f7a01a1ec29 |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
+
+1.0.1 notes: first upload cbff1470-6ed9-449b-a90c-b6129750e2e7 (same commit) published internal folders because the direct upload ignores .assetsignore; it was replaced the same day by 9427f933 with those paths removed from the upload folder. Future Pages uploads must prune excluded paths from the folder first. Live check: /docs/, /project/, /sync-relay/, /.github/ return 404; /r/* returns 404; unknown paths return 404; sync notice has no relay call on load.
