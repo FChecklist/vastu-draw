@@ -1,0 +1,40 @@
+// Project VDRW. Version 1.0.6 (test only). Change: checklist 045, test for the photo-per-place rule.
+// Why: every wall, door, window and object has one photo. Adding a second photo to the same place
+// must replace the first, not add a second one. The test checks the stored photos for one place.
+const { test, expect } = require('@playwright/test');
+
+// Two different 1 by 1 PNG images, so the stored photo changes when the second one is added.
+const PNG_A = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const PNG_B = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAMAAABrrFhUAAAADElEQVR42mP8z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+
+test('a second photo for the same place replaces the first', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(String(e)));
+  await page.goto('/index.html');
+
+  // Draw one wall on step 2 so that the photo step has at least one place.
+  await page.evaluate(() => go(1));
+  const box = await page.locator('#board').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
+  await page.evaluate(() => go(8));
+
+  const first = page.locator('input[data-addphoto]').first();
+  await expect(first, 'a place has a photo control').toHaveCount(1);
+  const key = await first.getAttribute('data-addphoto');
+  const photosAt = () => page.evaluate(k => stagePhotos().filter(p => p.at === k), key);
+
+  await first.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
+  await expect.poll(async () => (await photosAt()).length, { timeout: 10000 }).toBe(1);
+  const firstId = (await photosAt())[0].id;
+
+  // Add a second photo to the same place.
+  await page.locator(`input[data-addphoto="${key}"]`).setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
+  await expect.poll(async () => {
+    const list = await photosAt();
+    return list.length === 1 && list[0].id !== firstId;
+  }, { timeout: 10000 }).toBe(true);
+
+  expect((await photosAt()).length, 'still one photo for this place').toBe(1);
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
