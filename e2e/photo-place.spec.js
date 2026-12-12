@@ -25,7 +25,8 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   // and that copy does not reliably take the file. Wait until the visible control is in the page, then use it.
   // The place key of the object placed above is 'i' plus its id (the photo controls use that key).
   const key = await page.evaluate(() => 'i' + D.items[0].id);
-  const control = () => page.locator(`label:visible > input[data-addphoto="${key}"]`);
+  // Both layouts can show this control, so there can be two visible copies; either one sends the file to this object.
+  const control = () => page.locator(`label:visible > input[data-addphoto="${key}"]`).first();
   await expect(control(), 'the visible photo control for the placed object').toBeAttached();
   const photosAt = () => page.evaluate(k => stagePhotos().filter(p => p.at === k), key);
 
