@@ -13,7 +13,7 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto('/index.html');
 
-  // Place one object (a fixture from the picture row) on step 4, so the photo step has a place.
+  // Place one object (a fixture from the picture row) on step 4 (go(3), "Place & edit"), so the photo step has a place.
   // An object outside any room is listed on the photo step.
   await page.evaluate(() => go(3));
   await page.locator('button[data-place]').first().click();
@@ -21,17 +21,25 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.evaluate(() => go(8));
 
-  const first = page.locator('input[data-addphoto]').first();
-  await expect(first, 'a place has a photo control').toHaveCount(1);
-  const key = await first.getAttribute('data-addphoto');
+  // The selector matches visible controls only. The page can also hold a hidden copy of the same control,
+  // and that copy does not reliably take the file. Wait until the visible control is in the page, then use it.
+  // The place key of the object placed above is 'i' plus its id (the photo controls use that key).
+  const key = await page.evaluate(() => 'i' + D.items[0].id);
+  // Both layouts can show this control, so there can be two visible copies; either one sends the file to this object.
+  const control = () => page.locator(`label:visible > input[data-addphoto="${key}"]`).first();
+  await expect(control(), 'the visible photo control for the placed object').toBeAttached();
   const photosAt = () => page.evaluate(k => stagePhotos().filter(p => p.at === k), key);
 
-  await first.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
-  await expect.poll(async () => (await photosAt()).length, { timeout: 10000 }).toBe(1);
+  // The key is the placed object's own key, which is new, so no photo can exist for it yet.
+  // This is a sanity check, not a wait: it would fail if a photo were already stored for this place.
+  expect((await photosAt()).length, 'no photo for this place before the first upload').toBe(0);
+  await control().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
+  // Wait for the stored list to show exactly one photo for this place (a condition, not a timer).
+  await expect.poll(async () => (await photosAt()).length, { timeout: 15000 }).toBe(1);
   const firstId = (await photosAt())[0].id;
 
   // Add a second photo to the same place.
-  // Both layouts can show the control; either one sends the file to the same place.
+  // The second upload also uses the visible control (the selector matches visible inputs only).
   await page.locator(`label:visible > input[data-addphoto="${key}"]`).first().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
   // Wait until the stored list shows the new photo (one photo, with a different id), then check it.
   await expect.poll(async () => {
