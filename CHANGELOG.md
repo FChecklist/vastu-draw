@@ -1,5 +1,9 @@
 # Version notes
 
+## 1.0.6 - 2026-12-12
+
+- Header link "Open-source notices" to vendor/LICENSES.txt (licences for ONNX Runtime, pdf.js and the PaddleOCR models). Checklist point CL-VDRW-026.
+
 ## 1.0.5 - 2026-12-12
 
 - Object size message now matches the rule: sizes must be more than 0 and up to 200 feet (it said 0.25 to 200). Checklist point CL-VDRW-048.
