@@ -1,11 +1,11 @@
 # Vastu Draw
 
-Room-by-room Vastu drawing app (AstroVastu brand). Not to be confused with the astrovastu.lalkitabhorary.com site. Runs in the browser; drawings and photos stay on the device unless the owner uses the optional phone-and-laptop sync (encrypted on the device before it is sent).
+Room-by-room Vastu drawing app (AstroVastu brand). Not to be confused with the astrovastu.lalkitabhorary.com site. Runs in the browser; drawings and photos stay on the device. The optional phone-and-laptop sync is not yet available in this version; when it is, it encrypts everything on the device before sending.
 
 Live: https://vastu-draw.pages.dev (Cloudflare Pages project `vastu-draw`)
 Sync relay: Cloudflare Worker `vastu-draw-sync` (see `sync-relay/`).
 
-How sync keeps your drawing private (plain words, as coded in `sync.js`):
+How sync will keep your drawing private, once it is available (plain words, as coded in `sync.js`):
 
 - Your pairing code is turned into two secret values on your device, using a deliberately slow calculation (PBKDF2, SHA-256, 250,000 rounds).
 - One value is a room name. It is sent to the relay (the Cloudflare server that passes changes between your devices) so the devices can find each other.
