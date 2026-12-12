@@ -169,7 +169,7 @@ const Sync = (() => {
   function panel() {
     box.hidden = false;
     box.innerHTML = `<div>${on ? `<h3>This drawing is shared</h3><p>On your other device open <b>${HOME.replace("https://", "")}</b>, press <b>Sync</b> and type this code:</p>
-        <p class="code">${pretty(on.code)}</p><p>Anyone with this code can see and change the drawing. It is erased from the relay after 7 days without use.</p>
+        <p class="code">${pretty(on.code)}</p><p>Anyone with this code can see and change the drawing. It is erased from the relay 7 days after its last save or delete.</p>
         <button data-sync="stop">Stop sync on this device</button> <button class="primary" data-sync="close">Done</button>`
       : `<h3>Same drawing on phone and laptop</h3><p><button class="primary" data-sync="start">Share this drawing</button></p>
         <p>or type the code shown on your other device:</p><input id="syncCode" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">

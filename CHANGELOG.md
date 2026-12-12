@@ -1,5 +1,9 @@
 # Version notes
 
+## 1.0.4 - 2026-12-12
+
+- Sync panel text: the erase rule now reads "7 days after its last save or delete", the same rule the privacy notice and the relay code use. Wording only.
+
 ## 1.0.3 - 2026-12-12
 
 - Privacy notice (sync section): says exactly what the sync relay stores and sees. It stores encrypted drawing data only. It also sees a room name, photo ids, the size of each encrypted part and a device tag. It never sees the pairing code or the key. It deletes a room 7 days after its last save or delete. Owner decision DEC-P10-001 (12 Dec 2026).
