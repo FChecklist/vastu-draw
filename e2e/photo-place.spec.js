@@ -23,12 +23,13 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
 
   // The selector matches visible controls only. The page can also hold a hidden copy of the same control,
   // and that copy does not reliably take the file. Wait until the visible control is in the page, then use it.
-  const control = () => page.locator('label:visible > input[data-addphoto]').first();
-  await expect(control(), 'a visible photo control for a place').toBeAttached();
-  const key = await control().getAttribute('data-addphoto');
+  // The place key of the object placed above is 'i' plus its id (the photo controls use that key).
+  const key = await page.evaluate(() => 'i' + D.items[0].id);
+  const control = () => page.locator(`label:visible > input[data-addphoto="${key}"]`);
+  await expect(control(), 'the visible photo control for the placed object').toBeAttached();
   const photosAt = () => page.evaluate(k => stagePhotos().filter(p => p.at === k), key);
 
-  // The key belongs to the object placed above, which is new, so no photo can exist for it yet.
+  // The key is the placed object's own key, which is new, so no photo can exist for it yet.
   // This is a sanity check, not a wait: it would fail if a photo were already stored for this place.
   expect((await photosAt()).length, 'no photo for this place before the first upload').toBe(0);
   await control().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
