@@ -5,6 +5,8 @@ Room-by-room Vastu drawing app (AstroVastu brand). Runs in the browser; drawings
 Live: https://vastu-draw.pages.dev (Cloudflare Pages project `vastu-draw`)
 Sync relay: Cloudflare Worker `vastu-draw-sync` (see `sync-relay/`).
 
+Sync security (as coded in `sync.js`): the pairing code is run through PBKDF2 (SHA-256, 250,000 rounds) on the device. That gives a 16-byte room id, which is sent to the relay, and a 256-bit AES-GCM key, which stays on the device. The drawing is encrypted on the device before it is sent, so the relay stores only ciphertext and never sees the pairing code or the key. The relay erases data after 7 idle days.
+
 ## Run locally (Windows)
     python -m http.server 8080
 Then open http://localhost:8080 in Edge or Chrome.
