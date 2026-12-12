@@ -8,7 +8,14 @@ test('a compass reading outside 0 to 360 shows the message', async ({ page }) =>
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto('/index.html');
-  await page.evaluate(() => go(5));
+  // The compass panel needs a closed outer wall (step 2 "First close the outer walls" otherwise, stepPanel in app.js).
+  // Draw a closed square of four walls, then open the compass step (index 5).
+  await page.evaluate(() => {
+    const s = D.perFt * 10;
+    const c = [{ x: 0, y: 0 }, { x: s, y: 0 }, { x: s, y: s }, { x: 0, y: s }];
+    for (let i = 0; i < 4; i++) addWall(c[i], c[(i + 1) % 4]);
+    go(5);
+  });
   const reading = page.locator('input[data-read="in0"]');
   await expect(reading, 'first reading box (side A, facing in) is on the compass step').toHaveCount(1);
   await reading.fill('400');
