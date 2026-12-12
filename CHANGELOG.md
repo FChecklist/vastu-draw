@@ -1,5 +1,10 @@
 # Version notes
 
+## 1.0.7 - 2026-12-12
+
+- Header link "Open-source notices" (vendor/LICENSES.txt) is now in the live app. It was merged in 1.0.6 notes but the live 1.0.6 page does not show it (checklist CL-VDRW-026).
+- Test-only changes since 1.0.6 are not in the app (no app behaviour change).
+
 ## 1.0.6 - 2026-12-12
 
 - Header link "Open-source notices" to vendor/LICENSES.txt (licences for ONNX Runtime, pdf.js and the PaddleOCR models). Checklist point CL-VDRW-026.
