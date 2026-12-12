@@ -1,5 +1,7 @@
 # Vastu web app: project plan (draft for owner approval)
 
+Decision 2026-12-10: the app is free to use. Any paid-tier, pack or payment step below is an old draft and is superseded. Do not build it without a new owner decision.
+
 Full step list: `project-steps.csv` (1,240 steps, each with where and how it is checked). Opens in Excel.
 
 ## Where everything runs
