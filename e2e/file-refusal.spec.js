@@ -1,9 +1,10 @@
-// Project VDRW. Version 1.0.6 (test only). Change: checklist 044, regression test for the
-// 0.13.1 fix "an altered drawing file cannot run code" (part 1: a file that is not a drawing is refused).
-// NOT covered here: the other five 0.13.1 fixes, from CHANGELOG.md 0.13.1: sync code keeps photos;
-// a large length or size is refused (browser); Delete and arrow keys on the locked Before and Compare
-// screens; the whole-building view; compass readings 0 to 360 in the browser message (the engine rule is
-// tested in commercial.test.js). Checklist 044 stays NO until all seven have tests.
+// Project VDRW. Version 1.0.6 (test only). Change: checklist 044 (regression tests for the 0.13.1 fixes).
+// What this covers: the fix "an altered drawing file cannot run code", in one part only. A file that is
+// not a Vastu Draw drawing is refused with a message and the plan is not changed. It does NOT test that
+// code inside a file cannot run; that part is not covered.
+// NOT covered: the other 0.13.1 fixes listed in CHANGELOG.md (sync keeps photos; large length or size
+// refused in the browser; Delete and arrow keys on the locked Before and Compare screens; whole-building
+// view; compass 0 to 360 message). CL-VDRW-044 stays NO until these have tests.
 // Known weak point: the plan is empty before and after, so the walls check adds little; the toast check carries the test.
 // Why: opening a file that is not a Vastu Draw drawing must show a message and must not change the plan.
 const { test, expect } = require('@playwright/test');
