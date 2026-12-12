@@ -41,22 +41,22 @@
 | app.css | css | App styles | VDRW-C13 | all | index.html | none | IMPLEMENTED - NOT VERIFIED | 0.x |
 | phone.css | css | Phone styles | VDRW-C13 | all | index.html | none | IMPLEMENTED - NOT VERIFIED | 0.x |
 | laptop.css | css | Laptop styles | VDRW-C13 | all | index.html | none | IMPLEMENTED - NOT VERIFIED | 0.x |
-| commercial.test.js | js (test) | Compass 0 to 360 rule; sync code alphabet | VDRW-C20, C10, C15 | none | node --test | itself | VERIFIED COMPLETE (CI) | 1.0.0 |
-| commercial-rules.test.js | js (test) | Length and size limits; join length; copy wording | VDRW-C20, C04, C09 | none | node --test | itself | VERIFIED COMPLETE (CI) | 1.0.x |
-| engine.test.js | js (test) | Geometry tests | VDRW-C20, C09 | none | node --test | itself | VERIFIED COMPLETE (CI) | 0.x |
-| reader.test.js | js (test) | Reading rules tests | VDRW-C20, C09 | none | node --test | itself | VERIFIED COMPLETE (CI) | 0.x |
-| merge.test.js | js (test) | Merge tests | VDRW-C20, C05 | none | node --test | itself | VERIFIED COMPLETE (CI) | 0.x |
-| palette.test.js | js (test) | Palette names and hex values | VDRW-C20, C08 | none | node --test | itself | VERIFIED COMPLETE (CI) | 1.0.x |
-| e2e/app-smoke.spec.js | js (test) | Browser: load, version, notices link | VDRW-C20, C13 | SCR-001, SCR-015 | Playwright | itself | VERIFIED COMPLETE (CI) | 1.0.6 |
-| e2e/draw-save.spec.js | js (test) | Browser: draw a wall, save, reload | VDRW-C20, C09, C05 | SCR-002 | Playwright | itself | VERIFIED COMPLETE (CI) | 1.0.6 |
+| commercial.test.js | js (test) | Compass 0 to 360 rule; sync code alphabet | VDRW-C20, C10, C15 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.0 |
+| commercial-rules.test.js | js (test) | Length and size limits; join length; copy wording | VDRW-C20, C04, C09 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.x |
+| engine.test.js | js (test) | Geometry tests | VDRW-C20, C09 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 0.x |
+| reader.test.js | js (test) | Reading rules tests | VDRW-C20, C09 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 0.x |
+| merge.test.js | js (test) | Merge tests | VDRW-C20, C05 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 0.x |
+| palette.test.js | js (test) | Palette names and hex values | VDRW-C20, C08 | none | node --test | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.x |
+| e2e/app-smoke.spec.js | js (test) | Browser: load, version, notices link | VDRW-C20, C13 | SCR-001, SCR-015 | Playwright | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
+| e2e/draw-save.spec.js | js (test) | Browser: draw a wall, save, reload | VDRW-C20, C09, C05 | SCR-002 | Playwright | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
 | playwright.config.js | js (config) | Browser test settings and local server | VDRW-C20 | none | Playwright | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
 | package.json | json | Test-only dependency (Playwright) | VDRW-C20 | none | npm | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
-| check_version.py | py | Checks VERSION, version.json and header agree | VDRW-C23 | none | CI | test.yml | VERIFIED COMPLETE (CI) | 1.0.0 |
+| check_version.py | py | Checks VERSION, version.json and header agree | VDRW-C23 | none | CI | test.yml | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.0 |
 | check_live.py | py | Compares live version.json with VERSION (read only) | VDRW-C23 | none | operator | none | IMPLEMENTED - NOT VERIFIED | 1.0.0 |
-| .github/workflows/test.yml | yaml | CI: node tests, syntax check, version check | VDRW-C20, C23 | none | GitHub | itself | VERIFIED COMPLETE (CI) | 1.0.0 |
-| .github/workflows/e2e.yml | yaml | CI: browser tests | VDRW-C20 | none | GitHub | itself | VERIFIED COMPLETE (CI) | 1.0.6 |
-| VERSION | text | Current version number | VDRW-C23 | none | check_version.py | check_version.py | VERIFIED COMPLETE (CI) | 1.0.6 |
-| version.json | json | Live version and format numbers (drawFormat 2, database 0) | VDRW-C23 | none | live site | check_version.py | VERIFIED COMPLETE (CI) | 1.0.6 |
+| .github/workflows/test.yml | yaml | CI: node tests, syntax check, version check | VDRW-C20, C23 | none | GitHub | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.0 |
+| .github/workflows/e2e.yml | yaml | CI: browser tests | VDRW-C20 | none | GitHub | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
+| VERSION | text | Current version number | VDRW-C23 | none | check_version.py | check_version.py | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
+| version.json | json | Live version and format numbers (drawFormat 2, database 0) | VDRW-C23 | none | live site | check_version.py | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
 | CHANGELOG.md | md | Release notes | VDRW-C23 | none | none | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
 | DEPLOYS.md | md | Deploy and rollback ids | VDRW-C23 | none | none | none | IMPLEMENTED - NOT VERIFIED | 1.0.5 |
 | VERSIONING.md | md | Version rules | VDRW-C23 | none | none | none | IMPLEMENTED - NOT VERIFIED | 1.0.x |
