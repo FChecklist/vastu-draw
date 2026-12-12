@@ -35,9 +35,12 @@ test('a drawing with code hidden in a note does not run when opened', async ({ b
   await b.goto('/index.html');
   await b.evaluate(() => go(9));
   await b.locator('input[data-open]').setInputFiles(filePath);
-  await expect(b.locator('#toast'), 'file opened or refused with a message').not.toHaveText('', { timeout: 10000 });
-  await b.waitForTimeout(500);
+  await expect(b.locator('#toast'), 'the file opened').toContainText('Drawing opened', { timeout: 10000 });
+  // Show the object on step 3, where its note is drawn, so the payload is actually rendered.
+  await b.evaluate(() => { sel = { t: 'item', id: D.items[0].id }; go(2); });
+  await expect.poll(async () => (await b.content()).includes('&lt;img'), { message: 'note rendered as escaped text' }).toBe(true);
   expect(await b.evaluate(() => window.__pwned), 'no code ran from the file').toBeUndefined();
+  expect(await b.content(), 'the raw tag is not in the page').not.toContain('<img src="x"');
   expect(await b.locator('img[src="x"]').count(), 'no image from the tag on the page').toBe(0);
   expect(dialogs, 'no dialog from the file').toBe(0);
   expect(pageErrors, 'no page errors').toEqual([]);
