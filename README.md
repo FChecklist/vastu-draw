@@ -1,6 +1,6 @@
 # Vastu Draw
 
-Room-by-room Vastu drawing app (AstroVastu brand). This product is separate from the astrovastu.lalkitabhorary.com site, which belongs to a different group. Runs in the browser; drawings and photos stay on the device unless the owner uses the optional phone-and-laptop sync (encrypted on the device before it is sent).
+Room-by-room Vastu drawing app (AstroVastu brand). Not to be confused with the astrovastu.lalkitabhorary.com site. Runs in the browser; drawings and photos stay on the device unless the owner uses the optional phone-and-laptop sync (encrypted on the device before it is sent).
 
 Live: https://vastu-draw.pages.dev (Cloudflare Pages project `vastu-draw`)
 Sync relay: Cloudflare Worker `vastu-draw-sync` (see `sync-relay/`).
