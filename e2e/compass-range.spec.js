@@ -9,8 +9,8 @@ test('a compass reading outside 0 to 360 shows the message', async ({ page }) =>
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto('/index.html');
   await page.evaluate(() => go(5));
-  const reading = page.locator('input[data-read="A1"]');
-  await expect(reading, 'first reading box for side A is on the compass step').toHaveCount(1);
+  const reading = page.locator('input[data-read="in0"]');
+  await expect(reading, 'first reading box (side A, facing in) is on the compass step').toHaveCount(1);
   await reading.fill('400');
   await expect(page.locator('body'), 'message about the 0 to 360 range').toContainText('A reading must be from 0 to 360', { timeout: 5000 });
   expect(pageErrors, 'no page errors').toEqual([]);
