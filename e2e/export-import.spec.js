@@ -1,7 +1,9 @@
 // Project VDRW. Version 1.0.6 (test only). Change: checklist 089, export and re-import of a drawing on a new device.
 // Why: a drawing saved to a file must open again in a fresh browser (a new device with no saved data)
 // with the same walls and objects. Test: draw, download the drawing file, open it in a new browser context.
-const { test, expect, browser } = require('@playwright/test');
+const { test, expect } = require('@playwright/test');
+const path = require('node:path');
+const os = require('node:os');
 
 test('a downloaded drawing opens on a new device with the same walls and objects', async ({ browser }) => {
   // Device A: draw four walls (one room) and one object, then download the drawing file.
@@ -25,7 +27,9 @@ test('a downloaded drawing opens on a new device with the same walls and objects
     a.waitForEvent('download'),
     a.locator('button[data-download]').click(),
   ]);
-  const filePath = await download.path();
+  // Save a copy before closing device A: Playwright deletes the downloaded file when the context closes.
+  const filePath = path.join(os.tmpdir(), 'vastu-draw-export-089.draw');
+  await download.saveAs(filePath);
   await ctxA.close();
 
   // Device B: a fresh browser context, so no saved data. Open the downloaded file.
