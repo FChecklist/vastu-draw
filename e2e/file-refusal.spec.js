@@ -1,5 +1,7 @@
 // Project VDRW. Version 1.0.6 (test only). Change: checklist 044, regression test for the
 // 0.13.1 fix "an altered drawing file cannot run code" (part 1: a file that is not a drawing is refused).
+// NOT covered here: the other six 0.13.1 fixes (sync code keeps photos, Delete and arrow keys in Compare,
+// whole-building view, size and length refusal in the browser). Checklist 044 stays NO until those have tests.
 // Why: opening a file that is not a Vastu Draw drawing must show a message and must not change the plan.
 const { test, expect } = require('@playwright/test');
 
