@@ -1,5 +1,9 @@
 # Version notes
 
+## 1.0.5 - 2026-12-12
+
+- Object size message now matches the rule: sizes must be more than 0 and up to 200 feet (it said 0.25 to 200). Checklist point CL-VDRW-048.
+
 ## 1.0.4 - 2026-12-12
 
 - Sync panel text: the erase rule now reads "7 days after its last save or delete", the same rule the privacy notice and the relay code use. Wording only.
