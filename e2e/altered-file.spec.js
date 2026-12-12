@@ -40,8 +40,9 @@ test('a drawing with code hidden in a note does not run when opened', async ({ b
   // The app turns every '<' in a loaded file into a single guillemet (safe() in app.js), so no tag survives.
   expect(await b.evaluate(() => D.items[0].note), 'note read back with < neutralised').toBe(payload.replace(/</g, '\u2039'));
   expect(await b.evaluate(() => D.items[0].note.includes('<')), 'no < left in the note').toBe(false);
-  // Show the object on step 3, where its note is drawn, so the payload is actually rendered.
-  await b.evaluate(() => { sel = { t: 'item', id: D.items[0].id }; go(2); });
+  // Show the object on step 4, where its note is drawn, so the payload is actually rendered.
+  // go() clears the selection, so select the object after moving to step 4 (index 3), then redraw.
+  await b.evaluate(() => { go(3); sel = { t: 'item', id: D.items[0].id }; draw(); });
   await expect.poll(async () => (await b.content()).includes('\u2039img'), { message: 'note shown as text' }).toBe(true);
   expect(await b.evaluate(() => window.__pwned), 'no code ran from the file').toBeUndefined();
   expect(await b.content(), 'the raw tag is not in the page').not.toContain('<img src="x"');
