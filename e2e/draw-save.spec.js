@@ -22,8 +22,7 @@ test('two taps on step 1 draw a wall, and the wall survives a reload', async ({ 
   // The app saves after each change: the saved copy is format 2 and holds the wall.
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)));
   expect(saved.v, 'saved drawing is format 2').toBe(2);
-  const savedWalls = saved.floors && saved.floors.length ? null : saved.plan.walls.length;
-  expect(savedWalls, 'saved copy has the wall').toBe(after);
+  expect(saved.plan.walls.length, 'saved copy has the wall').toBe(after);
 
   // Reload: the app opens the saved copy again.
   await page.reload();
