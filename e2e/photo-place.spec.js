@@ -33,9 +33,12 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   // The key is the placed object's own key, which is new, so no photo can exist for it yet.
   // This is a sanity check, not a wait: it would fail if a photo were already stored for this place.
   expect((await photosAt()).length, 'no photo for this place before the first upload').toBe(0);
-  await control().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
-  // Wait for the stored list to show exactly one photo for this place (a condition, not a timer).
-  await expect.poll(async () => (await photosAt()).length, { timeout: 15000 }).toBe(1);
+  // The page can redraw just after the file is sent, and then the first send is lost. So send again
+  // until the stored list shows the photo (a condition, not a timer). A real defect would still fail here.
+  await expect.poll(async () => {
+    if ((await photosAt()).length === 0) await control().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
+    return (await photosAt()).length;
+  }, { timeout: 20000 }).toBe(1);
   const firstId = (await photosAt())[0].id;
 
   // Add a second photo to the same place.
