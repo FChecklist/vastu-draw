@@ -32,11 +32,14 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   // Add a second photo to the same place.
   // The page can hold the same control twice (phone and laptop layouts); use the last one.
   await page.locator(`input[data-addphoto="${key}"]`).last().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
+  // Wait until the photo list for this place has settled, then check it.
+  let settled = [];
   await expect.poll(async () => {
-    const list = await photosAt();
-    return list.length === 1 && list[0].id !== firstId;
-  }, { timeout: 10000 }).toBe(true);
-
-  expect((await photosAt()).length, 'still one photo for this place').toBe(1);
+    settled = await photosAt();
+    return settled.length;
+  }, { timeout: 10000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  settled = await photosAt();
+  expect({ count: settled.length, changed: settled.length === 1 && settled[0].id !== firstId }, 'after the second photo: one photo, and it is the new one').toEqual({ count: 1, changed: true });
   expect(pageErrors, 'no page errors').toEqual([]);
 });
