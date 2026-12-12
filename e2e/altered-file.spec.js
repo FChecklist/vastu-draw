@@ -37,10 +37,12 @@ test('a drawing with code hidden in a note does not run when opened', async ({ b
   await b.locator('input[data-open]').setInputFiles(filePath);
   await expect(b.locator('#toast'), 'the file opened').toContainText('Drawing opened', { timeout: 10000 });
   // Round trip: device B reads back the same note text that device A saved.
-  expect(await b.evaluate(() => D.items[0].note), 'note read back unchanged').toBe(payload);
+  // The app turns every '<' in a loaded file into a single guillemet (safe() in app.js), so no tag survives.
+  expect(await b.evaluate(() => D.items[0].note), 'note read back with < neutralised').toBe(payload.replace(/</g, '\u2039'));
+  expect(await b.evaluate(() => D.items[0].note.includes('<')), 'no < left in the note').toBe(false);
   // Show the object on step 3, where its note is drawn, so the payload is actually rendered.
   await b.evaluate(() => { sel = { t: 'item', id: D.items[0].id }; go(2); });
-  await expect.poll(async () => (await b.content()).includes('&lt;img'), { message: 'note rendered as escaped text' }).toBe(true);
+  await expect.poll(async () => (await b.content()).includes('\u2039img'), { message: 'note shown as text' }).toBe(true);
   expect(await b.evaluate(() => window.__pwned), 'no code ran from the file').toBeUndefined();
   expect(await b.content(), 'the raw tag is not in the page').not.toContain('<img src="x"');
   expect(await b.locator('img[src="x"]').count(), 'no image from the tag on the page').toBe(0);
