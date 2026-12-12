@@ -35,7 +35,7 @@
 | sync-relay/wrangler.toml | toml | Relay Worker deploy settings (name, Durable Object binding) | VDRW-C15, C23 | none | wrangler | none | IMPLEMENTED - NOT VERIFIED | 0.12.x |
 | sync-relay/pages/wrangler.toml | toml | Pages deploy settings for the function | VDRW-C15, C23 | none | wrangler | none | IMPLEMENTED - NOT VERIFIED | 0.12.x |
 | sample.html | html | Sample page (not part of 1.0.x release notes) | VDRW-C13 | SCR-012 | link from header | none | IMPLEMENTED - NOT VERIFIED | 1.0.1 |
-| privacy.html | html | Privacy notice | VDRW-C07 | SCR-013 | links | e2e/app-smoke.spec.js (indirect) | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
+| privacy.html | html | Privacy notice | VDRW-C07 | SCR-013 | links | e2e/app-smoke.spec.js (indirect) | IMPLEMENTED - NOT VERIFIED | 1.0.3 (9d158d8) |
 | terms.html | html | Terms of use | VDRW-C04, C01 | SCR-014 | links | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
 | 404.html | html | Not-found page | VDRW-C13 | SCR-015 | Pages | none | IMPLEMENTED - NOT VERIFIED | 1.0.1 |
 | app.css | css | App styles | VDRW-C13 | all | index.html | none | IMPLEMENTED - NOT VERIFIED | 0.x |
