@@ -3,9 +3,9 @@
 // must replace the first, not add a second one. The test checks the stored photos for one place.
 const { test, expect } = require('@playwright/test');
 
-// Two different 1 by 1 PNG images, so the stored photo changes when the second one is added.
-const PNG_A = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-const PNG_B = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAMAAABrrFhUAAAADElEQVR42mP8z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+// Two valid 1 by 1 PNG images of different colours (red and blue), so the stored photo changes when the second one is added.
+const PNG_A = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+const PNG_B = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
 
 test('a second photo for the same place replaces the first', async ({ page }) => {
   const pageErrors = [];
@@ -43,6 +43,8 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   }, { timeout: 10000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   settled = await photosAt();
+  // Any error message from adding the photo fails the test with a clear reason.
+  await expect(page.getByText('could not be added'), 'no error message when adding a photo').toHaveCount(0);
   expect({ count: settled.length, changed: settled.length === 1 && settled[0].id !== firstId }, 'after the second photo: one photo, and it is the new one').toEqual({ count: 1, changed: true });
   expect(pageErrors, 'no page errors').toEqual([]);
 });
