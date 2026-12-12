@@ -8,7 +8,7 @@
 <h2>What is stored, and where</h2>
 <ul>
 <li><b>On your device:</b> your drawings, room photos and object lists stay on the device you use. We do not receive them unless you use the phone-and-laptop sync.</li>
-<li><b>Sync:</b> if you use sync, your drawing is encrypted on your device before it is sent. The sync relay keeps only encrypted data. It deletes that data after 7 days without use. The encryption key never leaves your devices.</li>
+<li><b>Sync:</b> if you use sync, your drawing is encrypted on your device before it is sent. The sync relay stores only encrypted drawing and photo data. It also sees a room name, the ids of your photos, the size of each encrypted part, and a random device tag on each request. It never sees the pairing code or the encryption key. It deletes a room 7 days after its last save or delete. Sync is not yet available in this version; this text applies when it is.</li>
 <li><b>Text reading (OCR):</b> reading text from a plan photo happens in your browser.</li>
 <li><b>Hosting:</b> the app is served by Cloudflare Pages and the sync relay runs on Cloudflare Workers. Cloudflare carries the traffic on our behalf.</li>
 </ul>
@@ -19,6 +19,6 @@
 </ul>
 <h2>Who to contact</h2>
 <p>Grievance officer: <b>Rajat Agarwal</b>, email <b>raajat.agarwal@gmail.com</b>.</p>
-<p>Last updated: 11 December 2026 (version 1.0.2).</p>
+<p>Last updated: 12 December 2026 (version 1.0.3).</p>
 <p style="font-size:14px"><a href="/">Vastu Draw</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
 </div></body></html>
