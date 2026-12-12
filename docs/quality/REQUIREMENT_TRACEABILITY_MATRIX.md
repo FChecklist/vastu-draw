@@ -54,7 +54,7 @@
 | CL-VDRW-026 | Attribution for third-party code visible | VDRW-C01, C08 | licence rules | vendor/LICENSES.txt; index.html header link | NOT APPLICABLE | none | e2e/app-smoke.spec.js (notices link) | PARTIAL (CI notices link test passes on PR 24; live check after 1.0.6 deploy pending) |
 | CL-VDRW-054 | Ten-step drawing flow walked live | VDRW-C12 | READING-RULES.md | app.js (STEPS) | NOT APPLICABLE | none | e2e/draw-save.spec.js (steps 1 and 2 only) | NOT RUN (only the first two steps are tested in CI) |
 | CL-VDRW-V03 | Start, draw, import a plan (flowchart V03) | VDRW-C13, C14 | READING-RULES.md | app.js, import.js | NOT APPLICABLE | none | e2e/draw-save.spec.js (draw); import not tested | PARTIAL (draw PASS in CI; import NOT RUN) |
-| CL-VDRW-V05 | Plan saved in format 2 and reloads | VDRW-C05 | none | app.js (save, boot), floors.js | browser storage | none | e2e/draw-save.spec.js | PASS (CI on PR 25 commit 1d36155; the test file reaches main with PR 27) |
+| CL-VDRW-V05 | Plan saved in format 2 and reloads | VDRW-C05 | none | app.js (save, boot), floors.js | browser storage | none | e2e/draw-save.spec.js | PASS (CI on PR 25 commit 1d36155; the test file is on main since PR 27 (merged)) |
 
 Rows not listed here (about 60 CL-VDRW points, mostly device tests, owner decisions and relay tests) show `UNKNOWN` in this matrix. Their status is in [CL-VDRW.csv](https://github.com/FChecklist/ops-register/blob/master/checklists/CL-VDRW.csv).
 
