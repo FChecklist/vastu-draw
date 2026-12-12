@@ -4,7 +4,7 @@
 
 | Part | Goes up when |
 |---|---|
-| MAJOR | Something old stops working the old way. 1.0.0 is the first paid release |
+| MAJOR | Something old stops working the old way. 1.0.0 is the first public release, free to use |
 | MINOR | A new feature |
 | PATCH | A fix or wording change |
 

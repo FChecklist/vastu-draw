@@ -4,7 +4,7 @@
 2. The directions and compass readings are estimates. Check them on site before making a decision.
 3. You own the drawings and photos you make. We do not claim rights to them.
 4. The app is provided as is; we do not guarantee that it is free of errors.
-5. Price and payment terms: [owner to decide — free or paid, see VERSIONING.md: 1.0.0 is the first paid release].
-6. Governing law and jurisdiction: [owner to decide].
+5. Price: Vastu Draw is free to use. No payment terms apply.
+6. Governing law and jurisdiction: India; courts of New Delhi (as in terms.html, owner approved 2026-12-10).
 
 Owner must confirm before publishing: every bracketed item, and the statement in item 2 about compass readings.
