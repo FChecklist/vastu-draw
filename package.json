@@ -1,0 +1,11 @@
+{
+  "name": "vastu-draw-tests",
+  "private": true,
+  "description": "Browser tests for Vastu Draw (run in CI, not in the app)",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}
