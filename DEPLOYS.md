@@ -30,10 +30,13 @@
 | 1.0.1 (6c6bcd4) | 2026-12-11 | 9427f933-54f7-4d91-a49b-e20005345c35 | e236be70-f07c-4ab3-bd84-0f7a01a1ec29 |
 | 1.0.2 (915f18b) | 2026-12-11 | 64a65102-3825-4d9e-82ea-4b0dc6892947 | 9427f933-54f7-4d91-a49b-e20005345c35 |
 | 1.0.3 (9d158d8) | 2026-12-12 | f5b33aed-ef32-4544-bf80-709e275f71b2 | 64a65102-3825-4d9e-82ea-4b0dc6892947 |
+| 1.0.4 (311d800) | 2026-12-12 | 762ae030-5256-4d3b-90cc-890e4bf848fa | f5b33aed-ef32-4544-bf80-709e275f71b2 |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
 
 1.0.1 notes: first upload cbff1470-6ed9-449b-a90c-b6129750e2e7 (same commit) published internal folders because the direct upload ignores .assetsignore; it was replaced the same day by 9427f933 with those paths removed from the upload folder. Future Pages uploads must prune excluded paths from the folder first. Live check: /docs/, /project/, /sync-relay/, /.github/ return 404; /r/* returns 404; unknown paths return 404; sync notice has no relay call on load.
+
+1.0.4 notes: sync panel erase wording only (sync.js line 172), vastu-draw PR 17. Deployed by the coordinator (Production, main, 311d800). Rollback is f5b33aed, the live 1.0.3 deployment. Live checks 12 Dec 2026: /version.json 1.0.4; / and /privacy and /terms 200.
 
 1.0.3 notes: deployed with wrangler by the coordinator (Production, main, 9d158d8). Rollback is 64a65102, the live 1.0.2 deployment. Live checks 12 Dec 2026: /version.json 1.0.3; privacy and terms 200; live privacy page matches the repo file (sha256 prefix b0996017).
 
