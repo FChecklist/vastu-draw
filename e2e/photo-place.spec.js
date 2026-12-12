@@ -12,11 +12,12 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto('/index.html');
 
-  // Draw one wall on step 2 so that the photo step has at least one place.
-  await page.evaluate(() => go(1));
+  // Place one object (a fixture from the picture row) on step 4, so the photo step has a place.
+  // An object outside any room is listed on the photo step.
+  await page.evaluate(() => go(3));
+  await page.locator('button[data-place]').first().click();
   const box = await page.locator('#board').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
-  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.evaluate(() => go(8));
 
   const first = page.locator('input[data-addphoto]').first();
