@@ -1,5 +1,10 @@
 # Version notes
 
+## 1.0.3 - 2026-12-12
+
+- Privacy notice (sync section): says exactly what the sync relay stores and sees. It stores encrypted drawing data only. It also sees a room name, photo ids, the size of each encrypted part and a device tag. It never sees the pairing code or the key. It deletes a room 7 days after its last save or delete. Owner decision DEC-P10-001 (12 Dec 2026).
+- Terms: last-updated line only.
+
 ## 1.0.2 - 2026-12-11
 
 - Privacy notice: the mobile number is removed from the grievance contact. The email contact stays (owner decision, 11 Dec 2026).
