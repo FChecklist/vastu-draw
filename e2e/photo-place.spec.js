@@ -30,8 +30,11 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   const firstId = (await photosAt())[0].id;
 
   // Add a second photo to the same place.
-  // The page can hold the same control twice (phone and laptop layouts); use the last one.
-  await page.locator(`input[data-addphoto="${key}"]`).last().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
+  // The page can hold this control more than once (one copy per layout). Only the copy inside a
+  // visible label is the one the user can click, so use that one.
+  const visibleControl = page.locator(`label:visible > input[data-addphoto="${key}"]`);
+  await expect(visibleControl, 'one visible photo control for this place').toHaveCount(1);
+  await visibleControl.setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
   // Wait until the photo list for this place has settled, then check it.
   let settled = [];
   await expect.poll(async () => {
