@@ -32,10 +32,13 @@
 | 1.0.3 (9d158d8) | 2026-12-12 | f5b33aed-ef32-4544-bf80-709e275f71b2 | 64a65102-3825-4d9e-82ea-4b0dc6892947 |
 | 1.0.4 (311d800) | 2026-12-12 | 762ae030-5256-4d3b-90cc-890e4bf848fa | f5b33aed-ef32-4544-bf80-709e275f71b2 |
 | 1.0.5 (17ca8e0) | 2026-12-12 | ff10e43c-ecaf-4110-8742-bb84cff98962 | 762ae030-5256-4d3b-90cc-890e4bf848fa |
+| 1.0.7 (4a92930) | 2026-12-12 | ee4493f1 | f92efdc1-267b-4be3-9076-90535851b9d2 |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
 
 1.0.1 notes: first upload cbff1470-6ed9-449b-a90c-b6129750e2e7 (same commit) published internal folders because the direct upload ignores .assetsignore; it was replaced the same day by 9427f933 with those paths removed from the upload folder. Future Pages uploads must prune excluded paths from the folder first. Live check: /docs/, /project/, /sync-relay/, /.github/ return 404; /r/* returns 404; unknown paths return 404; sync notice has no relay call on load.
+
+1.0.7 notes: deployed from 4a92930 (clean upload folder built from the tarball; internal paths excluded). Adds the Open-source notices header link to vendor/LICENSES.txt (CL-VDRW-026). Live 1.0.6 lacked that link: its deploy f92efdc1 was not built from tag v1.0.6 (7e0f655). Rollback f92efdc1 (1.0.6). Live checks: version.json 1.0.7; header link present (browser User-Agent); /vendor/LICENSES.txt 200; /docs/, /e2e/, /package.json 404.
 
 1.0.5 notes: object size message fixed (0 to 200 feet copy), vastu-draw PR 21. Deployed by the coordinator (Production, main, 17ca8e0). Rollback 762ae030 (1.0.4). Live checks 12 Dec 2026: /version.json 1.0.5; / and /privacy and /terms 200.
 
