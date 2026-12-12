@@ -1,4 +1,5 @@
-// Project VDRW. Version 1.0.6 (test only). Change: checklist 045, test for the photo-per-place rule.
+// Project VDRW. Version 1.0.6 (test only). Change: checklist 045, test for the one-photo-per-place rule
+// (one wall, door, window or object has one photo). Date 12 Dec 2026.
 // Why: every wall, door, window and object has one photo. Adding a second photo to the same place
 // must replace the first, not add a second one. The test checks the stored photos for one place.
 const { test, expect } = require('@playwright/test');
@@ -32,14 +33,12 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   // Add a second photo to the same place.
   // Both layouts can show the control; either one sends the file to the same place.
   await page.locator(`label:visible > input[data-addphoto="${key}"]`).first().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B, 'base64') });
-  // Wait until the photo list for this place has settled, then check it.
-  let settled = [];
+  // Wait until the stored list shows the new photo (one photo, with a different id), then check it.
   await expect.poll(async () => {
-    settled = await photosAt();
-    return settled.length;
-  }, { timeout: 10000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(1000);
-  settled = await photosAt();
+    const list = await photosAt();
+    return list.length === 1 && list[0].id !== firstId;
+  }, { timeout: 10000, message: 'the second photo replaces the first' }).toBe(true);
+  const settled = await photosAt();
   // Any error message from adding the photo fails the test with a clear reason.
   await expect(page.getByText('could not be added'), 'no error message when adding a photo').toHaveCount(0);
   expect({ count: settled.length, changed: settled.length === 1 && settled[0].id !== firstId }, 'after the second photo: one photo, and it is the new one').toEqual({ count: 1, changed: true });
