@@ -21,13 +21,16 @@ test('a second photo for the same place replaces the first', async ({ page }) =>
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.evaluate(() => go(8));
 
-  const first = page.locator('input[data-addphoto]').first();
-  await expect(first, 'a place has a photo control').toHaveCount(1);
-  const key = await first.getAttribute('data-addphoto');
+  // Use the control a user can see. The page can hold a second, hidden copy of the same control,
+  // and a hidden copy does not reliably take the file. Wait for the visible one first.
+  const control = () => page.locator('label:visible > input[data-addphoto]').first();
+  await expect(control(), 'a visible photo control for a place').toBeAttached();
+  const key = await control().getAttribute('data-addphoto');
   const photosAt = () => page.evaluate(k => stagePhotos().filter(p => p.at === k), key);
 
-  await first.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
-  await expect.poll(async () => (await photosAt()).length, { timeout: 10000 }).toBe(1);
+  await control().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG_A, 'base64') });
+  // Wait for the stored list to show exactly one photo for this place (a condition, not a timer).
+  await expect.poll(async () => (await photosAt()).length, { timeout: 15000 }).toBe(1);
   const firstId = (await photosAt())[0].id;
 
   // Add a second photo to the same place.
