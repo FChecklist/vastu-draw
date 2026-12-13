@@ -1,5 +1,10 @@
 # Version notes
 
+## 1.0.8 - 2026-12-13
+
+- Test-only release (no change to what users see). Adds the 045 photo-upload test fix from PR 43: the first upload is sent again until it is stored, because a redraw can drop the first send (checklist CL-VDRW-045).
+- Release base is the live 1.0.7 line (commit 4a92930), not main.
+
 ## 1.0.7 - 2026-12-12
 
 - Header link "Open-source notices" (vendor/LICENSES.txt) is now in the live app. It was merged in 1.0.6 notes but the live 1.0.6 page does not show it (checklist CL-VDRW-026).
