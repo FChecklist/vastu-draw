@@ -1,8 +1,9 @@
-// Project VDRW. Version 1.0.6 (test only). Change: checklist 044, regression test for the 0.13.1 fix
+// Project VDRW. Version 1.0.7 (test only). Change: checklist 044, regression test for the 0.13.1 fix
 // "the Compare screen ignores the Delete and arrow keys" (laptop layout).
 // How: a control first (Delete removes a selected object when Compare is closed), then the same key with the
 // Compare screen open must not delete anything.
 // Covers the Compare part only. The whole-building view and the other 0.13.1 items are not covered here.
+// Checklist 065 (second test below): Delete is also ignored while the Sync box is open.
 // 044 stays NO until all seven have tests.
 const { test, expect } = require('@playwright/test');
 
@@ -37,5 +38,37 @@ test('with the Compare screen open, Delete does not remove the selected object (
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Delete');
   expect(await page.evaluate(() => D.items.length), 'Delete ignored while Compare is open').toBe(1);
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('with the Sync box open, Delete does not remove the selected object (control: it works when the box is closed)', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(String(e)));
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const name = Object.keys(SPEC)[0], [l, w, colour] = SPEC[name];
+    D.items.push({ id: newId(), no: D.nextNo.o++, name, x: 10, y: 10, l, w, h: 3, rot: 0, face: null, colour, note: '' });
+    save();
+    go(3);
+    sel = { t: 'item', id: D.items[0].id };
+    draw();
+  });
+  // Control: with the Sync box closed, Delete removes the selected object.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(() => D.items.length), 'control: Delete removes the object when the Sync box is closed').toBe(0);
+
+  // Test: add one object, open the Sync box with its button, press Delete. Nothing must be removed.
+  await page.evaluate(() => {
+    const name = Object.keys(SPEC)[0], [l, w, colour] = SPEC[name];
+    D.items.push({ id: newId(), no: D.nextNo.o++, name, x: 10, y: 10, l, w, h: 3, rot: 0, face: null, colour, note: '' });
+    sel = { t: 'item', id: D.items[0].id };
+    draw();
+  });
+  await page.locator('#syncButton').click();
+  await expect(page.locator('#syncBox')).toBeVisible();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(() => D.items.length), 'Delete ignored while the Sync box is open').toBe(1);
   expect(pageErrors, 'no page errors').toEqual([]);
 });
