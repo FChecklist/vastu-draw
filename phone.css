@@ -1,8 +1,11 @@
 /* phone screen only */
 body.phone header{padding:4px 8px;gap:6px}
 body.phone header a,body.phone header span{display:none}
+/* PHONE-2: the privacy and terms links stay reachable on a phone (they were hidden with the other header links). The header may wrap onto a second line. */
+body.phone header{flex-wrap:wrap}
+body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{display:inline;font-size:12px}
 body.phone header b{font-size:13px;white-space:nowrap}
-body.phone #stepPick{flex:1;min-width:0;min-height:42px;font-weight:600}
+body.phone #stepPick{flex:1;min-width:0;min-height:42px;font-weight:600;font-size:14px}
 body.phone #roomBar{display:flex;gap:6px;overflow-x:auto;padding:5px 8px;background:#fff;border-bottom:1px solid #e3ded4;flex:none}
 body.phone #roomBar[hidden]{display:none}
 body.phone main{flex-direction:column}

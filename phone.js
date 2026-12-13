@@ -4,7 +4,7 @@
   const el = (tag, id) => { const e = document.createElement(tag); e.id = id; return e; };
   const steps = el("select", "stepPick"), roomBar = el("div", "roomBar"), handle = el("button", "handle");
   steps.setAttribute("aria-label", "Step");
-  steps.innerHTML = STEPS.map((s, i) => `<option value="${i}">Step ${i + 1} of 10 · ${s}</option>`).join("");
+  steps.innerHTML = STEPS.map((s, i) => `<option value="${i}">${i + 1}/10 ${s}</option>`).join("");
   steps.onchange = () => { steps.blur(); go(+steps.value); };
   const SIZES = [["", "▲ Bigger panel"], ["tall", "▼ Hide panel"], ["gone", "▲ Show panel"]];
   let size = 0;
