@@ -1,10 +1,18 @@
 # Version notes
 
+## 1.0.8 - 2026-12-13
+
+- Phone layout (from the OnePlus run of 13 Dec 2026, checklist rows 054 and 059):
+  - The Privacy and Terms links are visible in the phone top bar. They were hidden on phones, and no other link to the privacy page exists in the app. The top bar may wrap to a second line.
+  - The step selector shows short labels such as "8/10 Area chart" at 14 px, so the step name is not cut off.
+  - Step 8 (Area chart), while it waits for the centre and North, now says the area chart comes after them. It used to show the Directions text of step 7.
+- Test: e2e/phone-layout.spec.js at 360 by 800 pixels.
+
 ## 1.0.7 - 2026-12-12
 
 - Test-only: the photo-place test file header now says 1.0.7. No app change; the PR 43 photo-upload test fix is already on main.
 - Header link "Open-source notices" (vendor/LICENSES.txt) is now in the live app. It was merged in 1.0.6 notes but the live 1.0.6 page does not show it (checklist CL-VDRW-026).
-- Test-only changes since 1.0.6 are not in the app (no app behaviour change).
+- Test-only changes since 1.0.6 did not change app behaviour.
 
 ## 1.0.6 - 2026-12-12
 
