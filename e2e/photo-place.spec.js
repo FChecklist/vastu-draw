@@ -1,4 +1,4 @@
-// Project VDRW. Version 1.0.6 (test only). Change: checklist 045, test for the one-photo-per-place rule
+// Project VDRW. Version 1.0.7 (test only). Change: checklist 045, test for the one-photo-per-place rule
 // (one wall, door, window or object has one photo). Date 12 Dec 2026.
 // Why: every wall, door, window and object has one photo. Adding a second photo to the same place
 // must replace the first, not add a second one. The test checks the stored photos for one place.

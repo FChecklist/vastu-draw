@@ -2,6 +2,7 @@
 
 ## 1.0.7 - 2026-12-12
 
+- Test-only: the photo-place test file header now says 1.0.7. No app change; the PR 43 photo-upload test fix is already on main.
 - Header link "Open-source notices" (vendor/LICENSES.txt) is now in the live app. It was merged in 1.0.6 notes but the live 1.0.6 page does not show it (checklist CL-VDRW-026).
 - Test-only changes since 1.0.6 are not in the app (no app behaviour change).
 
