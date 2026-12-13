@@ -1,8 +1,11 @@
-// Project VDRW. Version 1.0.6 (test only). Change: checklist 054 (walk the ten drawing steps in a browser).
+// Project VDRW. Version 1.0.7 (test only). Change: checklists 054 and 063 (walk the ten drawing steps in a browser,
+// at the default size and at the laptop size 1366 by 700).
 // Why: each of the ten steps must open with no page error, and show something in the side panel.
 // This is a real browser run in CI, not a source read. It does not test each step's buttons (those are
 // covered in part by the draw, import, photo and refusal tests).
 const { test, expect } = require('@playwright/test');
+// Checklist 063: the ten steps must also open at the laptop size 1366 by 700 pixels.
+test.use({ viewport: { width: 1366, height: 700 } });
 
 test('all ten drawing steps open with no page error and show a panel', async ({ page }) => {
   const pageErrors = [];
