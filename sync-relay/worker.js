@@ -1,16 +1,40 @@
 /* Relay between a user's own phone and laptop. It stores only data already encrypted on the device,
    under a room name derived from the pairing code. A room is erased after 7 days without use.
-   Version 1.0.7 (relay hardening, 13 Dec 2026, from the audits G and H). Not deployed: the owner holds the deploy. */
+   Version 1.0.8 (relay hardening, 13 Dec 2026, from the audits G, H, M and N). Not deployed: the owner holds the deploy. */
 const PART = 1_000_000;            // one stored part is at most 1 MB
 const MAX_BLOB = 6_000_000;        // one saved item is at most 6 MB
 const MAX_ROOM = 50_000_000;       // a room holds at most 50 MB in total (was 150 MB): limits how much one room can take
 const MAX_NAMES = 1500;            // a room holds at most 1500 saved items
 const MAX_FROM = 64;               // the device tag (query value c) is cut to 64 characters
 const MAX_SOCKETS = 8;             // a room accepts at most 8 live connections
+const MAX_QUEUE = 8;               // a room holds at most 8 requests waiting their turn; more get 429
 const KEEP = 7 * 24 * 3600 * 1000; // a room is erased 7 days after its last save or delete
 // Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "content-type": "application/json" } });
+
+// The device tag (query value c) is cut to MAX_FROM characters before it is stored or sent to other devices.
+export function tagOf(url) { return (url.searchParams.get("c") || "").slice(0, MAX_FROM); }
+
+// Read a body as a stream and count the bytes as they arrive. Stops at the cap, so a chunked or lying
+// Content-Length cannot make the Worker read a huge body. Returns null when the body is over the cap.
+export async function readCapped(request, cap) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > cap) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.byteLength; }
+  return out;
+}
 
 export default {
   async fetch(request, env) {
@@ -26,12 +50,15 @@ export class Room {
   constructor(ctx) {
     this.ctx = ctx;
     this.queue = Promise.resolve();   // every request to this room waits its turn here
+    this.waiting = 0;                 // how many requests are queued or running now
   }
   // One request at a time per room. Without this, two saves could both read the same index before either writes
   // (a lost update), and a read could see half-written parts.
   run(task) {
+    if (this.waiting >= MAX_QUEUE) return Promise.resolve(json({ error: "busy" }, 429));
+    this.waiting++;
     const done = this.queue.then(task, task);
-    this.queue = done.catch(() => {});
+    this.queue = done.then(() => {}, () => {}).then(() => { this.waiting--; });   // a task that throws does not block the next one
     return done;
   }
   async index() { return (await this.ctx.storage.get("index")) || { rev: 0, names: {} }; }
@@ -40,7 +67,7 @@ export class Room {
 
   async fetch(request) {
     const url = new URL(request.url), name = url.pathname.split("/")[3] || "";
-    const from = (url.searchParams.get("c") || "").slice(0, MAX_FROM);
+    const from = tagOf(url);
     if (name === "live") {
       if (request.headers.get("upgrade") !== "websocket") return json({ error: "websocket only" }, 426);
       if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return json({ error: "too many devices" }, 429);
@@ -73,7 +100,8 @@ export class Room {
     }
     // PUT: refuse a too-big body from its declared length before reading any of it
     if ((+request.headers.get("content-length") || 0) > MAX_BLOB) return json({ error: "too large" }, 413);
-    const body = new Uint8Array(await request.arrayBuffer());
+    const body = await readCapped(request, MAX_BLOB);     // reads at most MAX_BLOB + 1 bytes, then stops
+    if (body === null) return json({ error: "too large" }, 413);
     const used = Object.entries(index.names).reduce((s, [n, e]) => s + (n === name ? 0 : e.size), 0);
     if (!body.length || body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
     /* the drawing is only replaced by someone who has seen the latest one (checked inside the room's queue) */

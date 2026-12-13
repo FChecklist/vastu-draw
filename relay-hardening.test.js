@@ -1,4 +1,4 @@
-// Project VDRW. Version 1.0.7 (relay hardening, test only). Change: audits G and H of 13 Dec 2026 on the relay.
+// Project VDRW. Version 1.0.8 (relay hardening, test only). Change: audits G and H of 13 Dec 2026 on the relay.
 // run: node --test (CI runs this with the other unit tests; no Cloudflare account or network needed)
 // Covers: one request at a time per room (no lost update), the size refusal, the method check before any change,
 // the "do not store" header, and the clean 503 when the Pages binding is missing.
@@ -6,6 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { ReadableStream } = require('node:stream/web');
 
 const ROOM = 'b'.repeat(32);       // a valid room name: 32 lower-case hex characters
 const MAX_BLOB = 6_000_000;        // must match worker.js
@@ -109,4 +110,72 @@ test('the Pages function forwards to the RELAY binding when it is present', asyn
   const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env });
   assert.equal(res.status, 200);
   assert.match(seen, /\/r\/b{32}$/);
+});
+
+// Helper: a request-like object whose declared length and real body can differ (to test the precheck and the stream cap).
+function fakeRequest(method, query, declaredLength, chunks) {
+  const headers = new Headers();
+  if (declaredLength !== undefined) headers.set('content-length', String(declaredLength));
+  const stream = new ReadableStream({ start(c) { for (const ch of chunks) c.enqueue(ch); c.close(); } });
+  return { url: `https://relay.test/r/${ROOM}/drawing${query}`, method, headers, body: stream };
+}
+
+test('a declared length over 6 MB is refused with 413 before the body is read (precheck)', async () => {
+  const worker = await loadWorker();
+  // The real body is small. Without the precheck this save would be stored, so this test fails if the precheck is removed.
+  const req = fakeRequest('PUT', '?base=0', MAX_BLOB + 1, [new Uint8Array([1, 2, 3])]);
+  const room = new worker.Room(fakeCtx());
+  const out = await room.fetch(req);
+  assert.equal(out.status, 413, 'refused from the declared length');
+  assert.equal(room.ctx.state.alarm, null, 'the refused save does not start the timer');
+});
+
+test('a chunked body over 6 MB with no declared length is refused with 413 once the count passes the cap', async () => {
+  const worker = await loadWorker();
+  const room = new worker.Room(fakeCtx());
+  const piece = new Uint8Array(1_000_000);
+  const req = fakeRequest('PUT', '?base=0', undefined, Array.from({ length: 7 }, () => piece));  // 7 MB in total
+  const out = await room.fetch(req);
+  assert.equal(out.status, 413, 'stopped by the byte counter');
+});
+
+test('a task that throws does not block the next request in the room', async () => {
+  const worker = await loadWorker();
+  const room = new worker.Room(fakeCtx());
+  await assert.rejects(room.run(() => { throw new Error('boom'); }));
+  assert.equal(await room.run(() => 1), 1, 'the next request still runs');
+});
+
+test('a room holds at most 8 waiting requests; the ninth gets 429', async () => {
+  const worker = await loadWorker();
+  const room = new worker.Room(fakeCtx());
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const held = Array.from({ length: 8 }, () => room.run(() => gate));
+  const ninth = await room.run(() => 'never');
+  assert.equal(ninth.status, 429, 'too many waiting');
+  release();
+  await Promise.all(held);
+});
+
+test('a worker without the ROOMS binding answers 503', async () => {
+  const worker = await loadWorker();
+  const res = await worker.default.fetch(new Request(`https://relay.test/r/${ROOM}/drawing`), {});
+  assert.equal(res.status, 503);
+});
+
+test('DELETE removes a saved drawing and starts the 7-day timer again', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv(worker);
+  assert.equal((await send(worker, env, 'PUT', '?base=0', new Uint8Array([5]))).status, 200);
+  assert.equal((await send(worker, env, 'DELETE')).status, 200);
+  assert.equal((await send(worker, env, 'GET')).status, 404, 'gone after delete');
+  assert.ok(env.room(ROOM).ctx.state.alarm > 0, 'the timer is set by the delete');
+});
+
+test('the device tag is cut to 64 characters', async () => {
+  const worker = await loadWorker();
+  const long = new URL('https://relay.test/r/x?c=' + 'a'.repeat(200));
+  assert.equal(worker.tagOf(long).length, 64);
+  assert.equal(worker.tagOf(new URL('https://relay.test/r/x')), '');
 });

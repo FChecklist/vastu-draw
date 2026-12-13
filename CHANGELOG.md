@@ -7,6 +7,13 @@
   - The step selector shows short labels such as "8/10 Area chart" at 14 px, so the step name is not cut off.
   - Step 8 (Area chart), while it waits for the centre and North, now says the area chart comes after them. It used to show the Directions text of step 7.
 - Test: e2e/phone-layout.spec.js at 360 by 800 pixels.
+- Relay hardening (sync is still off; the relay is not enabled in this release):
+  - Requests to one room wait their turn, so two saves of the same drawing cannot both win (a 409 tells the second device to refresh).
+  - A body over 6 MB is refused with 413, from the declared length before reading, and by a byte counter while reading (chunked bodies).
+  - Refused saves and unknown methods no longer start the 7-day timer. This matches the privacy text: a room is erased 7 days after its last save or delete.
+  - A room holds at most 8 waiting requests (429 beyond that). A room is capped at 50 MB, and the device tag at 64 characters.
+  - A missing RELAY binding or ROOMS binding answers 503 "relay not bound", not an uncaught 500.
+  - Relay answers say do not store. Total number of rooms is still unbounded in code; a Cloudflare rate-limit rule on /r/* is an owner step.
 
 ## 1.0.7 - 2026-12-12
 
