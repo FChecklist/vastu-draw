@@ -46,12 +46,13 @@ test('on an unlocked plan, arrows move the object, R turns it 45 degrees and Ctr
     draw();
   });
   await page.locator('body').click({ position: { x: 5, y: 5 } });
+  // Order matters: Ctrl+Z clears the selection, so the undo is tested last.
+  const x0 = await page.evaluate(() => D.items[0].x);
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => D.items[0].x), 'ArrowRight moves the object to the right').toBeGreaterThan(x0);
   await page.keyboard.press('r');
   expect(await page.evaluate(() => D.items[0].rot), 'R turns the object 45 degrees').toBe(45);
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => D.items[0].rot), 'Ctrl+Z undoes the turn').toBe(0);
-  const x0 = await page.evaluate(() => D.items[0].x);
-  await page.keyboard.press('ArrowRight');
-  expect(await page.evaluate(() => D.items[0].x), 'ArrowRight moves the object to the right').toBeGreaterThan(x0);
   expect(pageErrors, 'no page errors').toEqual([]);
 });
