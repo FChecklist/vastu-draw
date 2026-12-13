@@ -5,7 +5,7 @@
 - Phone layout (from the OnePlus run of 13 Dec 2026, checklist rows 054 and 059):
   - The Privacy and Terms links are visible in the phone top bar. They were hidden on phones, and no other link to the privacy page exists in the app. The top bar may wrap to a second line.
   - The step selector shows short labels such as "8/10 Area chart" at 14 px, so the step name is not cut off.
-  - Step 8 (Area chart), while it waits for the centre and North, now says the area chart comes after them. It used to show the Directions text of step 7.
+  - Step 8 (Area chart), while it waits for the centre and North, now says the area chart comes after them. It used to show the Directions text of step 7. This wording applies on all screens (phone, tablet and laptop), not only on the phone.
 - Test: e2e/phone-layout.spec.js at 360 by 800 pixels.
 - Relay hardening (sync is still off; the relay is not enabled in this release):
   - Requests to one room wait their turn, so two saves of the same drawing cannot both win (a 409 tells the second device to refresh).
