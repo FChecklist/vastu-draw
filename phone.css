@@ -6,6 +6,8 @@ body.phone header{flex-wrap:wrap}
 body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{display:inline;font-size:12px}
 body.phone header b{font-size:13px;white-space:nowrap}
 body.phone #stepPick{flex:1;min-width:0;min-height:42px;font-weight:600;font-size:14px}
+/* PHONE-3b: the step selector takes a full line in the header, so the whole step name fits (it had about 30 px beside the other header items). */
+body.phone header #stepPick{flex:1 1 100%;order:5}
 body.phone #roomBar{display:flex;gap:6px;overflow-x:auto;padding:5px 8px;background:#fff;border-bottom:1px solid #e3ded4;flex:none}
 body.phone #roomBar[hidden]{display:none}
 body.phone main{flex-direction:column}
