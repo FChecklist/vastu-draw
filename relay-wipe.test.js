@@ -1,4 +1,4 @@
-// Project VDRW. Version 1.0.7 (test only). Change: checklist 083, the relay erases a room 7 days after its last save or delete.
+// Project VDRW. Version 1.0.8 (test only). Change: checklist 083, the relay erases a room 7 days after its last save or delete.
 // run: node --test (CI runs this with the other unit tests; no Cloudflare account or network needed)
 // How: load sync-relay/worker.js and run its Room class with a fake storage and a fake clock.
 // Why: the privacy page says a room is erased 7 days after its last save or delete, and reading it does not reset that time.
