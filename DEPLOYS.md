@@ -33,12 +33,13 @@
 | 1.0.4 (311d800) | 2026-12-12 | 762ae030-5256-4d3b-90cc-890e4bf848fa | f5b33aed-ef32-4544-bf80-709e275f71b2 |
 | 1.0.5 (17ca8e0) | 2026-12-12 | ff10e43c-ecaf-4110-8742-bb84cff98962 | 762ae030-5256-4d3b-90cc-890e4bf848fa |
 | 1.0.7 (4a92930) | 2026-12-12 | ee4493f1 | f92efdc1-267b-4be3-9076-90535851b9d2 |
+| 1.0.8 (3acfc72) | 2026-12-13 | 11aa1ffc-bacb-46db-a787-fbaec4b3db0a | ee4493f1-f617-462b-89d3-38619cfd6ecf |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
 
 1.0.1 notes: first upload cbff1470-6ed9-449b-a90c-b6129750e2e7 (same commit) published internal folders because the direct upload ignores .assetsignore; it was replaced the same day by 9427f933 with those paths removed from the upload folder. Future Pages uploads must prune excluded paths from the folder first. Live check: /docs/, /project/, /sync-relay/, /.github/ return 404; /r/* returns 404; unknown paths return 404; sync notice has no relay call on load.
 
-1.0.8 (planned, not deployed): phone layout fixes (PR 49, merged as main 5f6cbc98; e2e/phone-layout.spec.js) and relay hardening (PR 50; relay code is NOT part of the app upload and the relay is not enabled; sync off). Deploy id and rollback id pending. Rollback target for 1.0.8 is ee4493f1 (live 1.0.7). The planned app upload excludes sync-relay/ and the relay function.
+1.0.8 (deployed 13 Dec 2026, app only, commit 3acfc722): phone layout fixes (PR 49) and the 1.0.8 notes in CHANGELOG. The relay function is NOT in this upload; relay and sync stay off (PR 50 is in main and not enabled). Deployment 11aa1ffc-bacb-46db-a787-fbaec4b3db0a. Rollback id ee4493f1-f617-462b-89d3-38619cfd6ecf (the live 1.0.7 deployment). Verify on live: version.json 1.0.8; /r/ 404; /e2e/, /package.json, /functions/, /sync-relay/, /docs/ 404; 11 of 11 probes; privacy and terms 200.
 
 1.0.7 notes: deployed from 4a92930 (clean upload folder built from the tarball; internal paths excluded). Adds the Open-source notices header link to vendor/LICENSES.txt (CL-VDRW-026). Live 1.0.6 lacked that link: its deploy f92efdc1 was not built from tag v1.0.6 (7e0f655). Rollback f92efdc1 (1.0.6). Live checks: version.json 1.0.7; header link present (browser User-Agent); /vendor/LICENSES.txt 200; /docs/, /e2e/, /package.json 404.
 
