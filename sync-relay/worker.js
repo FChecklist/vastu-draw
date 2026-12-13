@@ -8,6 +8,7 @@ const MAX_NAMES = 1500;            // a room holds at most 1500 saved items
 const MAX_FROM = 64;               // the device tag (query value c) is cut to 64 characters
 const MAX_SOCKETS = 8;             // a room accepts at most 8 live connections
 const MAX_QUEUE = 8;               // a room holds at most 8 requests waiting their turn; more get 429
+const BODY_MS = 15000;             // a save body must finish arriving within 15 seconds; a stalled upload is cut off (408)
 const KEEP = 7 * 24 * 3600 * 1000; // a room is erased 7 days after its last save or delete
 // Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
@@ -18,18 +19,24 @@ export function tagOf(url) { return (url.searchParams.get("c") || "").slice(0, M
 
 // Read a body as a stream and count the bytes as they arrive. Stops at the cap, so a chunked or lying
 // Content-Length cannot make the Worker read a huge body. Returns null when the body is over the cap.
-export async function readCapped(request, cap) {
+export async function readCapped(request, cap, ms = BODY_MS) {
   if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
   const chunks = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > cap) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
-    chunks.push(value);
-  }
+  let timer;
+  const stalled = new Promise(r => { timer = setTimeout(() => r("timeout"), ms); });
+  try {
+    for (;;) {
+      const next = await Promise.race([reader.read(), stalled]);
+      if (next === "timeout") { try { await reader.cancel(); } catch { /* already closed */ } return "timeout"; }
+      const { done, value } = next;
+      if (done) break;
+      total += value.byteLength;
+      if (total > cap) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
+      chunks.push(value);
+    }
+  } finally { clearTimeout(timer); }
   const out = new Uint8Array(total);
   let at = 0;
   for (const c of chunks) { out.set(c, at); at += c.byteLength; }
@@ -69,6 +76,7 @@ export class Room {
     const url = new URL(request.url), name = url.pathname.split("/")[3] || "";
     const from = tagOf(url);
     if (name === "live") {
+      if (request.method !== "GET") return json({ error: "not allowed" }, 405);    // the live channel is opened with GET only
       if (request.headers.get("upgrade") !== "websocket") return json({ error: "websocket only" }, 426);
       if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return json({ error: "too many devices" }, 429);
       const [client, server] = Object.values(new WebSocketPair());
@@ -93,26 +101,30 @@ export class Room {
       return new Response(new Blob(parts), { headers: { ...CORS, "content-type": "application/octet-stream" } });
     }
     if (request.method === "DELETE") {
-      await this.ctx.storage.setAlarm(Date.now() + KEEP);    // the room's 7 days start again only for a real change
+      if (!entry) return json({ ok: true });               // deleting what is not there changes nothing and does not restart the 7 days
       await this.drop(name, entry); delete index.names[name];
-      await this.ctx.storage.put("index", index); this.tell(from);
+      await this.ctx.storage.put("index", index);
+      await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the change is stored
+      this.tell(from);
       return json({ ok: true });
     }
     // PUT: refuse a too-big body from its declared length before reading any of it
     if ((+request.headers.get("content-length") || 0) > MAX_BLOB) return json({ error: "too large" }, 413);
     const body = await readCapped(request, MAX_BLOB);     // reads at most MAX_BLOB + 1 bytes, then stops
+    if (body === "timeout") return json({ error: "upload too slow" }, 408);
     if (body === null) return json({ error: "too large" }, 413);
     const used = Object.entries(index.names).reduce((s, [n, e]) => s + (n === name ? 0 : e.size), 0);
     if (!body.length || body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
     /* the drawing is only replaced by someone who has seen the latest one (checked inside the room's queue) */
     if (name === "drawing" && +url.searchParams.get("base") !== index.rev) return json({ rev: index.rev }, 409);
-    await this.ctx.storage.setAlarm(Date.now() + KEEP);      // accepted saves only
     await this.drop(name, entry);
     const parts = Math.ceil(body.length / PART);
     for (let i = 0; i < parts; i++) await this.ctx.storage.put(`${name}#${i}`, body.slice(i * PART, (i + 1) * PART));
     index.names[name] = { parts, size: body.length };
     if (name === "drawing") index.rev++;
-    await this.ctx.storage.put("index", index); this.tell(from);
+    await this.ctx.storage.put("index", index);
+    await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the save is stored (accepted saves only)
+    this.tell(from);
     return json({ rev: index.rev });
   }
   async alarm() { await this.ctx.storage.deleteAll(); }

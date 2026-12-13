@@ -179,3 +179,46 @@ test('the device tag is cut to 64 characters', async () => {
   assert.equal(worker.tagOf(long).length, 64);
   assert.equal(worker.tagOf(new URL('https://relay.test/r/x')), '');
 });
+
+test('a stalled upload is cut off: readCapped returns "timeout" instead of holding the room', async () => {
+  const worker = await loadWorker();
+  const stalled = new ReadableStream({ start() { /* never sends anything */ } });
+  const out = await worker.readCapped({ body: stalled }, 1000, 50);
+  assert.equal(out, 'timeout');
+});
+
+test('a PUT whose body stalls answers 408 and stores nothing', async () => {
+  const worker = await loadWorker();
+  const room = new worker.Room(fakeCtx());
+  const stalled = new ReadableStream({ start() { /* never sends anything */ } });
+  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: stalled };
+  const res = await room.fetch(req);
+  assert.equal(res.status, 408);
+  assert.equal(room.ctx.state.alarm, null);
+});
+
+test('the live channel refuses a method other than GET with 405', async () => {
+  const worker = await loadWorker();
+  const room = new worker.Room(fakeCtx());
+  const req = { url: `https://relay.test/r/${ROOM}/live`, method: 'POST', headers: new Headers({ upgrade: 'websocket' }) };
+  assert.equal((await room.fetch(req)).status, 405);
+});
+
+test('deleting an item that is not there does not restart the 7-day timer', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv(worker);
+  assert.equal((await send(worker, env, 'DELETE', '', undefined, 'p-missing1')).status, 200);
+  const room = env.room(ROOM);
+  assert.ok(room === undefined || room.ctx.state.alarm === null, 'no timer started by a delete of nothing');
+});
+
+test('the 7-day timer is set only after the index is stored (a failed index write leaves no new timer)', async () => {
+  const worker = await loadWorker();
+  const ctx = fakeCtx();
+  const realPut = ctx.storage.put;
+  ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return realPut(key, value); };
+  const room = new worker.Room(ctx);
+  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.close(); } }) };
+  await assert.rejects(room.fetch(req));
+  assert.equal(ctx.state.alarm, null, 'the timer is not started when the save did not complete');
+});
