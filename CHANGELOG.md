@@ -3,7 +3,7 @@
 ## 1.0.8 - 2026-12-13
 
 - Test-only release (no change to what users see). Adds the 045 photo-upload test fix from PR 43: the first upload is sent again until it is stored, because a redraw can drop the first send (checklist CL-VDRW-045).
-- Release base is the live 1.0.7 line (commit 4a92930), not main.
+- Built on main (074c18d), which already contains the live 1.0.7 code (commit 4a92930). No other change.
 
 ## 1.0.7 - 2026-12-12
 
