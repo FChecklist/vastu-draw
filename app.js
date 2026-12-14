@@ -385,7 +385,8 @@ async function openFile(f){
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced, and its stored photos will be deleted. Undo brings the drawing back but not its photos. Download it first to keep everything."))return;
  const before=snapshot();
- D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[before];future=[];save();draw();toast("Drawing opened")}
+ D=normalize(x.drawing);centreNotice=false;past=[before];future=[];/* the undo step is in place before the slow photo work below */
+ await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
