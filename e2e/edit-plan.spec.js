@@ -64,7 +64,7 @@ test('a door slides along its wall, stays inside its ends, and a small wiggle is
   const start = await page.evaluate(id => E.openingPoint(P(), D.openings.find(o => o.id === id)), door.id);
   await pointerDrag(page, 'mouse', await screenOf(page, start), await screenOf(page, end), 12);
   const last = await page.evaluate(id => D.openings.find(o => o.id === id).t, door.id);
-  expect(last).toBeLessThanOrEqual(0.98); expect(last).toBeGreaterThanOrEqual(0.02);
+  expect(last).toBe(0.98); // exactly at the end limit
 });
 
 test('an item can be moved on step 2 (Trace walls) with Edit plan on, and deleted with the Delete button', async ({ page }) => {
@@ -158,7 +158,9 @@ const wallPoint = (page, i, f) => page.evaluate(([i, f]) => { const w = P().wall
 const lockIt = page => page.evaluate(() => { switchStage('suggested'); switchStage('before'); });
 
 test('under Before protection a mouse drag with the Wall tool adds no wall, and the main-door switch does nothing', async ({ page }) => {
-  await loadGolden(page); await lockIt(page);
+  await loadGolden(page);
+  await page.evaluate(() => { D.openings.forEach(o => { o.main = false; }); }); // the fixture door starts as main; make it not main so the test can see a change
+  await lockIt(page);
   await page.evaluate(() => go(1));
   const n = await page.evaluate(() => P().walls.length);
   const box = await page.locator('#board').boundingBox();
@@ -166,10 +168,10 @@ test('under Before protection a mouse drag with the Wall tool adds no wall, and 
   expect(await page.evaluate(() => P().walls.length)).toBe(n);
   expect(await page.evaluate(() => start)).toBeNull();
   await page.evaluate(() => { go(2); const d = D.openings.find(x => x.type === 'door'); sel = { t: 'op', id: d.id }; draw(); });
-  const mains = await page.evaluate(() => JSON.stringify(D.openings.map(o => o.main)));
-  await page.evaluate(() => { const o = D.openings.find(x => x.type === 'window'); o.main = false; });
+  expect(await page.evaluate(() => D.openings.some(o => o.main))).toBe(false);
   await page.locator('#side button[data-main]').click();
-  expect(await page.evaluate(() => JSON.stringify(D.openings.map(o => o.main)))).toBe(mains);
+  expect(await page.evaluate(() => D.openings.some(o => o.main)), 'the main-door switch did nothing').toBe(false);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
 });
 
 test('without protection a mouse drag with the Wall tool still draws (the only guard is the lock)', async ({ page }) => {
@@ -210,8 +212,9 @@ test('Escape cancels a drag in progress and the plan is back as it was', async (
     const f = (t, a, b) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: a, clientY: b, bubbles: true }));
     f('pointerdown', x, y); f('pointermove', x, y + 30); f('pointermove', x, y + 60);
   }, [from.x, from.y]);
-  await page.waitForFunction(() => true);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); // let the throttled redraw run
   await page.keyboard.press('Escape');
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
 });
 
@@ -266,4 +269,107 @@ test('saving the About form without a date does not store one', async ({ page })
   await page.locator('#aboutBox input[data-info="client"]').fill('Asha Test');
   await page.locator('#aboutBox button[data-about="save"]').click();
   expect(await page.evaluate(() => D.info.date || '')).toBe('');
+});
+
+// ---- added after the second audit of PR 52 ----
+const raf2 = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+const rawDrag = (page, pts, end) => page.evaluate(([pts, end]) => {
+  const f = (t, p) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: p.x, clientY: p.y, bubbles: true }));
+  f('pointerdown', pts[0]); pts.slice(1).forEach(p => f('pointermove', p)); if (end) f(end, pts[pts.length - 1]);
+}, [pts, end]);
+
+test('Done ends a wall chain: tap, Done, tap does not draw a wall; Finish wall does the same', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => go(3));
+  await page.locator('#tools button[data-edit]').click(); await page.locator('#tools button[data-etool="wall"]').click();
+  const box = await page.locator('#board').boundingBox();
+  const a = { x: box.x + box.width * .3, y: box.y + box.height * .4 }, b = { x: box.x + box.width * .6, y: box.y + box.height * .4 };
+  await page.mouse.click(a.x, a.y);
+  expect(await page.evaluate(() => !!start)).toBe(true);
+  await page.locator('#side button[data-done]').click();
+  expect(await page.evaluate(() => start)).toBeNull();
+  await page.mouse.click(b.x, b.y);
+  expect(await page.evaluate(() => P().walls.length), 'the second tap starts a new wall, it does not finish the old one').toBe(0);
+  await page.locator('#side button[data-finish]').click();
+  expect(await page.evaluate(() => start)).toBeNull();
+});
+
+test('laptop keys on a selected wall and door: arrows move, Shift moves more, Delete removes', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const w = await page.evaluate(() => { const w = P().walls[0]; return { id: w.id, y: E.node(P(), w.a).y }; });
+  await page.evaluate(id => { sel = { t: 'wall', id }; draw(); }, w.id);
+  await page.keyboard.press('ArrowDown');
+  const y1 = await page.evaluate(id => E.node(P(), P().walls.find(x => x.id === id).a).y, w.id);
+  expect(y1).toBeCloseTo(w.y + 5, 5); // 0.25 ft at 20 per ft
+  await page.keyboard.press('Shift+ArrowDown');
+  expect(await page.evaluate(id => E.node(P(), P().walls.find(x => x.id === id).a).y, w.id)).toBeCloseTo(w.y + 25, 5);
+  const d = await page.evaluate(() => { const o = D.openings.find(x => x.type === 'door'); sel = { t: 'op', id: o.id }; draw(); return { id: o.id, t: o.t }; });
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).toBeCloseTo(d.t + 0.01, 5);
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(id => D.openings.some(o => o.id === id), d.id)).toBe(false);
+  await page.evaluate(id => { sel = { t: 'wall', id }; draw(); }, w.id);
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(id => P().walls.some(x => x.id === id), w.id)).toBe(false);
+});
+
+test('the 8 pixel threshold: 7 px does not move an item, 9 px does', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const it = await page.evaluate(() => ({ x: D.items[0].x, id: D.items[0].id, y: D.items[0].y }));
+  const from = await screenOf(page, it);
+  await pointerDrag(page, 'mouse', from, { x: from.x + 7, y: from.y }, 1);
+  expect(await page.evaluate(id => D.items.find(i => i.id === id).x, it.id)).toBe(it.x);
+  await pointerDrag(page, 'mouse', from, { x: from.x + 9, y: from.y }, 1);
+  expect(await page.evaluate(id => D.items.find(i => i.id === id).x, it.id)).toBeGreaterThan(it.x);
+});
+
+test('an upright wall moves only left or right', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const w = await page.evaluate(() => { const w = P().walls.find(x => { const a = E.node(P(), x.a), b = E.node(P(), x.b); return a.x === b.x && !D.openings.some(o => o.wall === x.id); }); const a = E.node(P(), w.a), b = E.node(P(), w.b); return { id: w.id, ax: a.x, ay: a.y, p: { x: a.x, y: (a.y + b.y) / 2 } }; });
+  const from = await screenOf(page, w.p);
+  await pointerDrag(page, 'mouse', from, { x: from.x + 30, y: from.y + 40 });
+  const now = await page.evaluate(id => { const a = E.node(P(), P().walls.find(x => x.id === id).a); return { x: a.x, y: a.y }; }, w.id);
+  expect(now.y).toBe(w.ay); expect(now.x).toBeGreaterThan(w.ax);
+});
+
+test('pointercancel puts the plan back; Escape during a door drag puts the door back', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  const from = await screenOf(page, await wallPoint(page, 0, .25));
+  await rawDrag(page, [from, { x: from.x, y: from.y + 30 }, { x: from.x, y: from.y + 60 }], 'pointercancel');
+  await raf2(page);
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+  const d = await page.evaluate(() => { const o = D.openings.find(x => x.type === 'door'); return { id: o.id, t: o.t, q: E.openingPoint(P(), o) }; });
+  const q = await screenOf(page, d.q);
+  await rawDrag(page, [q, { x: q.x + 20, y: q.y }, { x: q.x + 50, y: q.y }]);
+  await raf2(page);
+  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).not.toBe(d.t);
+  await page.keyboard.press('Escape'); await raf2(page);
+  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).toBe(d.t);
+});
+
+test('the Undo button in the edit bar undoes an edit; deleting a window and a door works', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const n = await page.evaluate(() => D.openings.length);
+  await page.evaluate(() => { const o = D.openings.find(x => x.type === 'window'); sel = { t: 'op', id: o.id }; draw(); });
+  await page.locator('#tools button[data-edel]').click();
+  expect(await page.evaluate(() => D.openings.filter(o => o.type === 'window').length)).toBe(0);
+  await page.locator('#tools button[data-eundo]').click();
+  expect(await page.evaluate(() => D.openings.length)).toBe(n);
+  await page.evaluate(() => { const o = D.openings.find(x => x.type === 'door'); sel = { t: 'op', id: o.id }; draw(); });
+  await page.locator('#tools button[data-edel]').click();
+  expect(await page.evaluate(() => D.openings.filter(o => o.type === 'door').length)).toBe(0);
+});
+
+test('the real Download button writes a file that opens again with the same plan and About details', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { D.info.date = '2026-03-15'; go(9); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8');
+  const back = await page.evaluate(async t => { const before = JSON.stringify(P()); D = fresh(); await openFile({ text: async () => t }); return { same: JSON.stringify(P()) === before, date: D.info.date, client: D.info.client }; }, text);
+  expect(back).toEqual({ same: true, date: '2026-03-15', client: 'Test Client' });
 });

@@ -248,7 +248,9 @@
   function slideOpening(p, o, q, tol = 10) {
     const cur = p.walls.find(w => w.id === o.wall), n = nearestWall(p, q);
     let wall = cur;
-    if (n && (!cur || (n.wall.id !== cur.id && n.d <= tol * 2))) wall = n.wall;
+    /* "clearly nearer": near the new wall (within 2 x tol) and at least half a tol nearer than the wall it is on now */
+    const dCur = cur ? dist(onSegment(q, node(p, cur.a), node(p, cur.b)), q) : Infinity;
+    if (n && (!cur || (n.wall.id !== cur.id && n.d <= tol * 2 && n.d + tol / 2 < dCur))) wall = n.wall;
     if (!wall) return false;
     let t = Math.min(0.98, Math.max(0.02, onSegment(q, node(p, wall.a), node(p, wall.b)).t));
     if (Math.abs(t - 0.5) <= 0.03) t = 0.5;

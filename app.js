@@ -349,7 +349,7 @@ document.addEventListener("click",async e=>{
  else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
- else if("done" in d){sel=null;draw()}
+ else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
  else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
@@ -393,6 +393,8 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes must be more than 0 and up to 200 feet")})}
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
+/* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save()});addEventListener("pagehide",save);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
 function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}

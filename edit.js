@@ -6,7 +6,7 @@
    while the Edit plan switch is on. This file adds things; it does not replace the old step tools. Loaded after compare.js,
    because it uses locked() (the "Before is protected" rule). */
 
-const EDIT_HINT = "Edit plan is on: drag a wall, door, window or item to move it. Tap to select it, then use Delete. Tap Done when finished.";
+const EDIT_HINT = "Edit plan is on: drag a wall, door, window or item to move it. Tap to select it, then use Delete. Tap Done or Finish wall when finished.";
 const EDIT_TOOLS = [["move", "☝ Select / move"], ["wall", "✎ Wall (tap, tap)"], ["door", "🚪 Door"], ["window", "▦ Window"]];
 const BEFORE_MSG = "Before is protected. Choose Suggested.";
 
@@ -34,6 +34,7 @@ function editPanel() {
   if (w) what = `Selected: wall ${wallNo(w.id)}. Drag it to move it. Drag a round end to move one corner.`;
   if (op) { what = `Selected: ${label(op)} (${op.type}). Drag it along the wall.`; if (op.type === "door") extra = `<button data-main class="${op.main ? "sel" : ""}">Main door</button>`; }
   if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
+  if (start) extra += `<button data-finish class="primary">Finish wall</button>`;
   return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel ? "" : "disabled"}>🗑 Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
 }
 
@@ -143,7 +144,9 @@ function editNudge(dir, big) {
   if (sel?.t === "wall") {
     const w = P().walls.find(x => x.id === sel.id); if (!w) return;
     const a = E.node(P(), w.a), b = E.node(P(), w.b), by = D.perFt * (big ? 1 : .25);
+    const b4 = snapshot();
     change(() => E.moveWall(P(), w.id, { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } }, dir[0] * by, dir[1] * by));
+    editCheck({ edit: "wall", before: b4 }); /* same crossing warning as a drag */
   } else if (sel?.t === "op") {
     const o = D.openings.find(x => x.id === sel.id); if (!o) return;
     change(() => { o.t = Math.min(.98, Math.max(.02, o.t + (dir[0] + dir[1]) * (big ? .05 : .01))); });
@@ -168,6 +171,7 @@ document.addEventListener("click", e => {
     editing = !editing; etool = "move"; start = hover = placing = null;
     draw(); if (stepNo === 5 || stepNo === 7) fit(); /* the chakra and chart steps switch to the flat plan: fit it */
   } else if (d.etool) { etool = d.etool; start = hover = placing = null; draw(); }
+  else if ("finish" in d) { start = hover = null; draw(); }
   else if ("edel" in d) editDelete();
   else if ("eundo" in d) travel(past, future);
   else if (d.cn === "confirm") { centreNotice = false; change(() => { D.confirmed = true; }); }

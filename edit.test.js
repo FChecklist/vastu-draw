@@ -61,3 +61,17 @@ test('a plan saved by 1.0.8: same centre and zone shares as recorded from 1.0.8'
   assert.deepEqual(c, g.c);
   assert.deepEqual(E.shares(r, c, d.north, skip), g.a);
 });
+
+test('moveWall: an upright wall moves only left or right', () => {
+  const p = square(), w = p.walls[1], a = E.node(p, w.a), b = E.node(p, w.b), start = { a: { ...a }, b: { ...b } };
+  assert.equal(a.x, b.x);
+  E.moveWall(p, w.id, start, 30, 40);
+  assert.equal(a.y, start.a.y); assert.equal(b.y, start.b.y); assert.equal(a.x, start.a.x + 30);
+});
+test('slideOpening: jumps to another wall only when clearly nearer than the wall it is on', () => {
+  const p = square(), top = p.walls[0], o = { wall: top.id, t: 0.9 };
+  /* the point (395, 6) is 6 from the top wall and 5 from the right wall: nearer, but not clearly (margin is tol/2 = 5) */
+  E.slideOpening(p, o, P(395, 6), 10); assert.equal(o.wall, top.id);
+  /* (399, 40) is 40 from the top wall and 1 from the right wall, within 2 x tol: it moves */
+  E.slideOpening(p, o, P(399, 15), 10); assert.notEqual(o.wall, top.id);
+});

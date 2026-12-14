@@ -48,5 +48,5 @@ document.addEventListener("click", e => {
   const a = t.dataset.about;
   if (a === "open") openAbout(false); else if (a === "save") closeAbout(true); else if (a === "skip") closeAbout(false);
 });
-/* Escape closes the sheet without saving more (what was typed is already kept) */
+/* Escape closes the sheet like Skip (what was typed is already kept, because typing saves at once) */
 addEventListener("keydown", e => { if (e.key === "Escape" && aboutBox && !aboutBox.hidden) closeAbout(false); });
