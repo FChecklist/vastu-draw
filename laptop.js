@@ -28,7 +28,7 @@
     if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) { e.preventDefault(); if (key === "y" || e.shiftKey) travel(future, past); else travel(past, future); return; }
     /* VDRW 1.1.0: with Edit plan on, the keys work on every step, and on a selected wall or door/window too */
     const it = (stepNo === 3 || editing) && sel?.t === "item" && D.items.find(x => x.id === sel.id);
-    if (editing && (sel?.t === "wall" || sel?.t === "op") && !e.ctrlKey && !e.metaKey) {
+    if (editing && (sel?.t === "wall" || sel?.t === "op" || sel?.t === "node") && !e.ctrlKey && !e.metaKey) {
       const dir = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
       if (dir) { e.preventDefault(); editNudge(dir, e.shiftKey); return; }
       if (key === "delete" || key === "backspace") { e.preventDefault(); editDelete(); return; }

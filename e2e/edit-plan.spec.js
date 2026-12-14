@@ -500,3 +500,45 @@ test('hiding the page in the middle of a drag keeps the plan as it was before th
   const saved = await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return JSON.stringify(JSON.parse(localStorage.getItem(KEY)).plan); });
   expect(saved).toBe(snap);
 });
+
+// ---- owner-confirmed items (coordinator recommendations O3, O6, O8, and the Edit bar tools) ----
+test('corner dots show on step 3 (Rooms and openings) without Edit plan, as the design asks', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(2));
+  expect(await page.evaluate(() => editing)).toBe(false);
+  const dots = await page.evaluate(() => (document.querySelector('#board').innerHTML.match(/fill="#0e7c6e"/g) || []).length);
+  expect(dots).toBeGreaterThanOrEqual(await page.evaluate(() => P().nodes.length));
+});
+
+test('a corner can be selected by a tap and nudged with the arrow keys; Delete leaves it; protected under Before', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const n = await page.evaluate(() => ({ id: P().nodes[0].id, x: P().nodes[0].x, y: P().nodes[0].y }));
+  const at = await screenOf(page, n);
+  await page.mouse.click(at.x, at.y);
+  expect(await page.evaluate(() => sel)).toEqual({ t: 'node', id: n.id });
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(id => E.node(P(), id).x, n.id)).toBeCloseTo(n.x + 5, 5);
+  const count = await page.evaluate(() => P().nodes.length);
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(() => P().nodes.length)).toBe(count);
+  await lockIt(page);
+  await page.evaluate(id => { sel = { t: 'node', id }; draw(); }, n.id);
+  const x1 = await page.evaluate(id => E.node(P(), id).x, n.id);
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(id => E.node(P(), id).x, n.id)).toBe(x1);
+});
+
+test('Upload stays in the tool bar on the Trace walls step while Edit plan is on', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => go(1));
+  await page.locator('#tools button[data-edit]').click();
+  await expect(page.locator('#tools input[data-upload]')).toHaveCount(1);
+});
+
+test('a plan read from a picture does not replace a protected Before', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.plan.nodes.forEach(n => { n.x += 300; }); loadDrawing(d); });
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
+});

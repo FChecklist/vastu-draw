@@ -144,7 +144,7 @@ function draw(){
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
   body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3||editing,paint:stepNo===8});
-  if(stepNo===1||editing)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${((tool==="move"&&stepNo===1)||editing?8:4)*k}" fill="#0e7c6e"/>`);
+  if(stepNo===1||stepNo===2||editing)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${((tool==="move"&&stepNo===1)||editing?8:4)*k}" fill="#0e7c6e"/>`);
   if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
   if(stepNo===8){const f=rooms()[openRoom];if(f)body+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="#c8650a" fill-opacity=".12" stroke="#c8650a" stroke-width="${4*k}"/>`}
   if(editing&&typeof editHandles==="function")body+=editHandles(k);
@@ -407,7 +407,7 @@ const flush=()=>{if(drag&&press?.moved){try{localStorage.setItem(KEY,drag.before
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
-function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+function loadDrawing(data){if(typeof wallsLocked==="function"&&wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
 go(0);

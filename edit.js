@@ -24,24 +24,28 @@ function editBar(stepTools) {
   if (!editing) return sw + stepTools;
   const tools = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`).join("");
   const add = `<select data-eadd aria-label="Add an item"><option value="">＋ Add item…</option>${Object.entries(ITEMS).map(([g, list]) => `<optgroup label="${esc(g)}">${Object.keys(list).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`;
-  return sw + tools + add + `<button data-edel>🗑 Delete</button><button data-eundo>↶ Undo</button>`;
+  const keep = stepNo === 1 ? `<label class="btn">⬆ Upload<input data-upload type="file" hidden></label>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
+  return sw + tools + add + `<button data-edel>🗑 Delete</button><button data-eundo>↶ Undo</button>` + keep;
 }
 /* what is selected, and what can be done with it (shown at the top of the side panel) */
 function editPanel() {
   if (!editing) return "";
   const w = sel?.t === "wall" && P().walls.find(x => x.id === sel.id), op = sel?.t === "op" && D.openings.find(o => o.id === sel.id), it = sel?.t === "item" && D.items.find(x => x.id === sel.id);
   let what = "Nothing selected. Tap a wall, door, window or item.", extra = "";
+  const nd = sel?.t === "node" && P().nodes.find(n => n.id === sel.id);
+  if (nd) what = `Selected: corner C${P().nodes.indexOf(nd) + 1}. Drag it, or use the arrow keys on a laptop.`;
   if (w) what = `Selected: wall ${wallNo(w.id)}. Drag it to move it. Drag a round end to move one corner.`;
   if (op) { what = `Selected: ${label(op)} (${op.type}). Drag it along the wall.`; if (op.type === "door") extra = `<button data-main class="${op.main ? "sel" : ""}">Main door</button>`; }
   if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
   if (start) extra += `<button data-finish class="primary">Finish wall</button>`;
-  return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel ? "" : "disabled"}>🗑 Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
+  return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel && sel.t !== "node" ? "" : "disabled"}>🗑 Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
 }
 
 /* ---- handles: round dots on the selected thing, so it is clear what a drag will move ---- */
 function editHandles(k) {
   let s = "";
   const dotAt = (q, r) => `<circle cx="${q.x}" cy="${q.y}" r="${r * k}" fill="#c8650a" stroke="#fff" stroke-width="${2 * k}"/>`;
+  if (sel?.t === "node") { const n = P().nodes.find(x => x.id === sel.id); if (n) s += dotAt(n, 10); }
   if (sel?.t === "wall") { const w = P().walls.find(x => x.id === sel.id); if (w) s += dotAt(E.node(P(), w.a), 10) + dotAt(E.node(P(), w.b), 10); }
   if (sel?.t === "op") { const q = (o => o && E.openingPoint(P(), o))(D.openings.find(o => o.id === sel.id)); if (q) s += dotAt(q, 11); }
   if (sel?.t === "item") {
@@ -75,8 +79,8 @@ function editTap(p) {
     return;
   }
   /* select: the top thing wins (door/window, then item, then wall) */
-  const op = openingAt(p), it = !op && itemAt(p), w = !op && !it && wallAt(p);
-  sel = op ? { t: "op", id: op.id } : it ? { t: "item", id: it.id } : w ? { t: "wall", id: w.wall.id } : null;
+  const op = openingAt(p), it = !op && itemAt(p), nd = !op && !it && nearestNode(p, reachPlan(1.5)), w = !op && !it && !nd && wallAt(p);
+  sel = op ? { t: "op", id: op.id } : it ? { t: "item", id: it.id } : nd ? { t: "node", id: nd.id } : w ? { t: "wall", id: w.wall.id } : null;
 }
 
 /* ---- the start of a drag: what is under the finger? Order: end of the selected wall, door/window, item, corner, wall ---- */
@@ -137,7 +141,7 @@ function editCheck(drag) {
 
 /* ---- delete and nudge ---- */
 function editDelete() {
-  if (!sel) return;
+  if (!sel || sel.t === "node") return; /* a corner is moved, not deleted */
   if (sel.t === "item") { if (locked()) { toast(BEFORE_MSG); return; } const id = sel.id; change(() => { D.items = D.items.filter(x => x.id !== id); sel = null; }); return; }
   if (wallsLocked()) return;
   if (sel.t === "wall") {
@@ -150,7 +154,12 @@ function editDelete() {
 /* arrow keys on a selected wall (0.25 ft, Shift 1 ft) or door/window (1 %, Shift 5 %): see laptop.js */
 function editNudge(dir, big) {
   if (wallsLocked()) return;
-  if (sel?.t === "wall") {
+  if (sel?.t === "node") {
+    const n = P().nodes.find(x => x.id === sel.id); if (!n) return;
+    const by = D.perFt * (big ? 1 : .25), b4 = snapshot();
+    change(() => E.moveNode(P(), n.id, { x: n.x + dir[0] * by, y: n.y + dir[1] * by }));
+    editCheck({ node: n.id, before: b4 });
+  } else if (sel?.t === "wall") {
     const w = P().walls.find(x => x.id === sel.id); if (!w) return;
     const a = E.node(P(), w.a), b = E.node(P(), w.b), by = D.perFt * (big ? 1 : .25);
     const b4 = snapshot();
