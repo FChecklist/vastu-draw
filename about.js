@@ -25,10 +25,10 @@ const aboutForm = () => field("client", "Client name") + field("house", "House /
   aboutDate() + field("expert", "Astrologer / Vastu expert");
 
 const aboutBox = document.querySelector("#aboutBox");
-let aboutOpener = null; /* where the focus goes back to when the sheet closes */
+let aboutOpenerId = "", aboutOpener = null; /* where the focus goes back to when the sheet closes */
 function openAbout(first) {
   if (!aboutBox) return;
-  aboutOpener = document.activeElement;
+  aboutOpener = document.activeElement; aboutOpenerId = aboutOpener?.id || "";
   aboutBox.innerHTML = `<div role="dialog" aria-modal="true" aria-label="About this plan"><h3>About this plan</h3>
     <p>${first ? "Before you draw: " : ""}these details go at the top of the report. They stay on this device and are not sent anywhere.</p>
     ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Close (what you typed is kept)</button></div></div>`;
@@ -38,8 +38,10 @@ function openAbout(first) {
 function closeAbout(save_) {
   if (save_) { save(); toast("Details saved"); } /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
-  if (aboutOpener && aboutOpener.isConnected) aboutOpener.focus(); /* back to the button that opened it (or the page start) */
-  aboutOpener = null;
+  /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
+  const back = (aboutOpener && aboutOpener.isConnected && aboutOpener) || (aboutOpenerId && document.getElementById(aboutOpenerId)) || document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn");
+  back?.focus();
+  aboutOpener = null; aboutOpenerId = "";
 }
 /* on the Report step: remind when the header would be empty */
 function aboutBanner() {

@@ -49,6 +49,7 @@ function safeMerge(id,apart=[]){const t=reachPlan(1),c=JSON.parse(JSON.stringify
 const shape=p=>JSON.stringify([p.nodes,p.walls]);
 function planChanged(old){
  if(JSON.stringify(old.plan)===JSON.stringify(D.plan))return;
+ centreNotice=false;/* an older note never survives a new edit */
  const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
@@ -181,7 +182,8 @@ function chrome_(r,c){
  if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
  /* VDRW 1.1.0: the Edit plan switch sits first on every step; while it is on, its own tools replace the step tools */
  if(typeof editBar==="function")t=editBar(t);
- bar.innerHTML=t;bar.style.display=t?"flex":"none";
+ const af=document.activeElement,keep=af&&bar.contains(af)?(af.dataset.edit!==undefined?"[data-edit]":af.dataset.etool?`[data-etool="${af.dataset.etool}"]`:af.dataset.pickfile!==undefined?"[data-pickfile]":null):null;/* keep keyboard focus on the same control */
+ bar.innerHTML=t;bar.style.display=t?"flex":"none";if(keep)bar.querySelector(keep)?.focus();
  nav.scrollLeft=navX;bar.scrollLeft=barX;
  if(shownStep!==stepNo){shownStep=stepNo;nav.querySelector(".sel").scrollIntoView({block:"nearest",inline:"center"});$("#side").scrollTop=0}
  $("#hint").textContent=editing&&typeof EDIT_HINT!=="undefined"?EDIT_HINT:HINTS[stepNo];
@@ -358,7 +360,7 @@ document.addEventListener("click",async e=>{
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
  else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
- else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
+ else if("confirm" in d){centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
@@ -379,7 +381,9 @@ async function openFile(f){
  /* VDRW 1.1.0: opening a drawing replaces everything, so it respects a protected Before, asks first when there is something to lose,
     and keeps one undo step (Undo brings the drawing back; the photos of the replaced drawing are not kept). */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
- if((P().walls.length||D.items.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
+ /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
+ const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
+ if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
  const before=snapshot();
  D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[before];future=[];save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */

@@ -24,7 +24,7 @@ function editBar(stepTools) {
   if (!editing) return sw + stepTools;
   const tools = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`).join("");
   const add = `<select data-eadd aria-label="Add an item"><option value="">＋ Add item…</option>${Object.entries(ITEMS).map(([g, list]) => `<optgroup label="${esc(g)}">${Object.keys(list).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`;
-  const keep = stepNo === 1 ? `<label class="btn">⬆ Upload<input data-upload type="file" hidden></label>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
+  const keep = stepNo === 1 ? `<button data-pickfile>⬆ Upload</button><input data-upload type="file" hidden>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
   return sw + tools + add + `<button data-edel>🗑 Delete</button><button data-eundo>↶ Undo</button>` + keep;
 }
 /* what is selected, and what can be done with it (shown at the top of the side panel) */
@@ -189,6 +189,7 @@ document.addEventListener("click", e => {
     editing = !editing; etool = "move"; start = hover = placing = null;
     draw(); if (stepNo === 5 || stepNo === 7) fit(); /* the chakra and chart steps switch to the flat plan: fit it */
   } else if (d.etool) { etool = d.etool; start = hover = placing = null; draw(); }
+  else if ("pickfile" in d) t.nextElementSibling?.click(); /* a real button, so the keyboard can open the file chooser */
   else if ("finish" in d) { start = hover = null; draw(); }
   else if ("edel" in d) editDelete();
   else if ("eundo" in d) travel(past, future);

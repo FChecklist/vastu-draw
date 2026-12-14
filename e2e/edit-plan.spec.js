@@ -635,3 +635,58 @@ test('About sheet: modal, focus stays inside and comes back; the centre note is 
   await page.locator('#aboutBtn').click();
   await expect(page.locator('#aboutBox button[data-about="skip"]')).toContainText('what you typed is kept');
 });
+
+// ---- sixth audit of PR 52 ----
+for (const [name, setup] of [
+  ['another floor is drawn but this floor is empty', () => { D.floors = [{ fid: 'f2', plan: { next: 5, nodes: [{ id: 1, x: 0, y: 0 }, { id: 2, x: 9, y: 0 }], walls: [{ id: 3, a: 1, b: 2 }], names: [] }, floor: '1st' }]; }],
+  ['only a traced picture is on the drawing', () => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }; }],
+  ['only the About details are filled in', () => { D.info.client = 'Only Me'; }],
+  ['only stored photos exist', () => { photos = [{ id: 'p1', floor: 'f1' }]; }],
+]) {
+  test(`opening a .draw file asks first when ${name}`, async ({ page }) => {
+    await page.goto('/index.html');
+    await page.evaluate(setup);
+    let asked = 0; page.on('dialog', d => { asked++; d.dismiss(); });
+    const before = await page.evaluate(() => JSON.stringify({ f: D.floors, p: D.photo, i: D.info, n: photos.length }));
+    await page.evaluate(() => go(9));
+    await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
+    await expect.poll(() => asked).toBe(1);
+    expect(await page.evaluate(() => JSON.stringify({ f: D.floors, p: D.photo, i: D.info, n: photos.length }))).toBe(before);
+  });
+}
+
+test('a "Centre moved" note never comes back with an old distance after Confirm centre', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const from = await screenOf(page, await wallPoint(page, 0, .25));
+  await pointerDrag(page, 'mouse', from, { x: from.x, y: from.y + 60 });
+  await expect(page.locator('#centreNote')).toContainText(/by \d+'/);
+  await page.evaluate(() => go(4));                    // step 5: Centre
+  await page.locator('#side button[data-confirm]').click();
+  expect(await page.evaluate(() => D.confirmed)).toBe(true);
+  expect(await page.evaluate(() => centreNotice)).toBe(false);
+  await page.evaluate(() => change(() => { P().nodes[0].x += 0.001; })); // clears "confirmed" but the centre did not really move
+  expect(await page.evaluate(() => D.confirmed)).toBe(false);
+  await expect(page.locator('#centreNote'), 'the old distance must not come back').toBeHidden();
+});
+
+test('focus returns to the Report-step About button after the sheet closes, even though the panel was rebuilt', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { [[0, 0, 300, 0], [300, 0, 300, 300], [300, 300, 0, 300], [0, 300, 0, 0]].forEach(([a, b, c, d]) => addWall({ x: a, y: b }, { x: c, y: d })); go(9); });
+  await page.locator('#side button[data-about="open"]').click();
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => !!document.activeElement.closest('[data-about="open"]') && !document.querySelector('#aboutBox').contains(document.activeElement))).toBe(true);
+});
+
+test('the Edit-bar Upload is a button the keyboard can use, and focus stays on a bar control after it redraws', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => go(1));
+  await page.locator('#tools button[data-edit]').click();
+  const up = page.locator('#tools button[data-pickfile]');
+  await up.focus();
+  await page.evaluate(() => { window.__clicks = 0; document.addEventListener('click', e => { if (e.target.closest('[data-pickfile]')) window.__clicks++; }, true); });
+  await page.keyboard.press('Enter'); // a real button: Enter is a click (a label with a hidden input could not be reached by keyboard)
+  expect(await page.evaluate(() => window.__clicks)).toBe(1);
+  await page.locator('#tools button[data-etool="wall"]').focus();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => document.activeElement.dataset.etool)).toBe('wall');
+});

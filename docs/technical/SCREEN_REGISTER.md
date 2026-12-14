@@ -1,8 +1,8 @@
-# Screen register: Vastu Draw (VDRW), version 1.0.6 on main (live 1.0.5)
+# Screen register: Vastu Draw (VDRW), version 1.1.0 (PR 52, not yet deployed; live is 1.0.8)
 
 **Standard:** governance/UNIVERSAL_SOFTWARE_BLUEPRINT.md sections 3 and 4.
 **Where this file lives:** `docs/technical/SCREEN_REGISTER.md` in this repo.
-**Date of last check:** 12 Dec 2026
+**Date of last check:** 15 Dec 2026 (rows SCR-001, SCR-010, SCR-016, SCR-017 and the version updated for 1.1.0; other rows as checked 12 Dec 2026)
 
 **Rules**
 - One row per screen or page a user can see. Phone and laptop layouts share a row.
@@ -16,7 +16,7 @@ The ten drawing steps are in `STEPS` in app.js: Details, Trace walls, Rooms & op
 
 | Screen ID | Screen name | URL or route | Who can see it | Purpose (one line) | Components used | Inputs (input IDs) | Outputs and actions | Business rule IDs | Test IDs | Status |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SCR-001 | Details (step 1) | /index.html (step 0) | everyone | Name the plan; import a PDF, image or DXF to start from it | C13, C14, C09 | plan file, client name | opens or starts a plan | READING-RULES.md | e2e/app-smoke.spec.js | IMPLEMENTED - NOT VERIFIED (load tested; import not tested) |
+| SCR-001 | Details (step 1) | /index.html (step 0) | everyone | Name the plan (client, house or flat number, property type, date, astrologer: the same form as About this plan); import a PDF, image or DXF to start from it; Draw it yourself opens the About form first | C13, C14, C09 | plan file, client name | opens or starts a plan | READING-RULES.md | e2e/app-smoke.spec.js | IMPLEMENTED - NOT VERIFIED (load tested; import not tested) |
 | SCR-002 | Trace walls (step 2) | /index.html (go(1)) | everyone | Draw walls by two taps, corner to corner | C13, C09, C05 | two taps on board | wall added, saved | READING-RULES.md | e2e/draw-save.spec.js | IMPLEMENTED - NOT VERIFIED (CI browser test passes; tests.csv row pending) |
 | SCR-003 | Rooms and openings (step 3) | /index.html (go(2)) | everyone | Name rooms; add doors and windows | C13, C09 | room name, opening type | room and opening added | READING-RULES.md | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-004 | Place and edit (step 4) | /index.html (go(3)) | everyone | Place items and colour them from the palette | C13, C08 | colour choice, item size (0 to 200 feet) | item placed or edited | commercial-rules.test.js (size) | palette.test.js; commercial-rules.test.js | IMPLEMENTED - NOT VERIFIED |
@@ -25,7 +25,7 @@ The ten drawing steps are in `STEPS` in app.js: Details, Trace walls, Rooms & op
 | SCR-007 | Entrances (step 7) | /index.html (go(6)) | everyone | Mark entrances and their direction | C13, C09 | entrance position, direction | entrance marked | READING-RULES.md | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-008 | Area chart (step 8) and Compare | /index.html (go(7)); compare view | everyone | See areas per room; compare two plans | C13, C09 | none | area table; compare result | none | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-009 | Photos (step 9) | /index.html (go(8)) | everyone | Add photos to each room place; read text from plan photos | C13, C14, C09, C08 | photo file (image) | photo saved to place | none | none | IMPLEMENTED - NOT VERIFIED |
-| SCR-010 | Report (step 10) | /index.html (go(9)) | everyone | Print or save the plan report | C13, C14 | none | report view, print | READING-RULES.md | none | IMPLEMENTED - NOT VERIFIED |
+| SCR-010 | Report (step 10) | /index.html (go(9)) | everyone | Print or save the plan report (header shows client, astrologer, date; a warning if the names are empty); Open a drawing asks first and respects a protected Before | C13, C14 | none | report view, print | READING-RULES.md | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-011 | Sync panel | /index.html (sync button) | everyone | Pair two devices (not available in 1.0.x) | C13, C15 | pairing code (12 characters) | sync status (shows "not available yet") | DEC-P10-005 | commercial.test.js (alphabet, length) | BLOCKED (sync off) |
 | SCR-012 | Sample page | /sample.html | everyone | Shows a sample (not part of 1.0.x release notes) | C13 | none | none | none | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-013 | Privacy notice | /privacy (privacy.html) | everyone | What is stored, where, for how long | C07, C13 | none | none | none | e2e/app-smoke.spec.js (indirect) | VERIFIED COMPLETE for the 1.0.3 text on live; 1.1.0 adds the About this plan paragraph (not yet live, owner approval pending) |
