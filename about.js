@@ -25,17 +25,21 @@ const aboutForm = () => field("client", "Client name") + field("house", "House /
   aboutDate() + field("expert", "Astrologer / Vastu expert");
 
 const aboutBox = document.querySelector("#aboutBox");
+let aboutOpener = null; /* where the focus goes back to when the sheet closes */
 function openAbout(first) {
   if (!aboutBox) return;
-  aboutBox.innerHTML = `<div role="dialog" aria-label="About this plan"><h3>About this plan</h3>
+  aboutOpener = document.activeElement;
+  aboutBox.innerHTML = `<div role="dialog" aria-modal="true" aria-label="About this plan"><h3>About this plan</h3>
     <p>${first ? "Before you draw: " : ""}these details go at the top of the report. They stay on this device and are not sent anywhere.</p>
-    ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Skip for now</button></div></div>`;
+    ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Close (what you typed is kept)</button></div></div>`;
   aboutBox.hidden = false;
   aboutBox.querySelector("input")?.focus();
 }
 function closeAbout(save_) {
   if (save_) { save(); toast("Details saved"); } /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
+  if (aboutOpener && aboutOpener.isConnected) aboutOpener.focus(); /* back to the button that opened it (or the page start) */
+  aboutOpener = null;
 }
 /* on the Report step: remind when the header would be empty */
 function aboutBanner() {
@@ -50,3 +54,13 @@ document.addEventListener("click", e => {
 });
 /* Escape closes the sheet like Skip (what was typed is already kept, because typing saves at once) */
 addEventListener("keydown", e => { if (e.key === "Escape" && aboutBox && !aboutBox.hidden) closeAbout(false); });
+/* keyboard focus stays inside the open sheet (Tab and Shift+Tab go round it) */
+addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !aboutBox || aboutBox.hidden) return;
+  const f = [...aboutBox.querySelectorAll("input,select,button")].filter(x => !x.disabled);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (!aboutBox.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});

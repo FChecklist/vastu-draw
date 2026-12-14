@@ -1,6 +1,7 @@
 /* Vastu Draw drawing engine: plain geometry, no screen code. Used by index.html (through app.js) and the *.test.js files
    Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001 (14 Dec 2026): added moveWall, slideOpening, centreMoved and
-   exported cross, for Edit plan. Nothing existing changed. */
+   exported cross, for Edit plan; mergeNode gained an optional 4th parameter, apart (corners it must not
+   join). Nothing else existing changed. */
 (function (g) {
   const EPS = 1e-6;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

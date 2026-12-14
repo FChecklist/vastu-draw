@@ -206,6 +206,7 @@ test('a moved wall changes the centre: the note shows the distance, and a wall e
   expect(await page.evaluate(() => D.confirmed)).toBe(true);
   await page.evaluate(() => change(() => { P().nodes[0].x += 0.001; })); // a tiny wall edit still clears (old rule kept)
   expect(await page.evaluate(() => D.confirmed)).toBe(false);
+  await expect(page.locator('#centreNote'), 'no note when the centre did not really move').toBeHidden();
 });
 
 test('Escape cancels a drag in progress and the plan is back as it was', async ({ page }) => {
@@ -541,4 +542,96 @@ test('a plan read from a picture does not replace a protected Before', async ({ 
   await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.plan.nodes.forEach(n => { n.x += 300; }); loadDrawing(d); });
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
   await expect(page.locator('#toast')).toContainText('Before is protected');
+});
+
+// ---- fifth audit of PR 52 ----
+const GOLDEN = require('path').join(__dirname, 'fixtures', 'golden-plan.draw');
+const otherPlan = page => page.evaluate(() => { D = fresh(); addWall({ x: 0, y: 0 }, { x: 100, y: 0 }); return JSON.stringify(P()); });
+
+test('opening a .draw file asks first, keeps one undo step, and Undo brings the old drawing back', async ({ page }) => {
+  await page.goto('/index.html');
+  const old = await otherPlan(page);
+  let asked = 0; page.on('dialog', d => { asked++; d.accept(); });
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  expect(asked).toBe(1);
+  expect(await page.evaluate(() => past.length)).toBe(1);
+  await page.locator('#undo').click();
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+});
+
+test('declining the question leaves the drawing as it was', async ({ page }) => {
+  await page.goto('/index.html');
+  const old = await otherPlan(page);
+  page.on('dialog', d => d.dismiss());
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+});
+
+test('under Before protection neither "Open a drawing" nor the Edit-bar Upload replaces the drawing', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  page.on('dialog', d => d.accept());
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  await page.evaluate(() => { D.info.client = 'Still me'; go(9); });
+  await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
+  expect(await page.evaluate(() => D.info.client)).toBe('Still me');
+  await page.evaluate(() => go(1)); await page.locator('#tools button[data-edit]').click();
+  await page.locator('#tools input[data-upload]').setInputFiles(GOLDEN);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => D.info.client)).toBe('Still me');
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+});
+
+test('dragging a corner under Before protection in Edit plan is refused', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  const c = await screenOf(page, await page.evaluate(() => P().nodes[0]));
+  await pointerDrag(page, 'mouse', c, { x: c.x + 40, y: c.y + 40 });
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
+});
+
+test('the Hide photo button in the Edit bar hides and shows the traced picture', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 100, h: 100 }; go(1); });
+  await page.locator('#tools button[data-edit]').click();
+  const hide = page.locator('#tools button[data-hidephoto]');
+  await expect(hide).toHaveText('Hide photo');
+  await hide.click();
+  expect(await page.evaluate(() => showPhoto)).toBe(false);
+  await expect(page.locator('#tools button[data-hidephoto]')).toHaveText('Show photo');
+});
+
+test('items are not drawn and cannot be moved on steps 1 and 2 when Edit plan is off', async ({ page }) => {
+  await loadGolden(page);
+  for (const n of [0, 1]) {
+    await page.evaluate(s => go(s), n);
+    expect(await page.evaluate(() => editing)).toBe(false);
+    expect(await page.evaluate(() => document.querySelector('#board').innerHTML.includes('>O1<'))).toBe(false);
+    const it = await page.evaluate(() => ({ x: D.items[0].x, y: D.items[0].y }));
+    const from = await screenOf(page, it);
+    await pointerDrag(page, 'mouse', from, { x: from.x + 40, y: from.y + 20 });
+    expect(await page.evaluate(() => [D.items[0].x, D.items[0].y])).toEqual([it.x, it.y]);
+  }
+});
+
+test('About sheet: modal, focus stays inside and comes back; the centre note is a live status; the Edit label does not repeat its state', async ({ page }) => {
+  await page.goto('/index.html');
+  await expect(page.locator('#centreNote')).toHaveAttribute('aria-live', 'polite');
+  await page.locator('#aboutBtn').focus();
+  await page.locator('#aboutBtn').click();
+  await expect(page.locator('#aboutBox [role=dialog]')).toHaveAttribute('aria-modal', 'true');
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => document.querySelector('#aboutBox').contains(document.activeElement)), 'focus inside after Tab ' + i).toBe(true); }
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('aboutBtn');
+  await page.locator('#tools button[data-edit]').click();
+  await expect(page.locator('#tools button[data-edit]')).toHaveText('✎ Edit plan');
+  await expect(page.locator('#tools button[data-edit]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#aboutBtn').click();
+  await expect(page.locator('#aboutBox button[data-about="skip"]')).toContainText('what you typed is kept');
 });

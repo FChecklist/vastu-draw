@@ -52,7 +52,7 @@ function planChanged(old){
  const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
- if(moved){D.confirmed=false;if(was)centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}
+ if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
 const change=f=>{const b=snapshot();f();commit(b);draw()};
 function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse(from.pop());start=ask=sel=null;centreNotice=false;save();draw()}
@@ -376,14 +376,18 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
 async function openFile(f){
  const x=JSON.parse(await f.text());
  if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
- D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
+ /* VDRW 1.1.0: opening a drawing replaces everything, so it respects a protected Before, asks first when there is something to lose,
+    and keeps one undo step (Undo brings the drawing back; the photos of the replaced drawing are not kept). */
+ if(typeof wallsLocked==="function"&&wallsLocked())return;
+ if((P().walls.length||D.items.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
+ const before=snapshot();
+ D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[before];future=[];save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
 async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  if("upload" in d){if(!f)return;t.value="";
   if(!/\.(draw|json)$/i.test(f.name))return PlanReader.open(f);
-  if((P().walls.length||D.items.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
   try{await openFile(f)}catch{toast("This drawing file could not be opened")}}
  else if(d.room!==undefined){const f=rooms()[+d.room],v=t.value;if(!f)return;if(v==="*"){t.blur();ask={room:f};draw()}else change(()=>E.setName(P(),f,v))}
  else if(d.pick!==undefined)change(()=>pickRoom(+d.pick,t.checked));

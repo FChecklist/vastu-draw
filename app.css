@@ -74,3 +74,5 @@ button.pic svg{width:46px;height:36px;flex:none}
 #aboutBox>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%}#aboutBox input,#aboutBox select{width:100%}
 .editbox{background:#fdf0e2;border-radius:8px;padding:6px 10px;margin-bottom:8px}.editbox p{margin:4px 0}
 @media print{#aboutBox,#centreNote{display:none!important}}
+/* VDRW 1.1.0: a visible focus ring for keyboard users */
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-within{outline:3px solid #c8650a;outline-offset:2px}

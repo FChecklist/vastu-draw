@@ -20,7 +20,7 @@ function wallsLocked() {
 /* ---- the buttons ---- */
 /* the switch is first on every step; while it is on, the edit tools replace the step's own tools */
 function editBar(stepTools) {
-  const sw = `<button data-edit class="${editing ? "sel" : ""}" aria-pressed="${editing}">✎ Edit plan${editing ? ": on" : ""}</button>`;
+  const sw = `<button data-edit class="${editing ? "sel" : ""}" aria-pressed="${editing}">✎ Edit plan</button>`;
   if (!editing) return sw + stepTools;
   const tools = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`).join("");
   const add = `<select data-eadd aria-label="Add an item"><option value="">＋ Add item…</option>${Object.entries(ITEMS).map(([g, list]) => `<optgroup label="${esc(g)}">${Object.keys(list).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`;
