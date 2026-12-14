@@ -36,12 +36,20 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch{toast("Thi
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves
-   (more than about half an inch). When a confirmed centre is cleared, the notice "Centre moved, re-confirm?" is shown,
+   (more than about 0.6 inch). When a confirmed centre is cleared, the notice "Centre moved, re-confirm?" is shown,
    with the distance when it can be worked out. */
+/* VDRW 1.1.0: nearest corner within reach. The reach is the touch reach on the screen but never more than 3 ft of plan, so a
+   pan made when zoomed far out does not grab a corner. Corners are joined only within the same reach, and a join that would
+   remove any wall (a neighbour, or a copy of a wall) is not done: the corners stay apart and a message says so. */
+const reachPlan=m=>Math.min(tol()*m,3*D.perFt);
+const nearestNode=(p,reach)=>P().nodes.filter(m=>E.dist(m,p)<=reach).sort((a,b)=>E.dist(a,p)-E.dist(b,p))[0];
+function safeMerge(id,apart=[]){const t=reachPlan(1),c=JSON.parse(JSON.stringify(P()));E.mergeNode(c,id,t,apart);
+ if(c.walls.length<P().walls.length){toast("These corners are too close to join, so they were left apart. Zoom in to join them, or Undo.");return}
+ E.mergeNode(P(),id,t,apart)}
 const shape=p=>JSON.stringify([p.nodes,p.walls]);
 function planChanged(old){
  if(JSON.stringify(old.plan)===JSON.stringify(D.plan))return;
- const was=D.confirmed,geometry=shape(old.plan)!==shape(D.plan);
+ const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was)centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}
@@ -135,7 +143,7 @@ function draw(){
   let grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);while((view.w+h)/grid>200)grid*=10;
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
-  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3,paint:stepNo===8});
+  body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3||editing,paint:stepNo===8});
   if(stepNo===1||editing)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${((tool==="move"&&stepNo===1)||editing?8:4)*k}" fill="#0e7c6e"/>`);
   if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
   if(stepNo===8){const f=rooms()[openRoom];if(f)body+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="#c8650a" fill-opacity=".12" stroke="#c8650a" stroke-width="${4*k}"/>`}
@@ -290,7 +298,7 @@ svg.addEventListener("pointerdown",e=>{
  const p=at(e);press={x:e.clientX,y:e.clientY,from:p,view:{...view},moved:false,touch:e.pointerType==="touch"};drag=null;
 /* VDRW 1.1.0: Edit plan finds the thing under the finger or mouse (corner handle, door or window, item, corner, wall) */
  if(editing&&typeof editGrab==="function")drag=editGrab(p);
- else if(stepNo===1&&tool==="move"){const n=P().nodes.find(m=>E.dist(m,p)<=tol()*1.5);if(n)drag=typeof wallsLockedQuiet==="function"&&wallsLockedQuiet()?{edit:"locked",before:snapshot()}:{node:n.id,before:snapshot()}}/* locked: the reason is said only when the finger really moves */
+ else if(stepNo===1&&tool==="move"){const n=nearestNode(p,reachPlan(1.5));if(n)drag=typeof wallsLockedQuiet==="function"&&wallsLockedQuiet()?{edit:"locked",before:snapshot()}:{node:n.id,before:snapshot()}}/* locked: the reason is said only when the finger really moves */
  if(!editing&&stepNo===3&&!placing&&!locked()){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}});
 svg.addEventListener("pointermove",e=>{
  if(!fingers.has(e.pointerId)){if(start&&(stepNo===1||editing)){hover=at(e);draw()}return}
@@ -308,7 +316,7 @@ function release(e){
  if(pinch){if(!fingers.size)pinch=null;return}
  if(press&&e.type==="pointercancel"&&drag)D=JSON.parse(drag.before);/* VDRW 1.1.0: a cancelled drag puts the plan back as it was */
  if(press&&e.type==="pointerup"){
-  if(drag&&press.moved){if(drag.node)walls(()=>E.mergeNode(P(),drag.node,tol()));if(drag.edit)editDrop(drag);commit(drag.before);if(typeof editCheck==="function")editCheck(drag)}
+  if(drag&&press.moved){if(drag.node)walls(()=>safeMerge(drag.node));if(drag.edit)editDrop(drag);commit(drag.before);if(typeof editCheck==="function")editCheck(drag)}
   else if(press.moved&&wallDraw()&&!press.touch&&start){if(typeof wallsLocked==="function"&&wallsLocked()){start=null}else{const b=snapshot();addWall(start,guided(at(e)));commit(b);start=null}}
   else if(!press.moved)tap(at(e))}
  drag=press=hover=null;draw()}
@@ -328,7 +336,7 @@ document.addEventListener("click",async e=>{
  if(t.id==="back")go(stepNo-1);else if(t.id==="next")go(stepNo+1);else if(d.go!==undefined)go(+d.go);
  else if(t.id==="undo")travel(past,future);else if(t.id==="redo")travel(future,past);
  else if(t.id==="zin")zoom(1.3);else if(t.id==="zout")zoom(1/1.3);else if(t.id==="fit")fit();
- else if(d.floor){openRoom=0;switchFloor(d.floor)}
+ else if(d.floor){openRoom=0;centreNotice=false;switchFloor(d.floor)}
  else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
  else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
  else if("delfloor" in d)await removeFloor();
@@ -341,9 +349,9 @@ document.addEventListener("click",async e=>{
  else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5&&v<=2000)){toast("Type a length from 0.5 to 2000 feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
  else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
 
- else if("main" in d&&typeof wallsLocked==="function"&&wallsLocked());/* VDRW 1.1.0: the main-door switch is protected with Before */
+ else if("main" in d&&typeof wallsLocked==="function"&&wallsLocked()){}/* VDRW 1.1.0: the main-door switch is protected with Before */
  else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
- else if("delop" in d&&typeof wallsLocked==="function"&&wallsLocked());/* VDRW 1.1.0: doors are protected with Before */
+ else if("delop" in d&&typeof wallsLocked==="function"&&wallsLocked()){}/* VDRW 1.1.0: doors are protected with Before */
  else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
  else if(("turn" in d||"copy" in d||"del" in d)&&locked())toast("Before is protected. Choose Suggested.");
  else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
@@ -357,7 +365,7 @@ document.addEventListener("click",async e=>{
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
+ else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];centreNotice=false;await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(d.info){D.info[d.info]=t.value;save()}
@@ -368,7 +376,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
 async function openFile(f){
  const x=JSON.parse(await f.text());
  if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
- D=normalize(x.drawing);await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
+ D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[];future=[];save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
@@ -394,7 +402,9 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
  else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
-addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save()});addEventListener("pagehide",save);
+/* a drag in progress is not saved half done: the plan as it was before the drag is kept */
+const flush=()=>{if(drag&&press?.moved){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
 function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}

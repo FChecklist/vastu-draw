@@ -1,4 +1,4 @@
-/* Vastu Draw drawing engine: plain geometry, no screen code. Used by draw.html and engine.test.js
+/* Vastu Draw drawing engine: plain geometry, no screen code. Used by index.html (through app.js) and the *.test.js files
    Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001 (14 Dec 2026): added moveWall, slideOpening, centreMoved and
    exported cross, for Edit plan. Nothing existing changed. */
 (function (g) {

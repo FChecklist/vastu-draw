@@ -57,7 +57,7 @@ test('a finger drag moves a door along its wall and a wall sideways in Edit plan
   const from = await screenOf(page, door.q);
   await pointerDrag(page, 'touch', from, { x: from.x + 25, y: from.y });
   expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, door.id)).not.toBe(door.t);
-  const w = await page.evaluate(() => { const w = P().walls[0], a = E.node(P(), w.a), b = E.node(P(), w.b); return { id: w.id, ay: a.y, mid: { x: a.x + (b.x - a.x) * .15, y: a.y + (b.y - a.y) * .15 } }; });
+  const w = await page.evaluate(() => { const w = P().walls.find(x => !D.openings.some(o => o.wall === x.id) && E.node(P(), x.a).y === E.node(P(), x.b).y), a = E.node(P(), w.a), b = E.node(P(), w.b); return { id: w.id, ay: a.y, mid: { x: (a.x + b.x) / 2, y: a.y } }; });
   const f2 = await screenOf(page, w.mid);
   await pointerDrag(page, 'touch', f2, { x: f2.x, y: f2.y + 30 });
   expect(await page.evaluate(id => E.node(P(), P().walls.find(x => x.id === id).a).y, w.id)).toBeGreaterThan(w.ay + 3);

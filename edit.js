@@ -82,7 +82,7 @@ function editTap(p) {
 /* ---- the start of a drag: what is under the finger? Order: end of the selected wall, door/window, item, corner, wall ---- */
 function editGrab(p) {
   if (placing || etool !== "move") return null; /* adding something: a drag must not move other things */
-  const before = snapshot(), reach = tol() * 1.5;
+  const before = snapshot(), reach = reachPlan(1.5);
   const mine = n => ({ node: n.id, before });
   if (sel?.t === "wall") {
     const w = P().walls.find(x => x.id === sel.id);
@@ -92,7 +92,7 @@ function editGrab(p) {
   if (op) { if (wallsLockedQuiet()) return { edit: "locked", before }; sel = { t: "op", id: op.id }; return { edit: "op", op: op.id, before }; }
   const it = itemAt(p);
   if (it) { if (locked()) return { edit: "locked", before }; return { item: it.id, dx: it.x - p.x, dy: it.y - p.y, before }; }
-  const n = P().nodes.find(m => E.dist(m, p) <= reach);
+  const n = nearestNode(p, reach);
   if (n) return wallsLockedQuiet() ? { edit: "locked", before } : mine(n);
   const w = wallAt(p);
   if (w) {
@@ -116,9 +116,9 @@ function editDrag(drag, p) {
 function editDrop(drag) {
   /* a wall's own two ends never join each other (a short wall would vanish); each end may join a different corner */
   if (drag.edit === "wall") walls(() => {
-    E.mergeNode(P(), drag.na, tol(), [drag.nb]);
+    safeMerge(drag.na, [drag.nb]); /* safeMerge refuses a join that would remove another wall */
     const w = P().walls.find(x => x.id === drag.wall);
-    if (w) E.mergeNode(P(), drag.nb, tol(), [w.a === drag.nb ? w.b : w.a]);
+    if (w) safeMerge(drag.nb, [w.a === drag.nb ? w.b : w.a]);
   });
 }
 /* how many pairs of walls cross each other (a moved wall does not cut the walls it crosses, so say so) */
@@ -140,7 +140,11 @@ function editDelete() {
   if (!sel) return;
   if (sel.t === "item") { if (locked()) { toast(BEFORE_MSG); return; } const id = sel.id; change(() => { D.items = D.items.filter(x => x.id !== id); sel = null; }); return; }
   if (wallsLocked()) return;
-  if (sel.t === "wall") { const id = sel.id; change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; }); }
+  if (sel.t === "wall") {
+    const id = sel.id, gone = D.openings.filter(o => o.wall === id).length;
+    change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; });
+    if (gone) toast(`Wall deleted with ${gone} door or window${gone > 1 ? "s" : ""}. Undo brings them back.`);
+  }
   else if (sel.t === "op") { const id = sel.id; change(() => { D.openings = D.openings.filter(o => o.id !== id); sel = null; }); }
 }
 /* arrow keys on a selected wall (0.25 ft, Shift 1 ft) or door/window (1 %, Shift 5 %): see laptop.js */
@@ -163,7 +167,7 @@ const centreNote = document.querySelector("#centreNote");
 if (centreNote) centreNote.innerHTML = `<span id="cnText">Centre moved, re-confirm?</span> <button data-cn="confirm" class="primary">Re-confirm</button> <button data-cn="undo">Undo</button> <button data-cn="hide" aria-label="Hide">✕</button>`;
 function showCentreNote() {
   if (!centreNote) return;
-  const show = !!centreNotice && centreNotice.plan === JSON.stringify(D.plan) && !D.confirmed && !!centre(rooms());
+  const show = !!centreNotice && !D.confirmed && !!centre(rooms()); /* stays until Re-confirm, Undo or the cross */
   if (show) { const t = document.querySelector("#cnText"), w = "Centre moved" + (centreNotice.d != null ? " by " + ft(centreNotice.d) : "") + ", re-confirm?"; if (t.textContent !== w) t.textContent = w; }
   if (centreNote.hidden === show) centreNote.hidden = !show;
 }

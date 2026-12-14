@@ -87,3 +87,15 @@ test('mergeNode with apart: a short wall is not deleted by joining its own two e
   const q = E.empty(); q.nodes.push({ id: 1, x: 0, y: 0 }, { id: 2, x: 4, y: 0 }); q.walls.push({ id: 3, a: 1, b: 2 });
   E.mergeNode(q, 1, 16); assert.equal(q.walls.length, 0); /* the old behaviour, kept for a corner dragged on its neighbour */
 });
+
+test('parity with 1.0.8: L-shape, doors on several walls, two floors, 20 rooms give the same rooms, centre, shares and door gates', () => {
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'e2e', 'fixtures', 'parity-1.0.8.json'), 'utf8'));
+  for (const [k, v] of Object.entries(fx.plans)) {
+    const g = fx.golden[k], r = E.rooms(v.plan), c = E.gravity(r, () => false);
+    assert.equal(r.length, g.rooms, k); assert.deepEqual(c, g.c, k); assert.deepEqual(E.shares(r, c, v.north, () => false), g.shares, k);
+    (v.doors || []).forEach((d, i) => {
+      const w = v.plan.walls.find(x => x.id === d.wall), a = E.node(v.plan, w.a), b = E.node(v.plan, w.b), q = { x: a.x + (b.x - a.x) * d.t, y: a.y + (b.y - a.y) * d.t }, br = E.bearing(c, q, v.north);
+      assert.deepEqual({ gate: E.gate(br), zone: E.zone(br) }, g.doors[i], k + ' door ' + i);
+    });
+  }
+});
