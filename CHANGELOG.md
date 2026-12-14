@@ -6,14 +6,17 @@ Phase 1 of the single-screen design (owner decision DEC-PORT-021). The ten steps
 
 - Edit plan: a switch named "Edit plan" is first in the tool bar on every one of the ten steps (steps 6 and 8 show the flat plan while it is on).
   - Drag a wall, a door or window, or an item to move it (finger on a phone, mouse on a laptop). A drag starts after 8 pixels; less is a tap.
-  - A dragged wall moves both its corners (a level or upright wall slides only sideways). Drag a round end to move one corner; a corner dropped on another corner joins them.
+  - A dragged wall moves both its corners (a level wall moves only up or down, an upright wall only left or right, so it stays straight; a slanted wall moves freely). Drag a round end to move one corner; a corner dropped on another corner joins them.
   - A door or window slides along its wall, stays between 2 % and 98 %, settles on the middle, and moves to another wall only when clearly nearer to it.
   - Round handles show on the selected wall, door or window, and square handles on the selected item. Undo (in the footer, and in the edit bar) is always visible. One drag is one undo step.
   - Add a wall (tap, tap), a door, a window or any item, and delete the selected thing, on any step. On a laptop the arrow keys and Delete work on a selected wall, door or window as well.
   - A warning is shown if a moved wall or corner now crosses another wall (moving does not cut walls; undo or move it).
 - Wall tool on a phone: a finger drag never draws a wall any more (it moves the view). Draw by tap, tap. A mouse still draws by dragging, after 8 pixels.
 - Walls, doors and windows are protected, like items, while Before is protected (a Suggested copy exists). The message is "Before is protected. Choose Suggested."
-- Renaming a room (or any edit) clears "centre confirmed" only when the centre of gravity really moves. When an edit moves a confirmed centre, a note "Centre moved, re-confirm?" appears with Re-confirm and Undo.
+- Renaming a room clears "centre confirmed" only when the centre of gravity really moves (more than about half an inch). Any change to walls or corners still clears it, as before (design section 5.4). When a confirmed centre is cleared, a note "Centre moved by 3'4\", re-confirm?" appears with Re-confirm and Undo (the distance is shown when it can be worked out).
+- Owner decision for Phase 1: editing is switched on with the "Edit plan" switch; always-on editing (no switch) comes with Phase 2.
+- Drag redraw is limited to once per screen frame, and the bars and panel are not rebuilt while a finger or mouse is dragging. Escape cancels a drag. The main-door switch, door/window size entries, and mouse drag-to-draw walls are protected with Before too.
+- About this plan: Save does not store today's date; the date is stored only when you type one (otherwise the report shows the day it is opened).
 - About this plan: client name, house or flat number, property type, date (you can change it; today when empty) and astrologer name.
   - Opens after "Draw it yourself", from an "About this plan" button in the top bar on every step, from the Report step (which warns when the client or astrologer name is empty), and the Details step has the same fields plus the date.
   - The report header shows them (the astrologer line and the date are new there). Old saved drawings have no date and show today's date, as before.
@@ -21,7 +24,7 @@ Phase 1 of the single-screen design (owner decision DEC-PORT-021). The ten steps
 - Privacy notice names these fields (version 1.1.0 of the notice): wording needs owner approval before deploy.
 - New files: edit.js, about.js. engine.js only gained moveWall, slideOpening, centreMoved and the export of cross.
 - Tests: edit.test.js; e2e/edit-plan.spec.js, e2e/touch-wall.spec.js (phone size, touch), e2e/about-plan.spec.js, e2e/golden-master.spec.js (same centre, zone shares, tables and report as 1.0.8 for a saved plan).
-- Not in this release (Phase 2, 2.0.0): chakra on the canvas, slide and rotate, manual centre, tabs and modes, performance work on drag redraw.
+- Not in this release (Phase 2, 2.0.0): chakra on the canvas, slide and rotate, manual centre, tabs and modes. Also left for Phase 2 because they change how the screen is built: a lightweight drag preview that updates only the moved element, caching rooms and centre between redraws, and keeping the traced picture out of undo snapshots. Corner dots on step 3 outside Edit plan are not shown; pen input is treated like a mouse (drag draws).
 
 ## 1.0.8 - 2026-12-13
 

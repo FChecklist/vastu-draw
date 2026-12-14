@@ -31,6 +31,8 @@ The ten drawing steps are in `STEPS` in app.js: Details, Trace walls, Rooms & op
 | SCR-013 | Privacy notice | /privacy (privacy.html) | everyone | What is stored, where, for how long | C07, C13 | none | none | none | e2e/app-smoke.spec.js (indirect) | VERIFIED COMPLETE (live 200, 1.0.3 text) |
 | SCR-014 | Terms of use | /terms (terms.html) | everyone | Terms | C04, C13 | none | none | none | none | IMPLEMENTED - NOT VERIFIED |
 | SCR-015 | Not-found page | any unknown address (404.html) | everyone | Says the page does not exist | C13 | none | link back | none | none | IMPLEMENTED - NOT VERIFIED |
+| SCR-016 | About this plan (button in the top bar on every step, and a sheet) | /index.html (#aboutBtn, #aboutBox) | everyone | Type client name, house or flat number, property type, date, astrologer for the report header; opens after Draw it yourself | C13, C14, C07 | client, house, type, date, astrologer | saved in the drawing on the device; shown in the report header | none | e2e/about-plan.spec.js | IMPLEMENTED - NOT VERIFIED (not run on a real phone) |
+| SCR-017 | Edit plan bar and Centre moved note (on every step) | /index.html (#tools, #centreNote) | everyone | Switch editing on, drag, add or delete walls, doors, windows, items; Re-confirm or Undo when the centre moved | C13, C09 | drags, taps | changed drawing; note with distance | Before protection | e2e/edit-plan.spec.js; e2e/touch-wall.spec.js | IMPLEMENTED - NOT VERIFIED (not run on a real phone) |
 
 ## Checks on every screen
 

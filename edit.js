@@ -152,10 +152,11 @@ function editNudge(dir, big) {
 
 /* ---- "Centre moved, re-confirm?" (shown after an edit really moved a confirmed centre) ---- */
 const centreNote = document.querySelector("#centreNote");
-if (centreNote) centreNote.innerHTML = `<span>Centre moved, re-confirm?</span> <button data-cn="confirm" class="primary">Re-confirm</button> <button data-cn="undo">Undo</button> <button data-cn="hide" aria-label="Hide">✕</button>`;
+if (centreNote) centreNote.innerHTML = `<span id="cnText">Centre moved, re-confirm?</span> <button data-cn="confirm" class="primary">Re-confirm</button> <button data-cn="undo">Undo</button> <button data-cn="hide" aria-label="Hide">✕</button>`;
 function showCentreNote() {
   if (!centreNote) return;
-  const show = !!centreNotice && centreNotice === JSON.stringify(D.plan) && !D.confirmed && !!centre(rooms());
+  const show = !!centreNotice && centreNotice.plan === JSON.stringify(D.plan) && !D.confirmed && !!centre(rooms());
+  if (show) { const t = document.querySelector("#cnText"), w = "Centre moved" + (centreNotice.d != null ? " by " + ft(centreNotice.d) : "") + ", re-confirm?"; if (t.textContent !== w) t.textContent = w; }
   if (centreNote.hidden === show) centreNote.hidden = !show;
 }
 

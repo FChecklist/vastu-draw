@@ -114,9 +114,10 @@ test('when Before is protected, walls, doors and items do not move, and the toas
   // the old step 2 tools are protected too
   await page.evaluate(() => go(2)); await page.evaluate(() => { tool = 'door'; });
   const n = await page.evaluate(() => D.openings.length);
-  const box = await page.locator('#board').boundingBox();
-  await page.mouse.click(box.x + 10, box.y + 10);
+  const onWall = await screenOf(page, await page.evaluate(() => { const w = P().walls[1], a = E.node(P(), w.a), b = E.node(P(), w.b); return { x: a.x + (b.x - a.x) * .8, y: a.y + (b.y - a.y) * .8 }; }));
+  await page.mouse.click(onWall.x, onWall.y); // a point really on a wall, so only the lock can stop it
   expect(await page.evaluate(() => D.openings.length)).toBe(n);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
 });
 
 test('"Centre moved, re-confirm?" shows when a wall really moves the centre; Undo brings the confirmation back', async ({ page }) => {
@@ -129,7 +130,7 @@ test('"Centre moved, re-confirm?" shows when a wall really moves the centre; Und
   await pointerDrag(page, 'mouse', from, { x: from.x, y: from.y + 60 });
   expect(await page.evaluate(() => D.confirmed)).toBe(false);
   await expect(page.locator('#centreNote')).toBeVisible();
-  await expect(page.locator('#centreNote')).toContainText('Centre moved, re-confirm?');
+  await expect(page.locator('#centreNote')).toContainText(/Centre moved.*re-confirm\?/);
   await page.locator('#centreNote button[data-cn="undo"]').click();
   expect(await page.evaluate(() => D.confirmed)).toBe(true);
   await expect(page.locator('#centreNote')).toBeHidden();
@@ -150,4 +151,119 @@ test('renaming a room clears "centre confirmed" only when the name really moves 
   await page.evaluate(() => change(() => E.setName(P(), rooms()[0], 'Balcony')));
   expect(await page.evaluate(() => D.confirmed), 'a rename that moves the centre clears it').toBe(false);
   await expect(page.locator('#centreNote')).toBeVisible();
+});
+
+// ---- added after the audit of PR 52 ----
+const wallPoint = (page, i, f) => page.evaluate(([i, f]) => { const w = P().walls[i], a = E.node(P(), w.a), b = E.node(P(), w.b); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }, [i, f]);
+const lockIt = page => page.evaluate(() => { switchStage('suggested'); switchStage('before'); });
+
+test('under Before protection a mouse drag with the Wall tool adds no wall, and the main-door switch does nothing', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => go(1));
+  const n = await page.evaluate(() => P().walls.length);
+  const box = await page.locator('#board').boundingBox();
+  await pointerDrag(page, 'mouse', { x: box.x + 40, y: box.y + 40 }, { x: box.x + 200, y: box.y + 40 });
+  expect(await page.evaluate(() => P().walls.length)).toBe(n);
+  expect(await page.evaluate(() => start)).toBeNull();
+  await page.evaluate(() => { go(2); const d = D.openings.find(x => x.type === 'door'); sel = { t: 'op', id: d.id }; draw(); });
+  const mains = await page.evaluate(() => JSON.stringify(D.openings.map(o => o.main)));
+  await page.evaluate(() => { const o = D.openings.find(x => x.type === 'window'); o.main = false; });
+  await page.locator('#side button[data-main]').click();
+  expect(await page.evaluate(() => JSON.stringify(D.openings.map(o => o.main)))).toBe(mains);
+});
+
+test('without protection a mouse drag with the Wall tool still draws (the only guard is the lock)', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => go(1));
+  const box = await page.locator('#board').boundingBox();
+  await pointerDrag(page, 'mouse', { x: box.x + 40, y: box.y + 40 }, { x: box.x + 200, y: box.y + 40 });
+  expect(await page.evaluate(() => P().walls.length)).toBe(1);
+});
+
+test('on a locked plan a press with the corner tool says nothing; only a real corner drag does', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => { go(1); tool = 'move'; });
+  const c = await screenOf(page, await page.evaluate(() => P().nodes[0]));
+  await pointerDrag(page, 'mouse', { x: c.x, y: c.y }, { x: c.x + 3, y: c.y }, 2); // under 8 px: a tap
+  await expect(page.locator('#toast')).toBeHidden();
+  await pointerDrag(page, 'mouse', { x: c.x, y: c.y }, { x: c.x + 40, y: c.y }, 4);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
+});
+
+test('a moved wall changes the centre: the note shows the distance, and a wall edit always clears the confirmation', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const from = await screenOf(page, await wallPoint(page, 0, .25));
+  await pointerDrag(page, 'mouse', from, { x: from.x, y: from.y + 60 });
+  await expect(page.locator('#centreNote')).toContainText(/Centre moved by \d+'/);
+  await page.locator('#centreNote button[data-cn="confirm"]').click();
+  expect(await page.evaluate(() => D.confirmed)).toBe(true);
+  await page.evaluate(() => change(() => { P().nodes[0].x += 0.001; })); // a tiny wall edit still clears (old rule kept)
+  expect(await page.evaluate(() => D.confirmed)).toBe(false);
+});
+
+test('Escape cancels a drag in progress and the plan is back as it was', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  const from = await screenOf(page, await wallPoint(page, 0, .25));
+  await page.evaluate(([x, y]) => {
+    const f = (t, a, b) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: a, clientY: b, bubbles: true }));
+    f('pointerdown', x, y); f('pointermove', x, y + 30); f('pointermove', x, y + 60);
+  }, [from.x, from.y]);
+  await page.waitForFunction(() => true);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+});
+
+test('deleting a wall removes its doors; Undo and Redo bring it back and take it away again', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const w0 = await page.evaluate(() => ({ walls: P().walls.length, ops: D.openings.length, id: D.openings.find(o => o.type === 'door').wall }));
+  await page.evaluate(id => { sel = { t: 'wall', id }; draw(); }, w0.id);
+  await page.locator('#tools button[data-edel]').click();
+  expect(await page.evaluate(() => [P().walls.length, D.openings.length])).toEqual([w0.walls - 1, w0.ops - 1]);
+  await page.locator('#undo').click();
+  expect(await page.evaluate(() => [P().walls.length, D.openings.length])).toEqual([w0.walls, w0.ops]);
+  await page.locator('#redo').click();
+  expect(await page.evaluate(() => [P().walls.length, D.openings.length])).toEqual([w0.walls - 1, w0.ops - 1]);
+});
+
+test('edits stay after Back and Next; the flat plan can be edited on the Area chart step (8)', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(7)); await page.locator('#tools button[data-edit]').click();
+  const it = await page.evaluate(() => ({ x: D.items[0].x, y: D.items[0].y, id: D.items[0].id }));
+  const from = await screenOf(page, it);
+  await pointerDrag(page, 'mouse', from, { x: from.x + 40, y: from.y + 20 });
+  const moved = await page.evaluate(id => D.items.find(i => i.id === id).x, it.id);
+  expect(moved).toBeGreaterThan(it.x + 5);
+  await page.locator('#next').click(); await page.locator('#back').click();
+  expect(await page.evaluate(id => D.items.find(i => i.id === id).x, it.id)).toBe(moved);
+});
+
+test('a moved corner that now makes walls cross says so', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { addWall({ x: 0, y: 0 }, { x: 400, y: 0 }); addWall({ x: 0, y: 100 }, { x: 400, y: 100 }); go(1); tool = 'move'; });
+  const from = await screenOf(page, { x: 400, y: 100 }), to = await screenOf(page, { x: 400, y: -100 });
+  await pointerDrag(page, 'mouse', from, to);
+  await expect(page.locator('#toast')).toContainText('cross');
+});
+
+test('an item is locked under Before protection (drag and Delete button)', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const it = await page.evaluate(() => ({ x: D.items[0].x, y: D.items[0].y, id: D.items[0].id, n: D.items.length }));
+  const from = await screenOf(page, it);
+  await pointerDrag(page, 'mouse', from, { x: from.x + 40, y: from.y });
+  expect(await page.evaluate(id => D.items.find(i => i.id === id).x, it.id)).toBe(it.x);
+  await page.evaluate(id => { sel = { t: 'item', id }; draw(); }, it.id);
+  await page.locator('#tools button[data-edel]').click();
+  expect(await page.evaluate(() => D.items.length)).toBe(it.n);
+});
+
+test('saving the About form without a date does not store one', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => openAbout(false));
+  await page.locator('#aboutBox input[data-info="client"]').fill('Asha Test');
+  await page.locator('#aboutBox button[data-about="save"]').click();
+  expect(await page.evaluate(() => D.info.date || '')).toBe('');
 });

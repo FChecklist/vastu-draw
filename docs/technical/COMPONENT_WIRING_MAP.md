@@ -26,6 +26,17 @@ Frontend (step 2 "Trace walls", SCR-002)           index.html, app.js
 | FLOW-01 | Draw a wall | Save | VDRW-C05 | app.js | save(), commit() | none | browser storage key vastudraw.app | write | e2e/draw-save.spec.js | OK (CI) |
 | FLOW-01 | Draw a wall | Output | VDRW-C13 | app.js | draw() | none | none | n/a | e2e/draw-save.spec.js | OK (CI) |
 
+## Flow 1b: edit the plan with Edit plan on, and fill About this plan (1.1.0, tested in CI)
+
+| Flow ID | User action | Step | Component ID | File path | Function or endpoint | Rule ID | DB object | Read or write | Test ID | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| FLOW-01b | Drag a wall, door, window or item | Frontend | VDRW-C13 | index.html, app.js, edit.js | pointer handlers, editGrab(), editDrag(), editDrop() | Before protection (locked()) | none | n/a | e2e/edit-plan.spec.js; e2e/touch-wall.spec.js | OK (CI) |
+| FLOW-01b | Drag a wall, door, window or item | Processing logic | VDRW-C09 | engine.js | E.moveWall, E.slideOpening, E.mergeNode, E.centreMoved | none | none | n/a | edit.test.js | OK (CI) |
+| FLOW-01b | Drag a wall, door, window or item | Save | VDRW-C05 | app.js | commit(), planChanged(), save() | none | browser storage key vastudraw.app | write | e2e/edit-plan.spec.js | OK (CI) |
+| FLOW-01b | Centre moved note | Output | VDRW-C13 | edit.js, index.html | showCentreNote(), #centreNote | none | none | n/a | e2e/edit-plan.spec.js | OK (CI) |
+| FLOW-01c | About this plan | Frontend | VDRW-C13 | index.html, about.js | openAbout(), aboutForm(), #aboutBtn, #aboutBox | none | browser storage key vastudraw.app (D.info) | write | e2e/about-plan.spec.js | OK (CI) |
+| FLOW-01c | About this plan | Output | VDRW-C13 | app.js, about.js | report(), aboutDateText() | none | none | n/a | e2e/about-plan.spec.js; e2e/golden-master.spec.js | OK (CI) |
+
 ## Flow 2: reload and restore (live, tested in CI)
 
 ```

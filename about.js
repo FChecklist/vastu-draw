@@ -34,7 +34,7 @@ function openAbout(first) {
   aboutBox.querySelector("input")?.focus();
 }
 function closeAbout(save_) {
-  if (save_) { D.info.date = aboutDateValue(); save(); toast("Details saved"); } /* keep today's date if none was typed */
+  if (save_) { save(); toast("Details saved"); } /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
 }
 /* on the Report step: remind when the header would be empty */
