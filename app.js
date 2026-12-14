@@ -196,7 +196,7 @@ function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor
 function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
 function stepPanel(r,c){const i=D.info;
  if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
- if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
+ if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
   if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Length, like 15'2 or 15.2</label><input id="real" value="${esc(ft(ask.len).replace(/"/g,""))}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
@@ -397,7 +397,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save()});addEventListener("pagehide",save);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
-function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+function loadDrawing(data){const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
 go(0);

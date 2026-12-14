@@ -2,7 +2,7 @@
 // Purpose: a plan saved by 1.0.8 gives the same centre, zone shares, levels, door/item/room tables and report in 1.1.0.
 // The expected values (e2e/fixtures/golden-1.0.8.json) were recorded from the unchanged 1.0.8 app on the made-up plan
 // e2e/fixtures/golden-plan.draw. Only the report's header paragraph is left out of the comparison (it now has the astrologer
-// line and the date from the About form); everything else in the report must be identical.
+// line and the date from the About form); everything else in the report text must be identical (the check also covers the centre, the 16 zone shares and levels, and the door, item and room tables).
 const { test, expect } = require('@playwright/test');
 const { loadGolden, fixture } = require('./helpers');
 

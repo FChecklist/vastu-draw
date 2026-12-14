@@ -65,6 +65,10 @@ test('a door slides along its wall, stays inside its ends, and a small wiggle is
   await pointerDrag(page, 'mouse', await screenOf(page, start), await screenOf(page, end), 12);
   const last = await page.evaluate(id => D.openings.find(o => o.id === id).t, door.id);
   expect(last).toBe(0.98); // exactly at the end limit
+  const startAgain = await page.evaluate(id => E.openingPoint(P(), D.openings.find(o => o.id === id)), door.id);
+  const far = await page.evaluate(id => { const o = D.openings.find(x => x.id === id), w = P().walls.find(x => x.id === o.wall), a = E.node(P(), w.a); return { x: a.x - 400, y: a.y }; }, door.id);
+  await pointerDrag(page, 'mouse', await screenOf(page, startAgain), await screenOf(page, far), 12);
+  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, door.id)).toBe(0.02); // and the other end
 });
 
 test('an item can be moved on step 2 (Trace walls) with Edit plan on, and deleted with the Delete button', async ({ page }) => {
@@ -213,6 +217,7 @@ test('Escape cancels a drag in progress and the plan is back as it was', async (
     f('pointerdown', x, y); f('pointermove', x, y + 30); f('pointermove', x, y + 60);
   }, [from.x, from.y]);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); // let the throttled redraw run
+  expect(await page.evaluate(() => JSON.stringify(P())), 'the wall moved mid-drag').not.toBe(snap);
   await page.keyboard.press('Escape');
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
@@ -339,14 +344,17 @@ test('pointercancel puts the plan back; Escape during a door drag puts the door 
   await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
   const snap = await page.evaluate(() => JSON.stringify(P()));
   const from = await screenOf(page, await wallPoint(page, 0, .25));
-  await rawDrag(page, [from, { x: from.x, y: from.y + 30 }, { x: from.x, y: from.y + 60 }], 'pointercancel');
+  await rawDrag(page, [from, { x: from.x, y: from.y + 30 }, { x: from.x, y: from.y + 60 }]);
+  await raf2(page);
+  expect(await page.evaluate(() => JSON.stringify(P())), 'the wall moved mid-drag').not.toBe(snap);
+  await page.evaluate(() => svg.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true })));
   await raf2(page);
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
   const d = await page.evaluate(() => { const o = D.openings.find(x => x.type === 'door'); return { id: o.id, t: o.t, q: E.openingPoint(P(), o) }; });
   const q = await screenOf(page, d.q);
   await rawDrag(page, [q, { x: q.x + 20, y: q.y }, { x: q.x + 50, y: q.y }]);
   await raf2(page);
-  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).not.toBe(d.t);
+  expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).not.toBe(d.t); // moved mid-drag
   await page.keyboard.press('Escape'); await raf2(page);
   expect(await page.evaluate(id => D.openings.find(o => o.id === id).t, d.id)).toBe(d.t);
 });
@@ -372,4 +380,54 @@ test('the real Download button writes a file that opens again with the same plan
   const text = require('fs').readFileSync(await dl.path(), 'utf8');
   const back = await page.evaluate(async t => { const before = JSON.stringify(P()); D = fresh(); await openFile({ text: async () => t }); return { same: JSON.stringify(P()) === before, date: D.info.date, client: D.info.client }; }, text);
   expect(back).toEqual({ same: true, date: '2026-03-15', client: 'Test Client' });
+});
+
+// ---- third audit of PR 52 ----
+test('a wall shorter than the touch reach is not deleted by a drop (its own ends never join)', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { const p = P(); p.nodes.push({ id: 1, x: 0, y: 0 }, { id: 2, x: 4, y: 0 }); p.walls.push({ id: 3, a: 1, b: 2 }); p.next = 4; });
+  const walls = await page.evaluate(() => { editDrop({ edit: 'wall', wall: 3, na: 1, nb: 2 }); return P().walls.length; });
+  expect(walls).toBe(1);
+});
+
+test('with Edit plan off, a wall chain can be ended by a Finish wall button on step 2', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => go(1));
+  expect(await page.evaluate(() => editing)).toBe(false);
+  const box = await page.locator('#board').boundingBox();
+  await page.mouse.click(box.x + box.width * .3, box.y + box.height * .4);
+  await expect(page.locator('#side button[data-finish]')).toBeVisible();
+  await page.locator('#side button[data-finish]').click();
+  expect(await page.evaluate(() => start)).toBeNull();
+  await expect(page.locator('#side button[data-finish]')).toHaveCount(0);
+});
+
+test('the page saves when it is hidden or closed', async ({ page }) => {
+  await page.goto('/index.html');
+  for (const ev of ['visibilitychange', 'pagehide']) {
+    await page.evaluate(([ev]) => {
+      localStorage.removeItem(KEY); D.info.client = 'Saved by ' + ev; // changed in memory only, not saved
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      dispatchEvent(new Event(ev === 'pagehide' ? 'pagehide' : 'visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, [ev]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client)).toBe('Saved by ' + ev);
+  }
+});
+
+test('keys do nothing to a wall or door while Before is protected, and say why', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const snap = await page.evaluate(() => JSON.stringify([P(), D.openings]));
+  await page.evaluate(() => { sel = { t: 'wall', id: P().walls[0].id }; draw(); });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Delete');
+  await page.evaluate(() => { sel = { t: 'op', id: D.openings[0].id }; draw(); });
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('Delete');
+  expect(await page.evaluate(() => JSON.stringify([P(), D.openings]))).toBe(snap);
+  await expect(page.locator('#toast')).toContainText('Before is protected');
+});
+
+test('opening a plan does not show "Centre moved, re-confirm?"', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.plan.nodes.forEach(n => { n.x += 300; }); loadDrawing(d); });
+  await expect(page.locator('#centreNote')).toBeHidden();
 });

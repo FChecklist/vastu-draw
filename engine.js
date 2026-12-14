@@ -87,8 +87,8 @@
   function deleteWall(p, id) { p.walls = p.walls.filter(w => w.id !== id); tidy(p); }
   /* move a corner; dropping it on another corner joins the two */
   function moveNode(p, id, q) { const n = node(p, id); n.x = q.x; n.y = q.y; }
-  function mergeNode(p, id, tol = 10) {
-    const n = node(p, id), other = p.nodes.find(m => m !== n && dist(m, n) <= tol);
+  function mergeNode(p, id, tol = 10, apart = []) { /* apart: corners it must not join (VDRW 1.1.0: a wall's own other end) */
+    const n = node(p, id), other = p.nodes.find(m => m !== n && !apart.includes(m.id) && dist(m, n) <= tol);
     if (!other) return;
     for (const w of p.walls) { if (w.a === id) w.a = other.id; if (w.b === id) w.b = other.id; }
     const seen = new Set();

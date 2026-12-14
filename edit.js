@@ -114,7 +114,12 @@ function editDrag(drag, p) {
 }
 /* when the finger lifts: a moved wall joins any corner it was dropped on (doors and windows stay on their walls) */
 function editDrop(drag) {
-  if (drag.edit === "wall") walls(() => { E.mergeNode(P(), drag.na, tol()); E.mergeNode(P(), drag.nb, tol()); });
+  /* a wall's own two ends never join each other (a short wall would vanish); each end may join a different corner */
+  if (drag.edit === "wall") walls(() => {
+    E.mergeNode(P(), drag.na, tol(), [drag.nb]);
+    const w = P().walls.find(x => x.id === drag.wall);
+    if (w) E.mergeNode(P(), drag.nb, tol(), [w.a === drag.nb ? w.b : w.a]);
+  });
 }
 /* how many pairs of walls cross each other (a moved wall does not cut the walls it crosses, so say so) */
 function crossings(plan) {

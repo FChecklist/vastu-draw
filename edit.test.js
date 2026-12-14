@@ -73,5 +73,17 @@ test('slideOpening: jumps to another wall only when clearly nearer than the wall
   /* the point (395, 6) is 6 from the top wall and 5 from the right wall: nearer, but not clearly (margin is tol/2 = 5) */
   E.slideOpening(p, o, P(395, 6), 10); assert.equal(o.wall, top.id);
   /* (399, 40) is 40 from the top wall and 1 from the right wall, within 2 x tol: it moves */
-  E.slideOpening(p, o, P(399, 15), 10); assert.notEqual(o.wall, top.id);
+  E.slideOpening(p, o, P(399, 15), 10); assert.equal(o.wall, p.walls[1].id); /* exactly the right wall */
+});
+
+test('slideOpening: the 2 x tol reach is pinned (15 away jumps, 25 away does not; a 0.5 x tol cap or no cap would fail)', () => {
+  const p = square(), top = p.walls[0], right = p.walls[1];
+  const a = { wall: top.id, t: 0.9 }; E.slideOpening(p, a, P(385, 150), 10); assert.equal(a.wall, right.id);
+  const b = { wall: top.id, t: 0.9 }; E.slideOpening(p, b, P(375, 150), 10); assert.equal(b.wall, top.id);
+});
+test('mergeNode with apart: a short wall is not deleted by joining its own two ends', () => {
+  const p = E.empty(); const a = { id: 1, x: 0, y: 0 }, b = { id: 2, x: 4, y: 0 }; p.nodes.push(a, b); p.walls.push({ id: 3, a: 1, b: 2 }); p.next = 4;
+  E.mergeNode(p, 1, 16, [2]); assert.equal(p.walls.length, 1);
+  const q = E.empty(); q.nodes.push({ id: 1, x: 0, y: 0 }, { id: 2, x: 4, y: 0 }); q.walls.push({ id: 3, a: 1, b: 2 });
+  E.mergeNode(q, 1, 16); assert.equal(q.walls.length, 0); /* the old behaviour, kept for a corner dragged on its neighbour */
 });
