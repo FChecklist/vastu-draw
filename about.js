@@ -1,0 +1,52 @@
+/* Vastu Draw: "About this plan" (client name, property, date, astrologer) for the report header.
+   Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001. Date 14 Dec 2026.
+   Purpose: there was no place to type the client's name after "Draw it yourself" (it jumped straight to step 2).
+   This form is one function, used in the Details step and in the sheet that opens from the "About" button, after
+   "Draw it yourself", and from the Report step. The details are saved inside the drawing (D.info) on this device only.
+   The fields reuse the ones that already exist: client, house (house or flat number), type (property type), expert
+   (astrologer). Only the date is new (D.info.date). Loaded after compare.js. */
+
+/* ---- the date: editable, today when nothing was typed ---- */
+const todayISO = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+/* a real calendar day written as YYYY-MM-DD (so 2026-02-31 is refused) */
+function validISO(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return false;
+  const y = +m[1], mo = +m[2], da = +m[3], t = new Date(y, mo - 1, da);
+  return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === da;
+}
+/* old drawings have no date: they show today, as the report always did */
+const aboutDateValue = () => validISO(D.info.date) ? D.info.date : todayISO();
+const aboutDateText = () => { const [y, m, d] = aboutDateValue().split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN"); };
+const aboutDate = () => `<label>Date</label><input data-info="date" type="date" value="${esc(aboutDateValue())}">`;
+
+/* ---- the form (typing is saved at once by the "input" handler in app.js, which writes D.info) ---- */
+const aboutForm = () => field("client", "Client name") + field("house", "House / flat number") +
+  `<label>Property type</label><select data-info="type">${opt(["House", "Flat", "Plot", "Factory", "Office", "Shop"], D.info.type)}</select>` +
+  aboutDate() + field("expert", "Astrologer / Vastu expert");
+
+const aboutBox = document.querySelector("#aboutBox");
+function openAbout(first) {
+  if (!aboutBox) return;
+  aboutBox.innerHTML = `<div role="dialog" aria-label="About this plan"><h3>About this plan</h3>
+    <p>${first ? "Before you draw: " : ""}these details go at the top of the report. They stay on this device and are not sent anywhere.</p>
+    ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Skip for now</button></div></div>`;
+  aboutBox.hidden = false;
+  aboutBox.querySelector("input")?.focus();
+}
+function closeAbout(save_) {
+  if (save_) { D.info.date = aboutDateValue(); save(); toast("Details saved"); } /* keep today's date if none was typed */
+  aboutBox.hidden = true; draw();
+}
+/* on the Report step: remind when the header would be empty */
+function aboutBanner() {
+  const missing = [!String(D.info.client || "").trim() && "client name", !String(D.info.expert || "").trim() && "astrologer name"].filter(Boolean);
+  return missing.length ? `<p class="warn">The report header has no ${missing.join(" and no ")}. <button data-about="open">About this plan</button></p>` : "";
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button,[data-about]"); if (!t || t.dataset.about === undefined) return;
+  const a = t.dataset.about;
+  if (a === "open") openAbout(false); else if (a === "save") closeAbout(true); else if (a === "skip") closeAbout(false);
+});
+/* Escape closes the sheet without saving more (what was typed is already kept) */
+addEventListener("keydown", e => { if (e.key === "Escape" && aboutBox && !aboutBox.hidden) closeAbout(false); });

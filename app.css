@@ -66,3 +66,11 @@ button.pic svg{width:46px;height:36px;flex:none}
 
 /* 139 mark: centred at the top of every page (owner rule: mandatory) */
 .m139{margin:0 auto;font-weight:700;color:#f5820a;white-space:nowrap}
+
+/* VDRW 1.1.0 (CHG-VDRW-20261214-001): Edit plan bar, the "Centre moved" note, and the About this plan sheet */
+#aboutBtn{min-height:30px;padding:3px 10px;font-size:13px;margin-left:8px}
+#centreNote{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fdf0e2;border-bottom:1px solid #c8650a;font-weight:600}#centreNote[hidden]{display:none}
+#aboutBox{position:fixed;inset:0;z-index:28;background:rgba(28,43,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}#aboutBox[hidden]{display:none}
+#aboutBox>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%}#aboutBox input,#aboutBox select{width:100%}
+.editbox{background:#fdf0e2;border-radius:8px;padding:6px 10px;margin-bottom:8px}.editbox p{margin:4px 0}
+@media print{#aboutBox,#centreNote{display:none!important}}

@@ -26,6 +26,8 @@
 | pictures.js | js | Photo pictures on screen | VDRW-C14 | SCR-009 | app.js | none | IMPLEMENTED - NOT VERIFIED | 0.x |
 | compass.js | js | Compass readings, averages, messages | VDRW-C10, C11 | SCR-006 | app.js | commercial.test.js | IMPLEMENTED - NOT VERIFIED | 0.x |
 | compare.js | js | Compare screen (two plans side by side) | VDRW-C13 | SCR-008 | app.js | none | IMPLEMENTED - NOT VERIFIED | 0.x |
+| edit.js | js | Edit plan: move, add and delete walls, doors, windows and items on every step; Before protection | VDRW-C13, C09 | SCR-002 to SCR-010 | app.js (hooks), laptop.js | edit.test.js, e2e/edit-plan.spec.js, e2e/touch-wall.spec.js | IMPLEMENTED - NOT VERIFIED (not run on a real phone) | 1.1.0 |
+| about.js | js | About this plan form (client, property, date, astrologer) for the report header | VDRW-C13, C07 | SCR-001, SCR-010 | app.js (hooks), index.html | e2e/about-plan.spec.js | IMPLEMENTED - NOT VERIFIED | 1.1.0 |
 | views.js | js | Views and headers for the phone and laptop layouts | VDRW-C13 | SCR-001 to SCR-010 | app.js | none | IMPLEMENTED - NOT VERIFIED | 0.x |
 | phone.js | js | Phone layout behaviour | VDRW-C13 | SCR-001 to SCR-010 | app.js | none (device tests owner) | IMPLEMENTED - NOT VERIFIED | 0.x |
 | laptop.js | js | Laptop layout behaviour | VDRW-C13 | SCR-001 to SCR-010 | app.js | none (device tests owner) | IMPLEMENTED - NOT VERIFIED | 0.x |

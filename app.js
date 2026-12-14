@@ -1,4 +1,8 @@
-/* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses. */
+/* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses.
+   Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001, 14 Dec 2026.
+   Purpose of this change (Phase 1, design DEC-PORT-021): "Edit plan" on every step (see edit.js), no accidental walls with a
+   finger, doors/windows/walls protected when Before is protected, the "centre moved" notice, and the About this plan form
+   (see about.js). Lines added for this change are marked VDRW 1.1.0. */
 const E=Engine,KEY="vastudraw.app",$=s=>document.querySelector(s),svg=$("#board");
 const STEPS=["Details","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
 const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Drawing room","Terrace","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area","Entrance","Passage","Verandah","Utility","Office","Work area"];
@@ -21,16 +25,24 @@ const thumb=([l,w])=>{const k=Math.min(44/l,34/w);return[l*k,Math.max(8,w*k)]};
 const FACE={"Cooking gas":"Cook faces",Bed:"Head points to","Study table":"Person faces","Cash locker":"Door opens to","Temple (pooja)":"Worshipper faces",WC:"Person faces",Chair:"Person faces",Sofa:"Person faces"};
 const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},perFt:20,measured:false,photo:null,leaveOut:{Balcony:true,Terrace:true,"Open area":true,Garage:true,Verandah:true},confirmed:false,mapped:false,north:0,fid:"f1",floors:[],scope:"floor",picks:[],anchor:null,marks:{},stage:"before",other:{},buildingBy:"all",roomPages:false,
  info:{client:"",house:"",type:"House",floor:"Ground",expert:"",notes:"",ceiling:10,readings:["","",""],readingsOut:["","",""],declination:""}});
-let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true;
+let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true,
+ /* VDRW 1.1.0: editing = the "Edit plan" switch is on; etool = what a tap does while it is on; centreNotice = show "Centre moved, re-confirm?" */
+ editing=false,etool="move",centreNotice=false;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2500)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch{toast("This browser could not save. Please download your drawing.")}}
 const snapshot=()=>JSON.stringify(D);
-function commit(before){if(before!==snapshot()){if(JSON.stringify(JSON.parse(before).plan)!==JSON.stringify(D.plan))D.confirmed=false;past.push(before);if(past.length>40)past.shift();future=[]}save()}
+/* VDRW 1.1.0: the centre is "confirmed" only until the plan really changes the centre of gravity. Before, any change to the plan
+   (even renaming a room) cleared it. Now it is cleared only when the centre itself moves; then the notice with Undo is shown. */
+function planChanged(old){
+ if(JSON.stringify(old.plan)===JSON.stringify(D.plan))return;
+ const was=D.confirmed,a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]),b=centre(E.rooms(P()));
+ if(E.centreMoved(a,b)){D.confirmed=false;if(was)centreNotice=JSON.stringify(D.plan)}}
+function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
 const change=f=>{const b=snapshot();f();commit(b);draw()};
-function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse(from.pop());start=ask=sel=null;save();draw()}
+function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse(from.pop());start=ask=sel=null;centreNotice=false;save();draw()}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -110,18 +122,20 @@ function draw(){
  if(!svg.clientWidth)return;
  const r=rooms(),c=centre(r),k=1/scale(),h=view.w*svg.clientHeight/svg.clientWidth;
  let box=`${view.x} ${view.y} ${view.w} ${h}`,body="",par="xMinYMin meet";
- const v=stepNo===5||stepNo===7?scopeView():null;
- if(stepNo===5&&v.c){const ch=chakraSvg(v,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
- else if(stepNo===7&&v.c&&v.ready){box="0 0 750 360";body=chartSvg(v.faces,v.c,v.sk).body;par="xMidYMid meet"}
+ /* VDRW 1.1.0: with Edit plan on, steps 6 and 8 show the flat plan, so there is something to move */
+ const v=(stepNo===5||stepNo===7)&&!editing?scopeView():null;
+ if(v&&stepNo===5&&v.c){const ch=chakraSvg(v,Math.min(svg.clientWidth,svg.clientHeight));box=ch.box;body=ch.body;par="xMidYMid meet"}
+ else if(v&&stepNo===7&&v.c&&v.ready){box="0 0 750 360";body=chartSvg(v.faces,v.c,v.sk).body;par="xMidYMid meet"}
  else{
   let grid=D.perFt*(view.w/D.perFt>150?10:view.w/D.perFt>45?5:1);while((view.w+h)/grid>200)grid*=10;
   for(let x=Math.ceil(view.x/grid)*grid;x<view.x+view.w;x+=grid)body+=`<path d="M${x} ${view.y}v${h}" stroke="#f0ece3" stroke-width="${k}"/>`+text(x,view.y+9*k,Math.round(x/D.perFt),9,"#9aa3ad",400,k);
   for(let y=Math.ceil(view.y/grid)*grid;y<view.y+h;y+=grid)body+=`<path d="M${view.x} ${y}h${view.w}" stroke="#f0ece3" stroke-width="${k}"/>`+text(view.x+11*k,y,Math.round(y/D.perFt),9,"#9aa3ad",400,k);
   body+=planSvg(r,k,{photo:stepNo<=2,wallNo:[1,2,8].includes(stepNo),lengths:stepNo<=2,corners:stepNo===4&&D.floors.length>0,items:stepNo>=3,paint:stepNo===8});
-  if(stepNo===1)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${(tool==="move"?8:4)*k}" fill="#0e7c6e"/>`);
+  if(stepNo===1||editing)P().nodes.forEach(n=>body+=`<circle cx="${n.x}" cy="${n.y}" r="${((tool==="move"&&stepNo===1)||editing?8:4)*k}" fill="#0e7c6e"/>`);
   if(stepNo>=4&&c)body+=dot(c,k)+text(c.x,c.y+17*k,"Centre",11,"#c8650a",700,k);
   if(stepNo===8){const f=rooms()[openRoom];if(f)body+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="#c8650a" fill-opacity=".12" stroke="#c8650a" stroke-width="${4*k}"/>`}
-  if(start&&stepNo===1){body+=`<circle cx="${start.x}" cy="${start.y}" r="${8*k}" fill="none" stroke="#c8650a" stroke-width="${3*k}"/>`;
+  if(editing&&typeof editHandles==="function")body+=editHandles(k);
+  if(start&&(stepNo===1||editing)){body+=`<circle cx="${start.x}" cy="${start.y}" r="${8*k}" fill="none" stroke="#c8650a" stroke-width="${3*k}"/>`;
    if(hover){const e=E.snap(P(),E.straighten(start,hover),tol());body+=line(start,e,"#c8650a",3*k,`stroke-dasharray="${8*k} ${5*k}"`)+text((start.x+e.x)/2,(start.y+e.y)/2-14*k,ft(E.dist(start,e)),12,"#c8650a",700,k)}}
  }
  svg.setAttribute("viewBox",box);svg.setAttribute("preserveAspectRatio",par);svg.innerHTML=body;
@@ -152,10 +166,13 @@ function chrome_(r,c){
  let t=(TOOLS[stepNo]||[]).map(([k,l])=>`<button data-tool="${k}" class="${tool===k?"sel":""}">${l}</button>`).join("");
  if(stepNo===1)t=`<label class="btn primary">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label>`+t+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
  if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
+ /* VDRW 1.1.0: the Edit plan switch sits first on every step; while it is on, its own tools replace the step tools */
+ if(typeof editBar==="function")t=editBar(t);
  bar.innerHTML=t;bar.style.display=t?"flex":"none";
  nav.scrollLeft=navX;bar.scrollLeft=barX;
  if(shownStep!==stepNo){shownStep=stepNo;nav.querySelector(".sel").scrollIntoView({block:"nearest",inline:"center"});$("#side").scrollTop=0}
- $("#hint").textContent=HINTS[stepNo];
+ $("#hint").textContent=editing&&typeof EDIT_HINT!=="undefined"?EDIT_HINT:HINTS[stepNo];
+ if(typeof showCentreNote==="function")showCentreNote();
  $("#back").disabled=stepNo===0;$("#next").disabled=stepNo===9;$("#undo").disabled=!past.length;$("#redo").disabled=!future.length;
  /* do not rebuild a panel while the user is typing in it */
  if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea,#side select"))return;
@@ -171,9 +188,9 @@ function checkTable(r){const c=checks(r),f=v=>ft(v*D.perFt);return c.length?`<h4
 const floorCol=v=>v.mode==="building";
 function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${v.items.map(it=>`<tr>${floorCol(v)?`<td>${esc(it.floor)}</td>`:""}<td>O${+it.no}</td><td>${esc(it.name)}</td><td>${v.c&&v.ready?dirAt(v.c,it.q):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items here.</p>"}
 function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
-function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+stepPanel(r,c)}
+function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
 function stepPanel(r,c){const i=D.info;
- if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert");
+ if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row"><button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
@@ -186,7 +203,7 @@ function stepPanel(r,c){const i=D.info;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
   return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${objectList()}`}
  if(stepNo===8)return photoPanel();
- if(stepNo===9)return`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
+ if(stepNo===9)return(typeof aboutBanner==="function"?aboutBanner():"")+`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
@@ -205,7 +222,7 @@ function report(){
  sel=keep;
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
- <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
+ <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
  <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
@@ -230,7 +247,9 @@ function guided(p){
  const x=near(D.guides.v,p.x,p.y),y=near(D.guides.h,p.y,p.x);return{x:x?x[0]:p.x,y:y?y[0]:p.y}}
 function addWall(a,b){let end;walls(()=>end=E.addWall(P(),a,b,tol()));return end}
 function tap(p){
+ if(editing&&typeof editTap==="function"){editTap(p);return}/* VDRW 1.1.0: Edit plan handles every tap itself */
  if(stepNo===1){
+  if((tool==="wall"||tool==="erase")&&typeof wallsLocked==="function"&&wallsLocked())return;/* VDRW 1.1.0 */
   if(tool==="wall")p=guided(p);
   if(tool==="wall"){if(!start){start=E.snap(P(),p,tol());return}
    const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);commit(before);start=!end||closing?null:{x:end.x,y:end.y}}
@@ -240,7 +259,7 @@ function tap(p){
   if(tool==="name"){const f=rooms().filter(f=>E.inside(p,f.pts)).sort((a,b)=>a.area-b.area)[0];sel=null;if(f)ask={room:f};else toast("That space is not closed yet")}
   else if(tool==="length"){const w=wallAt(p);if(w){ask={len:E.dist(E.node(P(),w.wall.a),E.node(P(),w.wall.b)),wall:w.wall.id};sel={t:"wall",id:w.wall.id}}}
   else if(op)sel={t:"op",id:op.id};
-  else if(tool==="door"||tool==="window"){const w=wallAt(p);if(!w){sel=null;toast("Tap on a wall");return}
+  else if(tool==="door"||tool==="window"){if(typeof wallsLocked==="function"&&wallsLocked())return;const w=wallAt(p);if(!w){sel=null;toast("Tap on a wall");return}
    change(()=>{const door=tool==="door",o={id:newId(),type:tool,no:D.nextNo[door?"d":"w"]++,wall:w.wall.id,t:Math.min(.98,Math.max(.02,w.t)),width:door?3:4,height:door?7:4,main:door&&!D.openings.some(x=>x.main)};D.openings.push(o);sel={t:"op",id:o.id}})}
   else sel=null}
  else if(stepNo===3){
@@ -251,31 +270,39 @@ function tap(p){
 
 /* one finger draws or moves, two fingers zoom */
 const fingers=new Map();let pinch=null,press=null;
-const flat=()=>stepNo!==5&&stepNo!==7;
+/* VDRW 1.1.0: with Edit plan on, the flat plan is shown on every step, so it can be touched on every step */
+const flat=()=>(stepNo!==5&&stepNo!==7)||editing;
+/* is a drag on empty ground drawing a wall? (step 2 Wall tool, or the Edit plan Wall tool) */
+const wallDraw=()=>editing?etool==="wall":stepNo===1&&tool==="wall";
 const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
 svg.addEventListener("pointerdown",e=>{
  document.activeElement?.blur();
  if(!flat())return;try{svg.setPointerCapture(e.pointerId)}catch{}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size===2){const n=two(),r=svg.getBoundingClientRect();pinch={...n,w:view.w,anchor:{x:view.x+(n.x-r.left)/scale(),y:view.y+(n.y-r.top)/scale()}};press=null;if(drag){D=JSON.parse(drag.before);drag=null}return}
- const p=at(e);press={x:e.clientX,y:e.clientY,from:p,view:{...view},moved:false};drag=null;
- if(stepNo===1&&tool==="move"){const n=P().nodes.find(m=>E.dist(m,p)<=tol()*1.5);if(n)drag={node:n.id,before:snapshot()}}
- if(stepNo===3&&!placing&&!locked()){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}});
+ const p=at(e);press={x:e.clientX,y:e.clientY,from:p,view:{...view},moved:false,touch:e.pointerType==="touch"};drag=null;
+/* VDRW 1.1.0: Edit plan finds the thing under the finger or mouse (corner handle, door or window, item, corner, wall) */
+ if(editing&&typeof editGrab==="function")drag=editGrab(p);
+ else if(stepNo===1&&tool==="move"&&!(typeof wallsLocked==="function"&&wallsLocked())){const n=P().nodes.find(m=>E.dist(m,p)<=tol()*1.5);if(n)drag={node:n.id,before:snapshot()}}
+ if(!editing&&stepNo===3&&!placing&&!locked()){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}});
 svg.addEventListener("pointermove",e=>{
- if(!fingers.has(e.pointerId)){if(start&&stepNo===1){hover=at(e);draw()}return}
+ if(!fingers.has(e.pointerId)){if(start&&(stepNo===1||editing)){hover=at(e);draw()}return}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch){if(fingers.size<2)return;const n=two(),r=svg.getBoundingClientRect();view.w=Math.min(8000,Math.max(120,pinch.w*pinch.d/n.d));view.x=pinch.anchor.x-(n.x-r.left)/scale();view.y=pinch.anchor.y-(n.y-r.top)/scale();draw();return}
  if(!press)return;if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;if(!press.moved)return;const p=at(e);
  if(drag?.node){E.moveNode(P(),drag.node,p);draw()}
  else if(drag?.item){const it=D.items.find(x=>x.id===drag.item);it.x=p.x+drag.dx;it.y=p.y+drag.dy;sel={t:"item",id:it.id};draw()}
- else if(stepNo===1&&tool==="wall"){start||=E.snap(P(),press.from,tol());hover=p;draw()}
+ else if(drag?.edit){editDrag(drag,p);draw()}/* VDRW 1.1.0: a wall or a door/window being dragged */
+ /* VDRW 1.1.0: a finger drag never draws a wall (it pans); only tap, tap draws on touch. A mouse still drags to draw. */
+ else if(wallDraw()&&!press.touch){start||=E.snap(P(),press.from,tol());hover=p;draw()}
  else{view.x=press.view.x-(e.clientX-press.x)/scale();view.y=press.view.y-(e.clientY-press.y)/scale();draw()}});
 function release(e){
  if(!fingers.delete(e.pointerId))return;
  if(pinch){if(!fingers.size)pinch=null;return}
+ if(press&&e.type==="pointercancel"&&drag)D=JSON.parse(drag.before);/* VDRW 1.1.0: a cancelled drag puts the plan back as it was */
  if(press&&e.type==="pointerup"){
-  if(drag&&press.moved){if(drag.node)walls(()=>E.mergeNode(P(),drag.node,tol()));commit(drag.before)}
-  else if(press.moved&&stepNo===1&&tool==="wall"&&start){const b=snapshot();addWall(start,guided(at(e)));commit(b);start=null}
+  if(drag&&press.moved){if(drag.node)walls(()=>E.mergeNode(P(),drag.node,tol()));if(drag.edit)editDrop(drag);commit(drag.before);if(typeof editCheck==="function")editCheck(drag)}
+  else if(press.moved&&wallDraw()&&!press.touch&&start){const b=snapshot();addWall(start,guided(at(e)));commit(b);start=null}
   else if(!press.moved)tap(at(e))}
  drag=press=hover=null;draw()}
 svg.addEventListener("pointerup",release);svg.addEventListener("pointercancel",release);
@@ -286,7 +313,7 @@ function fit(){
  if(!xs.length){view={x:-40,y:-40,w:Math.max(500,svg.clientWidth)};return draw()}
  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
 /* the tool bar can change the board's height, so draw first and then fit */
-function go(n){document.activeElement?.blur();stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
+function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
 const setNorth=v=>{D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360;document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});save();draw()};
 
 document.addEventListener("click",async e=>{
@@ -307,6 +334,7 @@ document.addEventListener("click",async e=>{
  else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5&&v<=2000)){toast("Type a length from 0.5 to 2000 feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
  else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
  else if("main" in d)change(()=>D.openings.forEach(o=>o.main=o.id===sel.id));
+ else if("delop" in d&&typeof wallsLocked==="function"&&wallsLocked());/* VDRW 1.1.0: doors are protected with Before */
  else if("delop" in d)change(()=>{D.openings=D.openings.filter(o=>o.id!==sel.id);sel=null});
  else if(("turn" in d||"copy" in d||"del" in d)&&locked())toast("Before is protected. Choose Suggested.");
  else if("turn" in d)change(()=>it.rot=(it.rot+45)%360);
@@ -315,7 +343,7 @@ document.addEventListener("click",async e=>{
  else if("done" in d){sel=null;draw()}
  else if("confirm" in d)change(()=>D.confirmed=!D.confirmed);
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
- else if("manual" in d)go(1);
+ else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
@@ -350,6 +378,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.comment){save()}
  else if(d.read!==undefined||"declination" in d)useCompass();
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
+ else if(d.op&&typeof wallsLocked==="function"&&wallsLocked()){t.blur();draw()}
  else if(d.op){const v=+t.value,o=D.openings.find(x=>x.id===sel?.id);if(o&&!(v>0&&v<=100)){toast("Type a number up to 100");t.blur();draw()}else if(o)change(()=>o[d.op]=d.op==="t"?Math.min(.98,Math.max(.02,v/100)):v)}
  else if(d.item&&locked()){t.blur();toast("Before is protected. Choose Suggested.");draw()}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes must be more than 0 and up to 200 feet")})}

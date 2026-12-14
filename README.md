@@ -14,6 +14,12 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay does see: the room name, the ids of your photos (sent in the request path), the size of each locked part, a random device tag on each request, and a live connection for up to 8 devices. It sends other devices a message that says only "changed".
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
+## Edit plan and About this plan (1.1.0)
+- `edit.js`: the "Edit plan" switch on every step: drag walls, doors, windows and items; add and delete; protected while Before is protected. `app.js` calls it only through a few hooks (`editBar`, `editPanel`, `editTap`, `editGrab`, `editDrag`, `editDrop`, `editHandles`, `editCheck`).
+- `about.js`: the "About this plan" form (client, house or flat number, property type, date, astrologer) for the report header. One function, `aboutForm()`. Stored in the drawing (`D.info`) on the device only; the date is `D.info.date` (optional; today when empty).
+- On a phone the Wall tool draws by tap, tap only (a finger drag pans). A mouse still drags to draw.
+- Browser tests: `npm install`, then `npx playwright install chromium` and `npm run test:e2e` (CI does this). The golden-master test compares with values recorded from 1.0.8 in `e2e/fixtures/`.
+
 ## Run locally (Windows)
     python -m http.server 8080
 Then open http://localhost:8080 in Edge or Chrome.
