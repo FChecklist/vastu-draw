@@ -56,11 +56,20 @@ function planChanged(old){
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
 const change=f=>{const b=snapshot();f();commit(b);draw()};
-function travel(from,to){if(!from.length)return;to.push(snapshot());D=JSON.parse(from.pop());start=ask=sel=null;centreNotice=false;save();draw()}
+/* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
+   the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
+let photoAt=new Map();
+function travel(from,to){if(!from.length)return;const cur=snapshot();to.push(cur);const target=from.pop();D=JSON.parse(target);start=ask=sel=null;centreNotice=false;
+ if(photoAt.has(target)){const set=photoAt.get(target);photoAt.set(cur,photos.slice());replacePhotos(set).then(loadPhotos).then(draw).catch(()=>toast("The photos could not be restored."))}
+ save();draw()}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos",mode),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})};
+/* VDRW 1.1.0: swap the whole photo set in ONE database transaction: either every new photo is in and the old ones are gone, or nothing changed */
+const replacePhotos=async list=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
+ t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
+ try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}})};
 let loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
 function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok({src:c.toDataURL("image/jpeg",.7),w:c.width,h:c.height})};img.onerror=no;img.src=url})}
 
@@ -157,7 +166,8 @@ function draw(){
 
 /* ---- tool bar and side panel ---- */
 const opt=(list,cur)=>list.map(v=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(v)||"-"}</option>`).join("");
-const field=(k,l)=>`<label>${l}</label><input data-info="${k}" value="${esc(D.info[k])}">`;
+/* a label is tied to its box (for/id); pre keeps the ids different when the Details panel and the About sheet are both on the page */
+const field=(k,l,pre="p-")=>`<label for="${pre}${k}">${l}</label><input id="${pre}${k}" data-info="${k}" value="${esc(D.info[k])}">`;
 const notYet=`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
 // Area chart (step 8) waits for the same two steps, but its message must name the chart (PHONE-8: it used the Directions text).
 const chartNotYet=`<p><b>The area chart comes after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
@@ -205,7 +215,7 @@ function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor
 function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
 function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
 function stepPanel(r,c){const i=D.info;
- if(stepNo===0)return`<button class="primary upload" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
+ if(stepNo===0)return`<button class="primary upload" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label for="p-type">Property</label><select id="p-type" data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label for="p-floor">Floor</label><select id="p-floor" data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
@@ -378,15 +388,20 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
 async function openFile(f){
  const x=JSON.parse(await f.text());
  if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
- /* VDRW 1.1.0: opening a drawing replaces everything, so it respects a protected Before, asks first when there is something to lose,
-    and keeps one undo step (Undo brings the drawing back; the photos of the replaced drawing are not kept). */
+ /* VDRW 1.1.0: every photo is checked BEFORE anything is changed */
+ const incoming=x.photos==null?[]:x.photos;
+ if(!Array.isArray(incoming)||incoming.some(p=>!p||typeof p!=="object"||!(typeof p.id==="string"||typeof p.id==="number")||p.id===""||typeof p.src!=="string"||!p.src.startsWith("data:image/")))throw new Error("bad photo");
+ const next=normalize(x.drawing);
+ /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
- if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced, and its stored photos will be deleted. Undo brings the drawing back but not its photos. Download it first to keep everything."))return;
- const before=snapshot();
- D=normalize(x.drawing);centreNotice=false;past=[before];future=[];/* the undo step is in place before the slow photo work below */
- await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();save();draw();toast("Drawing opened")}
+ if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(photos.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(photos.length?" with its photos":"")+". Download it first if you want a copy."))return;
+ const before=snapshot(),oldPhotos=photos.slice();
+ await replacePhotos(incoming);/* if this fails nothing has changed: the old photos are still there and D is untouched */
+ photoAt=new Map([[before,oldPhotos]]);
+ D=next;centreNotice=false;past=[before];future=[];/* D is replaced last, together with its undo step */
+ await loadPhotos();save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);

@@ -17,12 +17,12 @@ function validISO(s) {
 /* old drawings have no date: they show today, as the report always did */
 const aboutDateValue = () => validISO(D.info.date) ? D.info.date : todayISO();
 const aboutDateText = () => { const [y, m, d] = aboutDateValue().split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN"); };
-const aboutDate = () => `<label>Date</label><input data-info="date" type="date" value="${esc(aboutDateValue())}">`;
+const aboutDate = (pre = "p-") => `<label for="${pre}date">Date</label><input id="${pre}date" data-info="date" type="date" value="${esc(aboutDateValue())}">`;
 
 /* ---- the form (typing is saved at once by the "input" handler in app.js, which writes D.info) ---- */
-const aboutForm = () => field("client", "Client name") + field("house", "House / flat number") +
-  `<label>Property type</label><select data-info="type">${opt(["House", "Flat", "Plot", "Factory", "Office", "Shop"], D.info.type)}</select>` +
-  aboutDate() + field("expert", "Astrologer / Vastu expert");
+const aboutForm = () => field("client", "Client name", "ab-") + field("house", "House / flat number", "ab-") +
+  `<label for="ab-type">Property type</label><select id="ab-type" data-info="type">${opt(["House", "Flat", "Plot", "Factory", "Office", "Shop"], D.info.type)}</select>` +
+  aboutDate("ab-") + field("expert", "Astrologer / Vastu expert", "ab-");
 
 const aboutBox = document.querySelector("#aboutBox");
 let aboutOpenerId = "", aboutOpener = null; /* where the focus goes back to when the sheet closes */

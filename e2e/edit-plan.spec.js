@@ -696,17 +696,87 @@ test('Upload (Details step, Trace walls step, Edit bar) is a real button: Enter 
   expect(await page.evaluate(() => document.activeElement.dataset.etool)).toBe('wall');
 });
 
-test('the open-a-drawing question says the stored photos will be deleted and Undo does not bring them back', async ({ page }) => {
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const fileOf = (drawing, photos) => ({ name: 'x.draw', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ drawing, photos })) });
+const goldenDrawing = () => JSON.parse(require('fs').readFileSync(GOLDEN, 'utf8')).drawing;
+const putPhotos = (page, list) => page.evaluate(async l => { await replacePhotos(l); await loadPhotos(); }, list);
+const downloaded = async page => { const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]); return JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')); };
+
+test('the open-a-drawing question mentions photos only when there are some, and says Undo brings them back', async ({ page }) => {
   await page.goto('/index.html');
   await otherPlan(page);
-  let text = ''; page.on('dialog', d => { text = d.message(); d.dismiss(); });
+  const texts = []; page.on('dialog', d => { texts.push(d.message()); d.dismiss(); });
   await page.evaluate(() => go(9));
   await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
-  await expect.poll(() => text).toContain('stored photos will be deleted');
-  expect(text).toContain('Undo brings the drawing back but not its photos');
+  await expect.poll(() => texts.length).toBe(1);
+  expect(texts[0]).not.toContain('photos');
+  await putPhotos(page, [{ id: 'a1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.locator('#side input[data-open]').setInputFiles({ name: 'second.draw', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ drawing: goldenDrawing(), photos: [] })) });
+  await expect.poll(() => texts.length).toBe(2);
+  expect(texts[1]).toContain('with its stored photos'); expect(texts[1]).toContain('Undo brings the previous drawing back with its photos');
 });
 
-test('the picture-import note counts a traced picture as a drawing that will be replaced', async ({ page }) => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'import.js'), 'utf8');
-  expect(src).toContain('D.plan.walls.length || D.items.length || D.photo ?');
+test('open then Undo gives back the original drawing AND its photos (screen, database and downloaded file); Redo brings the opened ones', async ({ page }) => {
+  await page.goto('/index.html');
+  const old = await otherPlan(page);
+  await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => go(9));
+  const originalFile = await downloaded(page);
+  page.on('dialog', d => d.accept());
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'new1', floor: 'f1', stage: 'before', at: 'w2', src: PNG }, { id: 'new2', floor: 'f1', stage: 'before', at: 'w3', src: PNG }]));
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('new1,new2');
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('orig1');
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+  const db = await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join());
+  expect(db).toBe('orig1');
+  const again = await downloaded(page);
+  expect(again.photos).toEqual(originalFile.photos); expect(again.drawing.plan).toEqual(originalFile.drawing.plan);
+  await page.locator('#redo').click();
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('new1,new2');
+});
+
+test('a file with a bad photo entry changes nothing: drawing, photos and undo list stay, and an error is shown', async ({ page }) => {
+  await page.goto('/index.html');
+  const old = await otherPlan(page);
+  await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  let asked = 0; page.on('dialog', d => { asked++; d.accept(); });
+  const pastBefore = await page.evaluate(() => past.length);
+  await page.evaluate(() => go(9));
+  for (const bad of [[{ id: 'ok', src: PNG }, { src: PNG }], [{ id: 'x', src: 'not an image' }], ['text'], [null]]) {
+    await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), bad));
+    await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
+    expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+    expect(await page.evaluate(() => photos.map(p => p.id).join())).toBe('orig1');
+    expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
+    expect(await page.evaluate(() => past.length)).toBe(pastBefore);
+    await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+  }
+  expect(asked, 'no question is asked for a file that cannot be opened').toBe(0);
+});
+
+test('swapping photos is one transaction: if one entry is refused by the database, the old photos stay', async ({ page }) => {
+  await page.goto('/index.html');
+  await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  const rejected = await page.evaluate(async png => { try { await replacePhotos([{ id: 'good', src: png }, { noId: true }]); return 'accepted'; } catch (e) { return e.name; } }, PNG);
+  expect(rejected, 'the database refused the entry that has no id').toBe('DataError');
+  expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
+});
+
+test('About form boxes have accessible names (labels tied to the boxes), in the sheet and in the Details panel at the same time', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => go(0));
+  await page.locator('#aboutBtn').click();
+  for (const name of ['Client name', 'House / flat number', 'Property type', 'Date', 'Astrologer / Vastu expert']) {
+    await expect(page.locator('#aboutBox').getByLabel(name), `sheet: ${name}`).toHaveCount(1);
+    await expect(page.locator('#side').getByLabel(name === 'Property type' ? 'Property' : name, { exact: true }), `panel: ${name}`).toHaveCount(1);
+  }
+  const ids = await page.evaluate(() => [...document.querySelectorAll('[id]')].map(e => e.id)); expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('the picture-import warning on its last screen is shown for a drawing that has only a traced picture', async ({ page }) => {
+  await page.goto('/index.html');
+  expect(await page.evaluate(() => PlanReader.replaceNote())).toBe('');
+  await page.evaluate(() => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }; });
+  expect(await page.evaluate(() => PlanReader.replaceNote())).toContain('Your present drawing will be replaced');
 });

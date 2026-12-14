@@ -301,11 +301,15 @@
   }
 
   /* ---- 7 finish ---- */
+  /* the warning on the last screen: shown when there is a drawing (walls, items or a traced picture) that would be replaced */
+  function replaceNote() {
+    return D.plan.walls.length || D.items.length || D.photo ? note("<b>Your present drawing will be replaced.</b> Download it first if you want to keep it. Undo also brings it back.", "warn") : "";
+  }
   function finishStage() {
     const sized = S.known ? "set from your wall" : S.guess.cad ? "from the CAD file" : S.guess.perFt ? "estimated (please check one wall later)" : "not set yet";
     frame(6, `<h3>Ready to put into your drawing</h3><ul><li>Plan picture, to trace over</li><li>${S.rooms.length} room names (they appear when the walls around them are closed)</li><li>${S.sizes.length} printed sizes, to check your rooms against</li>
       <li>${S.useWalls ? S.walls.length + " walls" : "No walls: you trace them, and your points settle onto the lines of the plan"}</li><li>Size: ${sized}</li></ul>
-      ${D.plan.walls.length || D.items.length || D.photo ? note("<b>Your present drawing will be replaced.</b> Download it first if you want to keep it. Undo also brings it back.", "warn") : ""}`,
+      ${replaceNote()}`,
       `<button data-r="back-size">← Back</button><button class="primary" data-r="apply">Put into my drawing</button>`);
   }
   function apply() {
@@ -354,5 +358,5 @@
     else if (r === "use-walls") { S.useWalls = e.target.checked; drawSizeStage(); }
     else if (r === "north") S.north = +e.target.value;
   });
-  window.PlanReader = { open, state: () => S };
+  window.PlanReader = { open, state: () => S, replaceNote };
 })();
