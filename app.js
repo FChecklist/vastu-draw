@@ -178,7 +178,7 @@ function chrome_(r,c){
  const nav=$("#steps"),bar=$("#tools"),navX=nav.scrollLeft,barX=bar.scrollLeft;
  nav.innerHTML=STEPS.map((s,i)=>`<button data-go="${i}" class="${i===stepNo?"sel":""}">${i+1} ${s}</button>`).join("");
  let t=(TOOLS[stepNo]||[]).map(([k,l])=>`<button data-tool="${k}" class="${tool===k?"sel":""}">${l}</button>`).join("");
- if(stepNo===1)t=`<label class="btn primary">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label>`+t+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
+ if(stepNo===1)t=`<button class="primary" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden>`+t+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
  if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
  /* VDRW 1.1.0: the Edit plan switch sits first on every step; while it is on, its own tools replace the step tools */
  if(typeof editBar==="function")t=editBar(t);
@@ -205,7 +205,7 @@ function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor
 function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
 function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
 function stepPanel(r,c){const i=D.info;
- if(stepNo===0)return`<label class="btn primary upload">⬆ Upload PDF, image or drawing<input data-upload type="file" hidden></label><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
+ if(stepNo===0)return`<button class="primary upload" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label>Property</label><select data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label>Floor</label><select data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
  if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
@@ -383,7 +383,7 @@ async function openFile(f){
  if(typeof wallsLocked==="function"&&wallsLocked())return;
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
- if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced."))return;
+ if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced, and its stored photos will be deleted. Undo brings the drawing back but not its photos. Download it first to keep everything."))return;
  const before=snapshot();
  D=normalize(x.drawing);centreNotice=false;await store("readwrite",s=>s.clear());for(const p of x.photos||[])await store("readwrite",s=>s.put(p));await loadPhotos();past=[before];future=[];save();draw();toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */

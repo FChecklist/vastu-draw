@@ -678,15 +678,35 @@ test('focus returns to the Report-step About button after the sheet closes, even
   expect(await page.evaluate(() => !!document.activeElement.closest('[data-about="open"]') && !document.querySelector('#aboutBox').contains(document.activeElement))).toBe(true);
 });
 
-test('the Edit-bar Upload is a button the keyboard can use, and focus stays on a bar control after it redraws', async ({ page }) => {
-  await page.goto('/index.html'); await page.evaluate(() => go(1));
+test('Upload (Details step, Trace walls step, Edit bar) is a real button: Enter and Space each open exactly ONE file chooser; focus stays on a bar control after it redraws', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { // count every time a file chooser is asked for (the hidden input's click)
+    window.__pickers = 0; const orig = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (this.type === 'file') window.__pickers++; return orig.apply(this, arguments); };
+  });
+  const press = async (locator, key) => { await page.evaluate(() => { window.__pickers = 0; }); await locator.focus(); await page.keyboard.press(key); return page.evaluate(() => window.__pickers); };
+  await page.evaluate(() => go(0));
+  for (const key of ['Enter', 'Space']) expect(await press(page.locator('#side button[data-pickfile]'), key), `Details step, ${key}`).toBe(1);
+  await page.evaluate(() => go(1));
+  for (const key of ['Enter', 'Space']) expect(await press(page.locator('#tools button[data-pickfile]'), key), `Trace walls step, ${key}`).toBe(1);
   await page.locator('#tools button[data-edit]').click();
-  const up = page.locator('#tools button[data-pickfile]');
-  await up.focus();
-  await page.evaluate(() => { window.__clicks = 0; document.addEventListener('click', e => { if (e.target.closest('[data-pickfile]')) window.__clicks++; }, true); });
-  await page.keyboard.press('Enter'); // a real button: Enter is a click (a label with a hidden input could not be reached by keyboard)
-  expect(await page.evaluate(() => window.__clicks)).toBe(1);
+  for (const key of ['Enter', 'Space']) expect(await press(page.locator('#tools button[data-pickfile]'), key), `Edit bar, ${key}`).toBe(1);
   await page.locator('#tools button[data-etool="wall"]').focus();
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => document.activeElement.dataset.etool)).toBe('wall');
+});
+
+test('the open-a-drawing question says the stored photos will be deleted and Undo does not bring them back', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page);
+  let text = ''; page.on('dialog', d => { text = d.message(); d.dismiss(); });
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(GOLDEN);
+  await expect.poll(() => text).toContain('stored photos will be deleted');
+  expect(text).toContain('Undo brings the drawing back but not its photos');
+});
+
+test('the picture-import note counts a traced picture as a drawing that will be replaced', async ({ page }) => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'import.js'), 'utf8');
+  expect(src).toContain('D.plan.walls.length || D.items.length || D.photo ?');
 });
