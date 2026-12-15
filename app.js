@@ -58,10 +58,22 @@ function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));
 const change=f=>{const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
-let photoAt=new Map();
-function travel(from,to){if(!from.length)return;const cur=snapshot();to.push(cur);const target=from.pop();D=JSON.parse(target);start=ask=sel=null;centreNotice=false;
- if(photoAt.has(target)){const set=photoAt.get(target);photoAt.set(cur,photos.slice());replacePhotos(set).then(loadPhotos).then(draw).catch(()=>toast("The photos could not be restored."))}
+let photoAt=new Map(),travelling=false;
+function travel(from,to){if(!from.length||travelling)return;
+ const target=from[from.length-1];
+ if(photoAt.has(target))return travelWithPhotos(from,to,target);
+ const cur=snapshot();to.push(cur);from.pop();D=JSON.parse(target);start=ask=sel=null;centreNotice=false;
  save();draw()}
+/* Undo or Redo across an "open a drawing": the photos are swapped FIRST; the drawing, the lists and the saved copy change only after that worked.
+   If it fails, nothing has changed and the reason is shown. */
+async function travelWithPhotos(from,to,target){
+ travelling=true;const cur=snapshot(),set=photoAt.get(target),mine=photos.slice();
+ try{
+  try{await replacePhotos(set);photos=await readPhotos()}catch(e){try{await replacePhotos(mine)}catch{}throw storageError(e)}
+  if(from[from.length-1]!==target){await replacePhotos(mine).catch(()=>{});photos=mine;return}/* something else changed meanwhile: give up cleanly */
+  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();draw()
+ }catch(e){photos=mine;draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
+ finally{travelling=false}}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -71,6 +83,11 @@ const replacePhotos=async list=>{const d=await db;return new Promise((ok,no)=>{c
  t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
  try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}})};
 let loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
+/* VDRW 1.1.0: the same read, but a failure is reported (used when opening a drawing and on Undo, where a silent empty list would lose photos) */
+const readPhotos=async()=>store("readonly",s=>s.getAll());
+/* a failure to use the browser's database is said as it is: it is not a bad file */
+function storageError(e){const q=e&&(e.name==="QuotaExceededError"||/quota/i.test(e.message||""));
+ const x=new Error("storage");x.userMessage=q?"This device has no room left to store the photos. Free some space and try again. Nothing was changed.":"The browser could not use its photo storage. Nothing was changed.";return x}
 function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok({src:c.toDataURL("image/jpeg",.7),w:c.width,h:c.height})};img.onerror=no;img.src=url})}
 
 /* ---- facts about the drawing ---- */
@@ -377,7 +394,7 @@ document.addEventListener("click",async e=>{
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];centreNotice=false;await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
+ else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(d.info){D.info[d.info]=t.value;save()}
@@ -385,30 +402,53 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){D.info.declination=t.value;save();showCompass()}
  else if("north" in d&&t.value!=="")setNorth(t.value)});
+/* VDRW 1.1.0: a file is checked completely before anything on the device is touched */
+const isNum=v=>typeof v==="number"&&Number.isFinite(v);
+const RASTER=/^data:image\/(png|jpeg|jpg|webp|gif|bmp);base64,/i; /* no svg: a picture that can carry code is refused */
+function photoOk(p){return !!p&&typeof p==="object"&&(typeof p.id==="string"&&p.id!==""||isNum(p.id))&&typeof p.src==="string"&&RASTER.test(p.src)
+ &&typeof p.at==="string"&&p.at!==""&&p.at.length<=40&&(p.floor==null||typeof p.floor==="string"&&/^[\w-]{1,40}$/.test(p.floor))&&(p.stage==null||["before","suggested","after"].includes(p.stage))}
+function planOk(p){return !!p&&typeof p==="object"&&Array.isArray(p.nodes)&&Array.isArray(p.walls)&&isNum(p.next)
+ &&p.nodes.every(n=>n&&isNum(n.id)&&isNum(n.x)&&isNum(n.y))&&p.walls.every(w=>w&&isNum(w.id)&&p.nodes.some(n=>n.id===w.a)&&p.nodes.some(n=>n.id===w.b))}
+const openingsOk=a=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&isNum(o.t)&&(o.wall===null||isNum(o.wall)))
+const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.name==="string"&&isNum(i.x)&&isNum(i.y)&&isNum(i.l)&&isNum(i.w)&&isNum(i.rot))
+function drawingOk(d){
+ if(!d||typeof d!=="object"||d.v!==2||!planOk(d.plan)||!openingsOk(d.openings)||!itemsOk(d.items)||!d.info||typeof d.info!=="object"||!d.nextNo||typeof d.nextNo!=="object"||!d.leaveOut||typeof d.leaveOut!=="object"||!isNum(d.perFt)||!(d.perFt>0))return false;
+ if(d.photo!=null&&!(typeof d.photo.src==="string"&&RASTER.test(d.photo.src)))return false;
+ if(!Array.isArray(d.floors)||!d.floors.every(f=>f&&typeof f==="object"&&planOk(f.plan)&&openingsOk(f.openings)&&itemsOk(f.items)))return false;
+ try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return false}/* a dry run of what the screen will do */
+ return true}
 async function openFile(f){
  const x=JSON.parse(await f.text());
- if(x.drawing?.v!==2||!Array.isArray(x.drawing.plan?.walls))throw new Error("not a drawing");
- /* VDRW 1.1.0: every photo is checked BEFORE anything is changed */
+ if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw new Error("not a drawing");
  const incoming=x.photos==null?[]:x.photos;
- if(!Array.isArray(incoming)||incoming.some(p=>!p||typeof p!=="object"||!(typeof p.id==="string"||typeof p.id==="number")||p.id===""||typeof p.src!=="string"||!p.src.startsWith("data:image/")))throw new Error("bad photo");
- const next=normalize(x.drawing);
+ if(!Array.isArray(incoming)||!incoming.every(photoOk))throw new Error("bad photo");
+ const next=normalize(x.drawing),blank=fresh();
+ for(const k of ["openings","items","nextNo","leaveOut","info"])if(next[k]==null)next[k]=blank[k];/* older files may lack these */
+ next.plan.names=next.plan.names||[];
+ if(!drawingOk(next))throw new Error("bad drawing");
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(photos.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(photos.length?" with its photos":"")+". Download it first if you want a copy."))return;
- const before=snapshot(),oldPhotos=photos.slice();
- await replacePhotos(incoming);/* if this fails nothing has changed: the old photos are still there and D is untouched */
- photoAt=new Map([[before,oldPhotos]]);
- D=next;centreNotice=false;past=[before];future=[];/* D is replaced last, together with its undo step */
- await loadPhotos();save();draw();toast("Drawing opened")}
+ const keep={D,past,future,photos:photos.slice(),photoAt,centreNotice},before=snapshot();
+ try{await replacePhotos(incoming)}catch(e){throw storageError(e)}/* if this fails nothing has changed: the old photos are still there and D is untouched */
+ try{
+  const stored=await readPhotos();
+  photoAt=new Map();if(keep.photos.length||stored.length)photoAt.set(before,keep.photos);/* only when photos are involved; otherwise Undo stays instant */
+  photos=stored;D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced last, together with its undo step */
+  save();draw();toast("Drawing opened")
+ }catch(e){/* anything went wrong after the swap began: put everything back */
+  D=keep.D;past=keep.past;future=keep.future;photoAt=keep.photoAt;centreNotice=keep.centreNotice;
+  try{await replacePhotos(keep.photos)}catch{}
+  photos=keep.photos;save();draw();throw e.userMessage?e:storageError(e)}}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
 async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  if("upload" in d){if(!f)return;t.value="";
   if(!/\.(draw|json)$/i.test(f.name))return PlanReader.open(f);
-  try{await openFile(f)}catch{toast("This drawing file could not be opened")}}
+  try{await openFile(f)}catch(e){toast(e.userMessage||"This drawing file could not be opened")}}
  else if(d.room!==undefined){const f=rooms()[+d.room],v=t.value;if(!f)return;if(v==="*"){t.blur();ask={room:f};draw()}else change(()=>E.setName(P(),f,v))}
  else if(d.pick!==undefined)change(()=>pickRoom(+d.pick,t.checked));
  else if("roompages" in d)change(()=>D.roomPages=t.checked);
@@ -424,7 +464,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.item&&locked()){t.blur();toast("Before is protected. Choose Suggested.");draw()}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes must be more than 0 and up to 200 feet")})}
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
- else if("open" in d&&f){try{await openFile(f)}catch{toast("This file is not a Vastu Draw drawing")}}}
+ else if("open" in d&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
 const flush=()=>{if(drag&&press?.moved){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};

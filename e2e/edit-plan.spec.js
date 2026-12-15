@@ -675,7 +675,7 @@ test('focus returns to the Report-step About button after the sheet closes, even
   await page.evaluate(() => { [[0, 0, 300, 0], [300, 0, 300, 300], [300, 300, 0, 300], [0, 300, 0, 0]].forEach(([a, b, c, d]) => addWall({ x: a, y: b }, { x: c, y: d })); go(9); });
   await page.locator('#side button[data-about="open"]').click();
   await page.keyboard.press('Escape');
-  expect(await page.evaluate(() => !!document.activeElement.closest('[data-about="open"]') && !document.querySelector('#aboutBox').contains(document.activeElement))).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!document.activeElement.closest('[data-about="open"]') && !document.querySelector('#aboutBox').contains(document.activeElement))).toBe(true);
 });
 
 test('Upload (Details step, Trace walls step, Edit bar) is a real button: Enter and Space each open exactly ONE file chooser; focus stays on a bar control after it redraws', async ({ page }) => {
@@ -779,4 +779,102 @@ test('the picture-import warning on its last screen is shown for a drawing that 
   expect(await page.evaluate(() => PlanReader.replaceNote())).toBe('');
   await page.evaluate(() => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }; });
   expect(await page.evaluate(() => PlanReader.replaceNote())).toContain('Your present drawing will be replaced');
+});
+
+// ---- eighth audit of PR 52 (owner: fix all three) ----
+const failDb = (page, what) => page.evaluate(w => { // make the browser database refuse (as a full disk would)
+  window.__orig = window.__orig || {};
+  const proto = IDBObjectStore.prototype; window.__orig[w] = proto[w];
+  proto[w] = function () { throw new DOMException('no room', 'QuotaExceededError'); };
+}, what);
+const fixDb = (page, what) => page.evaluate(w => { IDBObjectStore.prototype[w] = window.__orig[w]; }, what);
+const state = page => page.evaluate(async () => JSON.stringify({ plan: P(), info: D.info, photos: photos.map(p => p.id), db: (await store('readonly', s => s.getAll())).map(p => p.id), past: past.length, future: future.length }));
+
+test('a photo row that the app could not use is refused before anything changes (no place, svg picture, bad floor or stage)', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const before = await state(page);
+  const ok = { id: 'n', floor: 'f1', stage: 'before', at: 'w1', src: PNG };
+  const SVG = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=';
+  const bad = [{ ...ok, at: undefined }, { ...ok, at: 5 }, { ...ok, src: SVG }, { ...ok, floor: '<b>' }, { ...ok, stage: 'during' }];
+  for (const row of bad) {
+    await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [row]));
+    await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
+    expect(await state(page)).toBe(before);
+    await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+  }
+});
+
+test('a drawing that is not complete (no corners, a wall to a missing corner, an item without a place, a missing list) is refused and nothing changes', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const before = await state(page);
+  const mk = f => { const d = goldenDrawing(); f(d); return d; };
+  const bad = [mk(d => { delete d.plan.nodes; }), mk(d => { d.plan.walls[0].a = 9999; }), mk(d => { delete d.items[0].x; }), mk(d => { d.openings = 'x'; }), mk(d => { d.floors = [{ plan: {} }]; })];
+  for (const d of bad) {
+    await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
+    await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
+    expect(await state(page)).toBe(before);
+    await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+  }
+});
+
+test('when the browser database refuses the photo swap while opening, the drawing is untouched and the real reason is shown', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const before = await state(page);
+  await failDb(page, 'clear');
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'n1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]));
+  await expect(page.locator('#toast')).toContainText('no room left');
+  await expect(page.locator('#toast')).not.toContainText('not a Vastu Draw drawing');
+  expect(await state(page)).toBe(before);
+  await fixDb(page, 'clear');
+});
+
+test('when reading the photos back fails after the swap, everything is put back', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const before = await state(page);
+  await failDb(page, 'getAll');
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'n1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]));
+  await expect(page.locator('#toast')).toContainText('Nothing was changed');
+  await fixDb(page, 'getAll');
+  expect(await state(page)).toBe(before);
+});
+
+test('Undo across an opened drawing is all-or-nothing: if the photos cannot be restored, the drawing, lists and photos stay as they were', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'n1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]));
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('n1');
+  const opened = await state(page), savedBefore = await page.evaluate(() => localStorage.getItem(KEY));
+  await failDb(page, 'clear');
+  await page.locator('#undo').click();
+  await expect(page.locator('#toast')).toContainText('no room left');
+  expect(await state(page)).toBe(opened);
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(savedBefore);
+  await fixDb(page, 'clear');
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('orig1');
+});
+
+test('New drawing forgets the photos kept for Undo', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => photoAt.size)).toBe(1);
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => photoAt.size)).toBe(0);
 });

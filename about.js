@@ -41,6 +41,8 @@ function closeAbout(save_) {
   /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
   const back = (aboutOpener && aboutOpener.isConnected && aboutOpener) || (aboutOpenerId && document.getElementById(aboutOpenerId)) || document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn");
   back?.focus();
+  /* a redraw queued by the click that opened the sheet can rebuild the panel a moment later: if focus fell to the page, put it back */
+  setTimeout(() => { if (aboutBox.hidden && (!document.activeElement || document.activeElement === document.body)) (document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn"))?.focus(); }, 80);
   aboutOpener = null; aboutOpenerId = "";
 }
 /* on the Report step: remind when the header would be empty */

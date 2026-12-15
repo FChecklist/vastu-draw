@@ -9,10 +9,12 @@ test('app loads with no console errors and shows the version from version.json',
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
+  const icons = []; page.on('request', r => { if (/favicon/.test(r.url())) icons.push(r.url()); });
   await page.goto('/index.html');
   const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'version.json'), 'utf8')).app;
   await expect(page.locator('header')).toContainText('v' + version);
   expect(errors, 'no console or page errors on load').toEqual([]);
+  expect(icons, 'the page asks for no favicon file, so no failed request can show up as an error').toEqual([]);
 });
 
 test('open-source notices link goes to the licence list', async ({ page, request }) => {
