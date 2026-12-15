@@ -899,6 +899,7 @@ test('after a failed read of the stored photos at start-up, opening a drawing st
   await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
   await page.evaluate(() => sessionStorage.setItem('failRead', '1'));
   await page.reload();
+  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false); // wait until the start-up read has really failed (it runs after the page loads)
   await page.evaluate(() => sessionStorage.removeItem('failRead')); // the database works again, but memory was never filled
   expect(await page.evaluate(() => photos.length), 'memory shows none after the failed start-up read').toBe(0);
   let asked = ''; page.on('dialog', d => { asked = d.message(); d.accept(); });
