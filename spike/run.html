@@ -1,0 +1,40 @@
+<!DOCTYPE html><meta charset="utf-8"><title>spike run</title>
+<body style="margin:0;background:#777;font:12px monospace;color:#fff">
+<div id="out"></div><canvas id="c"></canvas>
+<script src="../reader.js"></script><script src="outline-detect.js"></script><script src="score.js"></script>
+<script>
+/* SPIKE harness (dev only). ?img=<file>&gt=<key in ground-truth.json>&z=1&grid=1&box=x,y,w,h
+   Loads a sample from /_spike-outline/, runs the detector, scores it against ground-truth.json, draws the result. */
+(async () => {
+  const q = new URLSearchParams(location.search), z = +(q.get("z") || 1), key = q.get("gt");
+  const GT = await fetch("ground-truth.json?" + Date.now()).then(r => r.json()), T = key ? GT.plans[key] : null, file = T ? T.file : q.get("img");
+  const im = new Image(); await new Promise(r => { im.onload = r; im.src = "/_spike-outline/" + file; });
+  const c = document.getElementById("c"), g = c.getContext("2d");
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height;
+  const cg = cv.getContext("2d"); cg.fillStyle = "#fff"; cg.fillRect(0, 0, cv.width, cv.height); cg.drawImage(im, 0, 0);
+  const px = cg.getImageData(0, 0, cv.width, cv.height).data;
+  const box = T ? T.box : null;
+  const runs = [];
+  for (let i = 0; i < 3; i++) runs.push(OutlineDetect.detect(px, cv.width, cv.height, { box }));
+  const res = runs[0], ms = Math.round(Math.min(...runs.map(r => r.ms)) * 10) / 10;
+  c.width = cv.width * z; c.height = cv.height * z;
+  g.drawImage(cv, 0, 0, c.width, c.height);
+  if (q.get("grid")) { g.font = "10px monospace"; const st = +q.get("grid") > 1 ? +q.get("grid") : 10; for (let x = 0; x < cv.width; x += st) { const maj = x % (st * (st < 50 ? 5 : 2)) === 0; g.strokeStyle = maj ? "rgba(0,100,255,.7)" : "rgba(255,0,255,.18)"; g.beginPath(); g.moveTo(x * z, 0); g.lineTo(x * z, c.height); g.stroke(); if (maj) { g.fillStyle = "#00f"; g.fillText(x, x * z + 2, 10); } } for (let y = 0; y < cv.height; y += st) { const maj = y % (st * (st < 50 ? 5 : 2)) === 0; g.strokeStyle = maj ? "rgba(0,100,255,.7)" : "rgba(255,0,255,.18)"; g.beginPath(); g.moveTo(0, y * z); g.lineTo(c.width, y * z); g.stroke(); if (maj) { g.fillStyle = "#00f"; g.fillText(y, 2, y * z - 2); } } }
+  g.lineWidth = 3; g.strokeStyle = "rgba(255,0,0,.85)"; g.beginPath();
+  if (!q.get("nodet")) for (const w of res.walls) { g.moveTo(w.x1 * z, w.y1 * z); g.lineTo(w.x2 * z, w.y2 * z); } g.stroke();
+  g.strokeStyle = "rgba(0,200,0,1)"; g.lineWidth = 5; g.beginPath();
+  if (!q.get("nodet")) for (const o of res.openings) { g.moveTo(o.x1 * z, o.y1 * z); g.lineTo(o.x2 * z, o.y2 * z); } g.stroke();
+  let out = { file, size: [cv.width, cv.height], colour: res.wallColour, walls: res.walls.length, openings: res.openings.length, ms, params: res.params };
+  if (T) {
+    const t = T;
+    {
+      g.lineWidth = 2; g.strokeStyle = "rgba(0,0,255,.9)"; g.setLineDash([6, 4]); g.beginPath();
+      for (const w of t.walls) { g.moveTo(w.x1 * z, w.y1 * z); g.lineTo(w.x2 * z, w.y2 * z); } g.stroke(); g.setLineDash([]);
+      out.score = OutlineScore.score(t, res, t.tol);
+    }
+  }
+  document.getElementById("out").textContent = JSON.stringify(out);
+  window.__result = out; window.__walls = res.walls; window.__openings = res.openings;
+  document.title = "done";
+})();
+</script>

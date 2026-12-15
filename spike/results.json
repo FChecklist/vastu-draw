@@ -1,0 +1,178 @@
+[
+ {
+  "key": "s1",
+  "file": "floorplan-sample-1.jpg",
+  "size": "1254x1254",
+  "box": null,
+  "colour": "grey94",
+  "tol": 25,
+  "recall": 0.7712189275346774,
+  "precision": 0.8731882171107127,
+  "truthWalls": 17,
+  "foundWalls": 16,
+  "missedWalls": 5,
+  "extraWalls": 4,
+  "openings": {
+   "door": {
+    "truth": 3,
+    "found": 0
+   },
+   "window": {
+    "truth": 2,
+    "found": 0
+   }
+  },
+  "openingsTruth": 5,
+  "openingsFound": 0,
+  "openingsExtra": 2,
+  "msMedian": 347,
+  "msFirst": 347
+ },
+ {
+  "key": "s2",
+  "file": "floorplan-sample-2-yellow-lowres.jpg",
+  "size": "447x447",
+  "box": null,
+  "colour": "yellow",
+  "tol": 9,
+  "recall": 0.5162320383182544,
+  "precision": 0.9147781917327282,
+  "truthWalls": 17,
+  "foundWalls": 10,
+  "missedWalls": 8,
+  "extraWalls": 1,
+  "openings": {
+   "door": {
+    "truth": 2,
+    "found": 0
+   }
+  },
+  "openingsTruth": 2,
+  "openingsFound": 0,
+  "openingsExtra": 2,
+  "msMedian": 19,
+  "msFirst": 20
+ },
+ {
+  "key": "s3",
+  "file": "floorplan-sample-3-grey-line.png",
+  "size": "581x527",
+  "box": null,
+  "colour": "grey126",
+  "tol": 12,
+  "recall": 0.942221239273736,
+  "precision": 0.9343888853954757,
+  "truthWalls": 19,
+  "foundWalls": 23,
+  "missedWalls": 1,
+  "extraWalls": 2,
+  "openings": {
+   "door": {
+    "truth": 4,
+    "found": 2
+   },
+   "window": {
+    "truth": 2,
+    "found": 2
+   }
+  },
+  "openingsTruth": 6,
+  "openingsFound": 4,
+  "openingsExtra": 2,
+  "msMedian": 47,
+  "msFirst": 48
+ },
+ {
+  "key": "s4a",
+  "file": "floorplan-sample-4-two-cases.png",
+  "size": "525x583",
+  "box": {
+   "x": 80,
+   "y": 0,
+   "w": 445,
+   "h": 262
+  },
+  "colour": "grey170",
+  "tol": 12,
+  "recall": 0.7857308114986408,
+  "precision": 0.9238014280856851,
+  "truthWalls": 14,
+  "foundWalls": 15,
+  "missedWalls": 2,
+  "extraWalls": 1,
+  "openings": {
+   "window": {
+    "truth": 3,
+    "found": 0
+   },
+   "door": {
+    "truth": 3,
+    "found": 0
+   }
+  },
+  "openingsTruth": 6,
+  "openingsFound": 0,
+  "openingsExtra": 2,
+  "msMedian": 18,
+  "msFirst": 18
+ },
+ {
+  "key": "s4b",
+  "file": "floorplan-sample-4-two-cases.png",
+  "size": "525x583",
+  "box": {
+   "x": 25,
+   "y": 300,
+   "w": 500,
+   "h": 283
+  },
+  "colour": "grey170",
+  "tol": 12,
+  "recall": 0.7170502092050209,
+  "precision": 0.8436923076923077,
+  "truthWalls": 14,
+  "foundWalls": 14,
+  "missedWalls": 2,
+  "extraWalls": 1,
+  "openings": {
+   "window": {
+    "truth": 3,
+    "found": 0
+   }
+  },
+  "openingsTruth": 3,
+  "openingsFound": 0,
+  "openingsExtra": 4,
+  "msMedian": 21,
+  "msFirst": 21
+ },
+ {
+  "key": "s5",
+  "file": "floorplan-sample-5-colour-mm.jpg",
+  "size": "465x659",
+  "box": null,
+  "colour": "grey62",
+  "tol": 14,
+  "recall": 0.7436227356882655,
+  "precision": 0.9477014443938472,
+  "truthWalls": 12,
+  "foundWalls": 12,
+  "missedWalls": 4,
+  "extraWalls": 1,
+  "openings": {
+   "door": {
+    "truth": 2,
+    "found": 0
+   },
+   "window": {
+    "truth": 1,
+    "found": 1
+   }
+  },
+  "openingsTruth": 3,
+  "openingsFound": 1,
+  "openingsExtra": 3,
+  "msMedian": 45,
+  "msFirst": 49
+ }
+]

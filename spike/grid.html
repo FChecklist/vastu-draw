@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>spike grid</title>
+<body style="margin:0;background:#888"><canvas id="c"></canvas>
+<script>
+/* Dev tool for the SPIKE: draws a labelled pixel grid over a sample so ground truth can be read by hand.
+   ?img=<file name in /_spike-outline/>&x=0&y=0&w=300&h=300&z=3&step=10 */
+const q = new URLSearchParams(location.search), im = new Image();
+im.onload = () => {
+  const x = +(q.get("x") || 0), y = +(q.get("y") || 0), w = +(q.get("w") || im.width), h = +(q.get("h") || im.height), z = +(q.get("z") || 1), st = +(q.get("step") || 50);
+  const c = document.getElementById("c"); c.width = w * z; c.height = h * z; const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false; g.drawImage(im, x, y, w, h, 0, 0, w * z, h * z);
+  g.font = "11px monospace";
+  for (let gx = Math.ceil(x / st) * st; gx < x + w; gx += st) { const maj = gx % (st * 5) === 0; g.strokeStyle = maj ? "rgba(0,100,255,.85)" : "rgba(255,0,255,.22)"; g.beginPath(); g.moveTo((gx - x) * z, 0); g.lineTo((gx - x) * z, h * z); g.stroke(); if (maj) { g.fillStyle = "#00f"; g.fillText(gx, (gx - x) * z + 2, 10); } }
+  for (let gy = Math.ceil(y / st) * st; gy < y + h; gy += st) { const maj = gy % (st * 5) === 0; g.strokeStyle = maj ? "rgba(0,100,255,.85)" : "rgba(255,0,255,.22)"; g.beginPath(); g.moveTo(0, (gy - y) * z); g.lineTo(w * z, (gy - y) * z); g.stroke(); if (maj) { g.fillStyle = "#00f"; g.fillText(gy, 2, (gy - y) * z - 2); } }
+  document.title = "ready " + im.width + "x" + im.height;
+};
+im.src = "/_spike-outline/" + q.get("img");
+</script>
