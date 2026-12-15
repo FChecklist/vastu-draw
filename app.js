@@ -69,22 +69,35 @@ function travel(from,to){if(!from.length||travelling)return;
 async function travelWithPhotos(from,to,target){
  travelling=true;const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
-  try{mine=await readPhotos()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
-  try{await replacePhotos(set);photos=await readPhotos()}catch(e){try{await replacePhotos(mine)}catch{}throw storageError(e)}
-  if(from[from.length-1]!==target){await replacePhotos(mine).catch(()=>{});photos=mine;return}/* something else changed meanwhile: give up cleanly */
-  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();draw()
- }catch(e){if(mine)photos=mine;draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
+  try{mine=await readPhotos();photos=mine;photosTrusted=true}catch(e){photosTrusted=false;throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
+  try{await replacePhotos(set)}catch(e){throw e.userMessage?e:storageError(e)}/* one transaction: if it fails, nothing changed */
+  photos=set;
+  if(from[from.length-1]!==target){await putBackPhotos(mine);return}/* something else changed meanwhile: give up cleanly */
+  try{from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();draw()}
+  catch(e){/* a later step failed: undo it all */
+   to.pop();from.push(target);photoAt.delete(cur);D=JSON.parse(cur);const back=await putBackPhotos(mine);try{draw()}catch{}throw Object.assign(new Error("render"),{userMessage:back?"The drawing could not be shown. Nothing was changed.":OUT_OF_STEP})}
+ }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
  finally{travelling=false}}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos",mode),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})};
-/* VDRW 1.1.0: swap the whole photo set in ONE database transaction: either every new photo is in and the old ones are gone, or nothing changed */
-const replacePhotos=async list=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
+/* VDRW 1.1.0: swap the whole photo set in ONE database transaction: either every new photo is in and the old ones are gone, or nothing changed.
+   Memory is set by the caller only after this has finished, so there is no "put it back" step that could itself fail.
+   photosTrusted: memory matches the database (false after a failed read). photosBlocked: a put-back failed, so no more photo writes until the page is reloaded. */
+let photosTrusted=true,photosBlocked=false;
+const OUT_OF_STEP="Your photos may be out of step with the drawing. Reload the page before continuing.";
+const replacePhotos=async list=>{
+ if(photosBlocked){const x=new Error("blocked");x.userMessage=OUT_OF_STEP;throw x}
+ if(!photosTrusted){const x=new Error("untrusted");x.userMessage="The stored photos could not be read, so they are not changed. Reload the page.";throw x}
+ const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
  t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
  try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}})};
-/* VDRW 1.1.0: a failed read keeps what is in memory and says so; it never makes an "empty" list that could later be written back over the stored photos */
-let loadPhotos=async()=>{try{photos=await store("readonly",s=>s.getAll())}catch{toast("The stored photos could not be read. Do not delete anything; reload the page.")}};
+/* put the old photos back after a later step failed; if even that fails, say so, remember it, and stop writing photos */
+async function putBackPhotos(list){
+ try{await replacePhotos(list);photos=list;return true}
+ catch{photosBlocked=true;photosTrusted=false;toast(OUT_OF_STEP);return false}}
+let loadPhotos=async()=>{try{photos=await store("readonly",s=>s.getAll());photosTrusted=true}catch{photosTrusted=false;toast("The stored photos could not be read. They are not changed; reload the page.")}};
 /* VDRW 1.1.0: the same read, but a failure is reported (used when opening a drawing and on Undo, where a silent empty list would lose photos) */
 const readPhotos=async()=>store("readonly",s=>s.getAll());
 /* a failure to use the browser's database is said as it is: it is not a bad file */
@@ -395,6 +408,7 @@ document.addEventListener("click",async e=>{
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
+ else if("download" in d&&!photosTrusted)toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
 /* typing is kept at once */
@@ -412,7 +426,7 @@ function photoOk(p){return !!p&&typeof p==="object"&&(typeof p.id==="string"&&p.
 function planOk(p){return !!p&&typeof p==="object"&&Array.isArray(p.nodes)&&Array.isArray(p.walls)&&isNum(p.next)
  &&p.nodes.every(n=>n&&isNum(n.id)&&isNum(n.x)&&isNum(n.y))&&p.walls.every(w=>w&&isNum(w.id)&&w.a!==w.b&&p.nodes.some(n=>n.id===w.a)&&p.nodes.some(n=>n.id===w.b))}
 const openingsOk=(a,p)=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&isNum(o.t)&&o.t>=0&&o.t<=1&&(o.wall===null||isNum(o.wall)&&p.walls.some(w=>w.id===o.wall)))
-const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.name==="string"&&isNum(i.x)&&isNum(i.y)&&isNum(i.l)&&isNum(i.w)&&isNum(i.rot))
+const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.name==="string"&&isNum(i.x)&&isNum(i.y)&&isNum(i.l)&&isNum(i.w)&&isNum(i.rot)&&(i.face==null||Number.isInteger(i.face)&&i.face>=0&&i.face<=3))
 const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 function drawingOk(d,pics){
@@ -434,27 +448,28 @@ async function openFile(f){
  if(!Array.isArray(incoming)||!incoming.every(photoOk))throw new Error("bad photo");
  const next=normalize(x.drawing),blank=fresh();
  for(const k of ["openings","items","nextNo","leaveOut"])if(next[k]==null)next[k]=blank[k];/* older files may lack these */
+ if(plainObj(next.nextNo))next.nextNo={...blank.nextNo,...next.nextNo};
  if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};/* missing fields (readings, ...) get their usual start value; a wrong kind of value is refused below */
  next.plan.names=next.plan.names||[];
  if(!drawingOk(next,incoming))throw new Error("bad drawing");
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
  /* the stored photos are read fresh from the database (not taken from memory); if that read fails, nothing is changed anywhere */
- let stored0;try{stored0=await readPhotos()}catch(e){throw storageError(e)}
+ let stored0;try{stored0=await readPhotos();photos=stored0;photosTrusted=true}catch(e){photosTrusted=false;throw storageError(e)}
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||stored0.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(stored0.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(stored0.length?" with its photos":"")+". Download it first if you want a copy."))return;
  const keep={D,past,future,photos:stored0,photoAt,centreNotice},before=snapshot();/* what is really stored, so a rollback puts back the real photos */
- try{await replacePhotos(incoming)}catch(e){throw storageError(e)}/* if this fails nothing has changed: the old photos are still there and D is untouched */
+ try{await replacePhotos(incoming)}catch(e){throw e.userMessage?e:storageError(e)}/* one transaction: if it fails nothing has changed, in the database or in memory */
+ photos=incoming;/* it completed, so the stored set is exactly this */
  try{
-  const stored=await readPhotos();
-  photoAt=new Map();if(keep.photos.length||stored.length)photoAt.set(before,keep.photos);/* only when photos are involved; otherwise Undo stays instant */
-  photos=stored;D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced last, together with its undo step */
+  photoAt=new Map();if(keep.photos.length||incoming.length)photoAt.set(before,keep.photos);/* only when photos are involved; otherwise Undo stays instant */
+  D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced last, together with its undo step */
   save();draw();toast("Drawing opened")
- }catch(e){/* anything went wrong after the swap began: put everything back */
+ }catch(e){/* a step after the swap failed (the dry run makes this very unlikely): put everything back */
   D=keep.D;past=keep.past;future=keep.future;photoAt=keep.photoAt;centreNotice=keep.centreNotice;
-  try{await replacePhotos(keep.photos)}catch{}
-  photos=keep.photos;save();draw();throw e.userMessage?e:storageError(e)}}
+  const back=await putBackPhotos(keep.photos);save();try{draw()}catch{}
+  throw back?Object.assign(new Error("render"),{userMessage:"This drawing could not be shown. Nothing was changed."}):Object.assign(new Error("out of step"),{userMessage:OUT_OF_STEP})}}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);

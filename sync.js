@@ -95,6 +95,7 @@ const Sync = (() => {
     }
     /* photos: one the other side had before and no longer has was deleted; a new one is copied across */
     await loadPhotos();
+    if (!photosTrusted) return; /* photos could not be read: never treat the (maybe empty) list in memory as the truth, so nothing is deleted on the other side */
     const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
     let changed = false;
     for (const id of there) if (!here.has(id)) {
