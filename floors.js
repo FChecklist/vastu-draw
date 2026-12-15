@@ -45,8 +45,8 @@ function addFloor(copy) {
 }
 async function removeFloor() {
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
-  for (const p of floorPhotos()) await store("readwrite", s => s.delete(p.id));
-  await loadPhotos();
+  /* the floor's photos go in one step; if that fails the floor stays */
+  try { await photoStore.apply(floorPhotos().map(p => ({ op: "delete", id: p.id }))); } catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
   openFloor(D.floors.pop());
   past = []; future = []; save(); go(0);
 }

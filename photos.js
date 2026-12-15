@@ -90,10 +90,12 @@ function setColour(key, name, hex) {
 async function addPhoto(key, file) {
   try {
     const small = await shrink(file, 1200);
-    for (const p of stagePhotos().filter(p => p.at === key)) await store("readwrite", s => s.delete(p.id));
-    await store("readwrite", s => s.put({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src }));
-    await loadPhotos(); draw();
-  } catch { toast("This photo could not be added"); }
+    if (!photosTrusted) await photoStore.refresh(); /* never decide from a list that could not be read */
+    /* the old photo at this place goes and the new one comes in ONE database step, so a failure cannot lose the old one or leave two */
+    await photoStore.apply([...stagePhotos().filter(p => p.at === key).map(p => ({ op: "delete", id: p.id })),
+      { op: "put", row: { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src } }]);
+    draw();
+  } catch (e) { toast(e.userMessage || "This photo could not be added"); }
 }
 /* the report: room by room, only places that have a photo, colour or comment */
 function photoReport() {

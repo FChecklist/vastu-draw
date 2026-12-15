@@ -641,7 +641,7 @@ for (const [name, setup] of [
   ['another floor is drawn but this floor is empty', () => { D.floors = [{ fid: 'f2', plan: { next: 5, nodes: [{ id: 1, x: 0, y: 0 }, { id: 2, x: 9, y: 0 }], walls: [{ id: 3, a: 1, b: 2 }], names: [] }, floor: '1st' }]; }],
   ['only a traced picture is on the drawing', () => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }; }],
   ['only the About details are filled in', () => { D.info.client = 'Only Me'; }],
-  ['only stored photos exist', async () => { await replacePhotos([{ id: 'p1', floor: 'f1', stage: 'before', at: 'w1', src: 'data:image/png;base64,iVBORw0KGgo=' }]); await loadPhotos(); }],
+  ['only stored photos exist', async () => { await photoStore.apply(replaceOps([{ id: 'p1', floor: 'f1', stage: 'before', at: 'w1', src: 'data:image/png;base64,iVBORw0KGgo=' }]), { recover: true }); }],
 ]) {
   test(`opening a .draw file asks first when ${name}`, async ({ page }) => {
     await page.goto('/index.html');
@@ -699,7 +699,7 @@ test('Upload (Details step, Trace walls step, Edit bar) is a real button: Enter 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 const fileOf = (drawing, photos) => ({ name: 'x.draw', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ drawing, photos })) });
 const goldenDrawing = () => JSON.parse(require('fs').readFileSync(GOLDEN, 'utf8')).drawing;
-const putPhotos = (page, list) => page.evaluate(async l => { await replacePhotos(l); await loadPhotos(); }, list);
+const putPhotos = (page, list) => page.evaluate(async l => { await photoStore.apply(replaceOps(l), { recover: true }); }, list);
 const downloaded = async page => { const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]); return JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')); };
 
 test('the open-a-drawing question mentions photos only when there are some, and says Undo brings them back', async ({ page }) => {
@@ -758,7 +758,7 @@ test('a file with a bad photo entry changes nothing: drawing, photos and undo li
 test('swapping photos is one transaction: if one entry is refused by the database, the old photos stay', async ({ page }) => {
   await page.goto('/index.html');
   await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
-  const rejected = await page.evaluate(async png => { try { await replacePhotos([{ id: 'good', src: png }, { noId: true }]); return 'accepted'; } catch (e) { return e.name; } }, PNG);
+  const rejected = await page.evaluate(async png => { try { await photoStore.apply([{ op: 'put', row: { id: 'good', src: png } }, { op: 'put', row: { noId: true } }]); return 'accepted'; } catch (e) { return e.name; } }, PNG);
   expect(rejected, 'the database refused the entry that has no id').toBe('DataError');
   expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
 });
@@ -814,12 +814,12 @@ test('a drawing that is not complete (no corners, a wall to a missing corner, an
   await page.evaluate(() => go(9));
   const before = await state(page);
   const mk = f => { const d = goldenDrawing(); f(d); return d; };
-  const bad = [mk(d => { delete d.plan.nodes; }), mk(d => { d.plan.walls[0].a = 9999; }), mk(d => { delete d.items[0].x; }), mk(d => { d.openings = 'x'; }), mk(d => { d.floors = [{ plan: {} }]; }), mk(d => { d.info = []; }), mk(d => { d.info = { readings: 5 }; }), mk(d => { d.info.readingsOut = 'x'; }), mk(d => { d.plan.walls[0].b = d.plan.walls[0].a; }), mk(d => { d.openings[0].wall = 424242; }), mk(d => { d.openings[0].t = 2; }), mk(d => { d.perFt = 1e9; }), mk(d => { d.floors = [{ plan: d.plan, openings: [], items: [] }]; }), mk(d => { d.items[0].face = 9; }), mk(d => { d.items[0].face = 1.5; }), mk(d => { d.items[0].face = -1; })];
+  const bad = [mk(d => { delete d.plan.nodes; }), mk(d => { d.plan.walls[0].a = 9999; }), mk(d => { delete d.items[0].x; }), mk(d => { d.openings = 'x'; }), mk(d => { d.floors = [{ plan: {} }]; }), mk(d => { d.info = []; }), mk(d => { d.info = { readings: 5 }; }), mk(d => { d.info.readingsOut = 'x'; }), mk(d => { d.plan.walls[0].b = d.plan.walls[0].a; }), mk(d => { d.openings[0].wall = 424242; }), mk(d => { d.openings[0].t = 2; }), mk(d => { d.perFt = 1e9; }), mk(d => { d.floors = [{ plan: d.plan, openings: [], items: [] }]; }), mk(d => { d.items[0].face = 9; }), mk(d => { d.items[0].face = 1.5; }), mk(d => { d.items[0].face = -1; }), mk(d => { d.info.readings = [true, false, true]; }), mk(d => { d.info.readingsOut = [null]; }), mk(d => { d.printed = 5; })];
   for (const d of bad) {
     await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
     await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
     expect(await state(page)).toBe(before);
-    await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+    await page.evaluate(() => { const t = document.querySelector('#toast'); t.hidden = true; t.textContent = ''; }); // clear it so an old message cannot satisfy the next check
   }
 });
 
@@ -930,49 +930,6 @@ const clearFailsAfter = (page, n) => page.evaluate(n => { const o = IDBObjectSto
 const seedTwo = async page => { await page.goto('/index.html'); const old = await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]); page.on('dialog', d => d.accept()); await page.evaluate(() => go(9)); return old; };
 const newFile = () => fileOf(goldenDrawing(), [{ id: 'n1', floor: 'f1', stage: 'before', at: 'w2', src: PNG }]);
 
-test('a step failing after the photo swap is rolled back: drawing, memory and stored photos as before, with the right message', async ({ page }) => {
-  const old = await seedTwo(page); const before = await state(page);
-  await boomOnce(page);
-  await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect(page.locator('#toast')).toContainText('could not be shown');
-  await expect(page.locator('#toast')).not.toContainText('storage');
-  expect(await state(page)).toBe(before);
-  expect(await page.evaluate(() => photosBlocked)).toBe(false);
-});
-
-test('Open, double failure (a step fails AND the put-back fails): the user is told the photos may be out of step, and photo writes stop', async ({ page }) => {
-  await seedTwo(page);
-  await boomOnce(page); await clearFailsAfter(page, 1); // the swap works, the put-back does not
-  await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect(page.locator('#toast')).toContainText('may be out of step');
-  expect(await page.evaluate(() => photosBlocked)).toBe(true);
-  const refused = await page.evaluate(async () => { try { await replacePhotos([]); return 'written'; } catch (e) { return e.userMessage || 'error'; } });
-  expect(refused).toContain('out of step');
-});
-
-test('Undo, double failure: the drawing stays as it was, the user is told, and photo writes stop', async ({ page }) => {
-  await seedTwo(page);
-  await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('n1');
-  const drawing = await page.evaluate(() => JSON.stringify(P()));
-  await boomOnce(page); await clearFailsAfter(page, 1);
-  await page.locator('#undo').click();
-  await expect(page.locator('#toast')).toContainText('may be out of step');
-  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(drawing);
-  expect(await page.evaluate(() => photosBlocked)).toBe(true);
-});
-
-test('Undo, a step fails after the photos were restored: everything goes back and the message is truthful', async ({ page }) => {
-  await seedTwo(page);
-  await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('n1');
-  const opened = await state(page);
-  await boomOnce(page);
-  await page.locator('#undo').click();
-  await expect(page.locator('#toast')).toContainText('could not be shown');
-  expect(await state(page)).toBe(opened);
-});
-
 test('after a failed read at start-up the photos are not trusted: no photo writes, no download without them, nothing deleted', async ({ page }) => {
   await page.addInitScript(() => {
     const o = IDBObjectStore.prototype.getAll;
@@ -983,13 +940,16 @@ test('after a failed read at start-up the photos are not trusted: no photo write
   await page.evaluate(() => sessionStorage.setItem('failRead', '1'));
   await page.reload();
   await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
-  const refused = await page.evaluate(async () => { try { await replacePhotos([]); return 'written'; } catch (e) { return e.userMessage; } });
+  const refused = await page.evaluate(async () => { try { await photoStore.apply([{ op: 'clear' }]); return 'written'; } catch (e) { return e.userMessage; } });
   expect(refused).toContain('could not be read');
-  await page.evaluate(() => { sessionStorage.removeItem('failRead'); go(9); });
-  await page.locator('#side button[data-download]').click();
+  await page.evaluate(() => go(9));
+  await page.locator('#side button[data-download]').click(); // still cannot be read: no file without the photos
   await expect(page.locator('#toast')).toContainText('would be missing them');
+  await page.evaluate(() => sessionStorage.removeItem('failRead'));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]); // readable again: the file has the photos
+  expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.map(p => p.id)).toEqual(['orig1']);
   expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
-  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosTrusted) return;');
+  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosSafe()) return;'); // and Sync.photosSafe() itself is tested below
 });
 
 test('a file without nextNo.o gets the start value and opens; every step then shows', async ({ page }) => {
@@ -1002,4 +962,113 @@ test('a file without nextNo.o gets the start value and opens; every step then sh
   expect(await page.evaluate(() => D.nextNo.o)).toBe(1); // the golden plan has 3: this is the start value
   for (let n = 0; n < 10; n++) await page.evaluate(s => go(s), n);
   expect(errors).toEqual([]);
+});
+
+// ---- twelfth audit of PR 52: every photo write goes through photoStore.apply ----
+const aFile = page => page.evaluate(async png => { const b = await (await fetch(png)).blob(); window.__file = new File([b], 'a.png', { type: 'image/png' }); }, PNG);
+const dbIds = page => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join());
+const failPut = page => page.evaluate(() => { const o = IDBObjectStore.prototype.put; window.__putO = o; IDBObjectStore.prototype.put = function () { throw new DOMException('no room', 'QuotaExceededError'); }; });
+const fixPut = page => page.evaluate(() => { IDBObjectStore.prototype.put = window.__putO; });
+
+test('adding a photo at a place that has one: if the new photo cannot be stored the old one stays (one transaction)', async ({ page }) => {
+  await page.goto('/index.html'); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await aFile(page); await failPut(page);
+  await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect(page.locator('#toast')).toContainText(/no room left|could not/);
+  expect(await dbIds(page)).toBe('orig1');
+  expect(await page.evaluate(() => photos.map(p => p.id).join())).toBe('orig1');
+  await fixPut(page);
+  await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1); // replaced, not doubled
+  expect(await dbIds(page)).not.toBe('orig1');
+});
+
+test('after a failed start-up read, adding a photo re-reads first and leaves exactly one photo at the place', async ({ page }) => {
+  await page.addInitScript(() => { const o = IDBObjectStore.prototype.getAll; IDBObjectStore.prototype.getAll = function () { if (sessionStorage.getItem('failRead')) throw new DOMException('read failed', 'UnknownError'); return o.apply(this, arguments); }; });
+  await page.goto('/index.html'); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => sessionStorage.setItem('failRead', '1')); await page.reload();
+  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
+  await page.evaluate(() => sessionStorage.removeItem('failRead')); await aFile(page);
+  await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1);
+  expect(await dbIds(page)).not.toBe('orig1');
+});
+
+test('while photo writes are blocked, adding, deleting and removing a floor are refused and say why; a reload still shows the warning', async ({ page }) => {
+  await page.goto('/index.html'); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => markOutOfStep());
+  await aFile(page);
+  await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect(page.locator('#toast')).toContainText('out of step');
+  await page.evaluate(() => { go(8); });
+  expect(await page.evaluate(async () => { try { await photoStore.apply([{ op: 'delete', id: 'orig1' }]); return 'deleted'; } catch (e) { return e.userMessage; } })).toContain('out of step');
+  expect(await dbIds(page)).toBe('orig1');
+  await page.evaluate(() => document.querySelector('#toast').hidden = true);
+  await page.locator('#side button[data-download]').count(); // (download is on the Report step)
+  await page.evaluate(() => go(9)); await page.locator('#side button[data-download]').click();
+  await expect(page.locator('#toast')).toContainText('out of step');
+  await page.reload();
+  await expect(page.locator('#photoWarn')).toBeVisible();
+  expect(await page.evaluate(() => photosBlocked)).toBe(true);
+});
+
+test('opening a drawing file from the warning puts things right: the warning goes and photo writes work again', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  await page.evaluate(() => markOutOfStep()); await page.reload();
+  await expect(page.locator('#photoWarn')).toBeVisible();
+  page.on('dialog', d => d.accept());
+  await page.locator('#photoWarn input[data-openwarn]').setInputFiles(newFile());
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(false);
+  await expect(page.locator('#photoWarn')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('vastudraw.photowarn'))).toBeNull();
+  expect(await dbIds(page)).toBe('n1');
+});
+
+test('New drawing with a failing clear keeps the old drawing and saved copy and says so; a working New also clears the warning', async ({ page }) => {
+  await page.goto('/index.html'); const old = await otherPlan(page);
+  await page.evaluate(() => save());
+  const savedBefore = await page.evaluate(() => localStorage.getItem(KEY));
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await clearFailsAfter(page, 0);
+  await page.locator('#side button[data-new]').click();
+  await expect(page.locator('#toast')).toContainText(/no room left|could not/);
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(savedBefore);
+  await page.reload(); await page.evaluate(() => markOutOfStep()); await page.evaluate(() => go(9));
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(false);
+  await expect(page.locator('#photoWarn')).toBeHidden();
+});
+
+test('removing a floor: if its photos cannot be deleted the floor stays', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  await page.evaluate(() => { addFloor(false); });
+  const fid = await page.evaluate(() => D.fid), floors = await page.evaluate(() => D.floors.length);
+  await putPhotos(page, [{ id: 'fl1', floor: fid, stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => { const o = IDBObjectStore.prototype.delete; IDBObjectStore.prototype.delete = function () { throw new DOMException('no room', 'QuotaExceededError'); }; window.__delO = o; });
+  await page.evaluate(() => removeFloor());
+  await expect(page.locator('#toast')).toContainText(/no room left|could not/);
+  expect(await page.evaluate(() => [D.fid, D.floors.length])).toEqual([fid, floors]);
+  expect(await dbIds(page)).toBe('fl1');
+});
+
+test('the page must be fully loaded before a file is judged: a missing script is reported as such, not as a bad file', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { window.__o = window.objectList; window.objectList = undefined; });
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect(page.locator('#toast')).toContainText('did not finish loading');
+  await expect(page.locator('#toast')).not.toContainText('not a Vastu Draw drawing');
+});
+
+test('sync only compares photo lists when they were read and are in step', async ({ page }) => {
+  await page.goto('/index.html');
+  expect(await page.evaluate(() => Sync.photosSafe())).toBe(true);
+  await page.evaluate(() => { photosTrusted = false; });
+  expect(await page.evaluate(() => Sync.photosSafe())).toBe(false);
+  await page.evaluate(() => { photosTrusted = true; photosBlocked = true; });
+  expect(await page.evaluate(() => Sync.photosSafe())).toBe(false);
 });

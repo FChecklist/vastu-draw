@@ -55,51 +55,64 @@ function planChanged(old){
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
-const change=f=>{const b=snapshot();f();commit(b);draw()};
+const change=f=>{if(photoBusy){toast("One moment: the photos are being restored.");return}const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
-let photoAt=new Map(),travelling=false;
+let photoAt=new Map(),travelling=false,photoBusy=false;
 function travel(from,to){if(!from.length||travelling)return;
  const target=from[from.length-1];
  if(photoAt.has(target))return travelWithPhotos(from,to,target);
  const cur=snapshot();to.push(cur);from.pop();D=JSON.parse(target);start=ask=sel=null;centreNotice=false;
  save();draw()}
-/* Undo or Redo across an "open a drawing": the photos are swapped FIRST; the drawing, the lists and the saved copy change only after that worked.
-   If it fails, nothing has changed and the reason is shown. */
+/* Undo or Redo across an "open a drawing": the photos are swapped in ONE database step, and the drawing changes only after that step finished.
+   So if it fails, nothing has changed anywhere and there is nothing to put back. Edits are paused for the moment it takes. */
 async function travelWithPhotos(from,to,target){
- travelling=true;const cur=snapshot(),set=photoAt.get(target);let mine;
+ travelling=true;photoBusy=true;const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
-  try{mine=await readPhotos();photos=mine;photosTrusted=true}catch(e){photosTrusted=false;throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
-  try{await replacePhotos(set)}catch(e){throw e.userMessage?e:storageError(e)}/* one transaction: if it fails, nothing changed */
-  photos=set;
-  if(from[from.length-1]!==target){await putBackPhotos(mine);return}/* something else changed meanwhile: give up cleanly */
-  try{from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();draw()}
-  catch(e){/* a later step failed: undo it all */
-   to.pop();from.push(target);photoAt.delete(cur);D=JSON.parse(cur);const back=await putBackPhotos(mine);try{draw()}catch{}throw Object.assign(new Error("render"),{userMessage:back?"The drawing could not be shown. Nothing was changed.":OUT_OF_STEP})}
+  try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
+  try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
+  if(from[from.length-1]!==target){/* cannot happen while edits are paused; if it does, undo the photo swap and say so if that fails */
+   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
+  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();try{draw()}catch{}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
- finally{travelling=false}}
+ finally{travelling=false;photoBusy=false}}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos",mode),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})};
-/* VDRW 1.1.0: swap the whole photo set in ONE database transaction: either every new photo is in and the old ones are gone, or nothing changed.
-   Memory is set by the caller only after this has finished, so there is no "put it back" step that could itself fail.
-   photosTrusted: memory matches the database (false after a failed read). photosBlocked: a put-back failed, so no more photo writes until the page is reloaded. */
-let photosTrusted=true,photosBlocked=false;
-const OUT_OF_STEP="Your photos may be out of step with the drawing. Reload the page before continuing.";
-const replacePhotos=async list=>{
- if(photosBlocked){const x=new Error("blocked");x.userMessage=OUT_OF_STEP;throw x}
- if(!photosTrusted){const x=new Error("untrusted");x.userMessage="The stored photos could not be read, so they are not changed. Reload the page.";throw x}
- const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
- t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
- try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}})};
-/* put the old photos back after a later step failed; if even that fails, say so, remember it, and stop writing photos */
-async function putBackPhotos(list){
- try{await replacePhotos(list);photos=list;return true}
- catch{photosBlocked=true;photosTrusted=false;toast(OUT_OF_STEP);return false}}
-let loadPhotos=async()=>{try{photos=await store("readonly",s=>s.getAll());photosTrusted=true}catch{photosTrusted=false;toast("The stored photos could not be read. They are not changed; reload the page.")}};
-/* VDRW 1.1.0: the same read, but a failure is reported (used when opening a drawing and on Undo, where a silent empty list would lose photos) */
-const readPhotos=async()=>store("readonly",s=>s.getAll());
+/* VDRW 1.1.0: EVERY change to the stored photos goes through photoStore.apply(ops). ops are {op:"put",row}, {op:"delete",id} or {op:"clear"}.
+   It (a) refuses when photo writes are blocked or when the photos could not be read (it re-reads first and refuses if that fails again),
+   (b) runs all ops in ONE database transaction (so it is committed completely or not at all), (c) changes the list in memory only after the
+   transaction finished, and (d) throws an error with a plain message in .userMessage. Nothing else may write to the "photos" store.
+   photosTrusted: memory matches the database (false after a failed read). photosBlocked: photos may be out of step with the drawing;
+   it is remembered on the device (localStorage) until a whole drawing is opened or a new one is started. */
+let photosTrusted=true,photosBlocked=!!(()=>{try{return localStorage.getItem("vastudraw.photowarn")}catch{return null}})();
+const OUT_OF_STEP="Your photos may be out of step with the drawing (a photo save failed earlier). Photo changes are switched off. Open your downloaded drawing file to put things right.";
+const guardErr=m=>Object.assign(new Error("photo guard"),{userMessage:m});
+function showPhotoWarn(){const w=document.querySelector("#photoWarn");if(w)w.hidden=!photosBlocked}
+function markOutOfStep(){photosBlocked=true;photosTrusted=false;try{localStorage.setItem("vastudraw.photowarn","1")}catch{}toast(OUT_OF_STEP);showPhotoWarn()}
+function clearOutOfStep(){photosBlocked=false;try{localStorage.removeItem("vastudraw.photowarn")}catch{}showPhotoWarn()}
+const photoStore={
+ queue:Promise.resolve(),
+ async refresh(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}},
+ /* recover: allowed to run while blocked (opening a whole drawing or starting a new one puts things right) */
+ apply(ops,{recover=false}={}){
+  const run=async()=>{
+   if(photosBlocked&&!recover)throw guardErr(OUT_OF_STEP);
+   if(!photosTrusted){try{await photoStore.refresh()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}}
+   const d=await db,next=photos.slice();
+   for(const o of ops){
+    if(o.op==="clear")next.length=0;
+    else if(o.op==="put"){const i=next.findIndex(p=>p.id===o.row.id);if(i<0)next.push(o.row);else next[i]=o.row}
+    else if(o.op==="delete"){const i=next.findIndex(p=>p.id===o.id);if(i>=0)next.splice(i,1)}
+    else throw new Error("bad photo operation")}
+   await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
+    t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
+    try{const s=t.objectStore("photos");for(const o of ops){if(o.op==="clear")s.clear();else if(o.op==="put")s.put(o.row);else s.delete(o.id)}}catch(e){try{t.abort()}catch{}no(e)}});
+   photos=next};/* only now, after the transaction completed */
+  const p=photoStore.queue.then(run,run);photoStore.queue=p.catch(()=>{});return p}};
+let loadPhotos=async()=>{try{await photoStore.refresh()}catch{toast("The stored photos could not be read. They are not changed; reload the page.")}};
+const replaceOps=list=>[{op:"clear"},...list.map(row=>({op:"put",row}))];
 /* a failure to use the browser's database is said as it is: it is not a bad file */
 function storageError(e){const q=e&&(e.name==="QuotaExceededError"||/quota/i.test(e.message||""));
  const x=new Error("storage");x.userMessage=q?"This device has no room left to store the photos. Free some space and try again. Nothing was changed.":"The browser could not use its photo storage. Nothing was changed.";return x}
@@ -406,11 +419,14 @@ document.addEventListener("click",async e=>{
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
- else if("delphoto" in d){await store("readwrite",s=>s.delete(d.delphoto));await loadPhotos();draw()}
+ else if("delphoto" in d){try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
- else if("download" in d&&!photosTrusted)toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
+ else if("download" in d&&photosBlocked)toast(OUT_OF_STEP);
+ else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();await store("readwrite",s=>s.clear());await loadPhotos();save();go(0)}});
+ else if("new" in d){if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;/* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
+  try{await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
+  clearOutOfStep();D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();save();go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(d.info){D.info[d.info]=t.value;save()}
@@ -437,6 +453,8 @@ function drawingOk(d,pics){
  if(!Array.isArray(d.floors)||!d.floors.every(f=>plainObj(f)&&typeof f.floor==="string"&&f.floor!==""&&planOk(f.plan)&&openingsOk(f.openings,f.plan)&&itemsOk(f.items)))return false;
  try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return false}
  return stepsRender(d,pics)}
+const NEEDS=["objectList","photoPanel","compassPanel","stageBar","floorBar","anchorPanel","scopeBar","focusRoom","tidyLabels"];
+const pageLoaded=()=>NEEDS.every(n=>typeof window[n]==="function");
 /* a dry run: build the side panel of every step for this drawing, as the screen would. Nothing is kept. */
 function stepsRender(d,pics){const keep={D,stepNo,sel,ask,placing,photos};
  try{D=d;photos=pics||[];sel=ask=placing=null;for(let n=0;n<10;n++){stepNo=n;const r=rooms(),c=centre(r);panel(r,c)}return true}catch{return false}
@@ -451,25 +469,23 @@ async function openFile(f){
  if(plainObj(next.nextNo))next.nextNo={...blank.nextNo,...next.nextNo};
  if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};/* missing fields (readings, ...) get their usual start value; a wrong kind of value is refused below */
  next.plan.names=next.plan.names||[];
+ if(!pageLoaded())throw Object.assign(new Error("not loaded"),{userMessage:"The page did not finish loading. Reload it and try again. Nothing was changed."});/* a missing script is not a bad file */
  if(!drawingOk(next,incoming))throw new Error("bad drawing");
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
  /* the stored photos are read fresh from the database (not taken from memory); if that read fails, nothing is changed anywhere */
- let stored0;try{stored0=await readPhotos();photos=stored0;photosTrusted=true}catch(e){photosTrusted=false;throw storageError(e)}
+ let stored0;try{stored0=await photoStore.refresh()}catch(e){throw storageError(e)}
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||stored0.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(stored0.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(stored0.length?" with its photos":"")+". Download it first if you want a copy."))return;
- const keep={D,past,future,photos:stored0,photoAt,centreNotice},before=snapshot();/* what is really stored, so a rollback puts back the real photos */
- try{await replacePhotos(incoming)}catch(e){throw e.userMessage?e:storageError(e)}/* one transaction: if it fails nothing has changed, in the database or in memory */
- photos=incoming;/* it completed, so the stored set is exactly this */
- try{
-  photoAt=new Map();if(keep.photos.length||incoming.length)photoAt.set(before,keep.photos);/* only when photos are involved; otherwise Undo stays instant */
-  D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced last, together with its undo step */
-  save();draw();toast("Drawing opened")
- }catch(e){/* a step after the swap failed (the dry run makes this very unlikely): put everything back */
-  D=keep.D;past=keep.past;future=keep.future;photoAt=keep.photoAt;centreNotice=keep.centreNotice;
-  const back=await putBackPhotos(keep.photos);save();try{draw()}catch{}
-  throw back?Object.assign(new Error("render"),{userMessage:"This drawing could not be shown. Nothing was changed."}):Object.assign(new Error("out of step"),{userMessage:OUT_OF_STEP})}}
+ const before=snapshot();
+ /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
+    the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
+ try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){throw e.userMessage?e:storageError(e)}
+ clearOutOfStep();/* a whole drawing with its own photos puts things right */
+ photoAt=new Map();if(stored0.length||incoming.length)photoAt.set(before,stored0);/* only when photos are involved; otherwise Undo stays instant */
+ D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
+ save();try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
@@ -492,7 +508,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(d.item&&locked()){t.blur();toast("Before is protected. Choose Suggested.");draw()}
  else if(d.item){const it=D.items.find(x=>x.id===sel?.id),k=d.item;if(it)change(()=>{if(k==="face")it.face=t.value===""?null:+t.value;else if(k==="note"||k==="colour")it[k]=t.value;else if(+t.value>0&&+t.value<=200)it[k]=+t.value;else toast("Sizes must be more than 0 and up to 200 feet")})}
  else if(d.addphoto&&f){t.value="";await addPhoto(d.addphoto,f)}
- else if("open" in d&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing")}}}
+ else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
 const flush=()=>{if(drag&&press?.moved){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
@@ -503,4 +519,5 @@ function loadDrawing(data){if(typeof wallsLocked==="function"&&wallsLocked())ret
 new ResizeObserver(()=>draw()).observe(svg);
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
 go(0);
+showPhotoWarn();/* if photos were left out of step last time, say so now */
 loadPhotos().then(draw);

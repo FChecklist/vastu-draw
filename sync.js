@@ -72,6 +72,8 @@ const Sync = (() => {
     draw();
   }
 
+  /* may the photo lists be compared and changed? (exported so a test can check it) */
+  const photosSafe = () => photosTrusted && !photosBlocked;
   async function round() {
     const s = on, head = await (await call("")).json();
     if (head.rev === 0 && s.joining) { stop(); toast("No drawing found for this code. Check the code."); return; }
@@ -95,7 +97,7 @@ const Sync = (() => {
     }
     /* photos: one the other side had before and no longer has was deleted; a new one is copied across */
     await loadPhotos();
-    if (!photosTrusted) return; /* photos could not be read: never treat the (maybe empty) list in memory as the truth, so nothing is deleted on the other side */
+    if (!photosSafe()) return; /* photos could not be read, or may be out of step: never treat the list in memory as the truth, so nothing is deleted on the other side */
     const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
     let changed = false;
     for (const id of there) if (!here.has(id)) {
@@ -103,10 +105,10 @@ const Sync = (() => {
       const res = await call(`/p-${id}`);
       if (!res.ok) continue;
       const photo = await open(await res.arrayBuffer());
-      await store("readwrite", x => x.put(photo)); here.add(id); changed = true;
+      await photoStore.apply([{ op: "put", row: photo }]); here.add(id); changed = true;
     }
     for (const p of photos) if (!there.has(p.id)) {
-      if (known.has(p.id)) { await store("readwrite", x => x.delete(p.id)); here.delete(p.id); changed = true; continue; }
+      if (known.has(p.id)) { await photoStore.apply([{ op: "delete", id: p.id }]); here.delete(p.id); changed = true; continue; }
       await call(`/p-${p.id}`, { method: "PUT", body: await seal(p) }); there.add(p.id);
     }
     if (on !== s) return;
@@ -152,7 +154,7 @@ const Sync = (() => {
     } catch { return toast("No connection. Nothing was changed."); }
     if (!found) return toast("No drawing found for this code. Nothing was changed.");
     if ((P().walls.length || D.items.length || photos.length) && !confirm("The drawing and photos on this device will be replaced by those from your other device. Continue?")) return;
-    await store("readwrite", s => s.clear()); await loadPhotos();
+    try { await photoStore.apply([{ op: "clear" }], { recover: true }); } catch (e) { return toast(e.userMessage || "The photos on this device could not be cleared. Nothing was changed."); }
     await connect(code, { joining: true });
     if (on) { remember(); close(); }
   }
@@ -200,5 +202,5 @@ const Sync = (() => {
   setInterval(run, 15000);
   /* 1.0.1: no automatic reconnect while sync is not available; a saved code is left alone on this device. */
 
-  return { start, join, stop, run, toWire, get code() { return on?.code; }, get state() { return state; } };
+  return { start, join, stop, run, toWire, photosSafe, get code() { return on?.code; }, get state() { return state; } };
 })();
