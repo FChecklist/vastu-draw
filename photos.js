@@ -91,6 +91,7 @@ async function addPhoto(key, file) {
   if (photoBusy) return toast("One moment: the photos are being changed.");
   try {
     const small = await shrink(file, 1200);
+    if (photoBusy) return toast("One moment: the photos are being changed."); /* the picture was being shrunk meanwhile */
     if (!photosTrusted) await photoStore.refresh(); /* never decide from a list that could not be read */
     /* the old photo at this place goes and the new one comes in ONE database step, so a failure cannot lose the old one or leave two */
     await photoStore.apply([...stagePhotos().filter(p => p.at === key).map(p => ({ op: "delete", id: p.id })),

@@ -36,7 +36,7 @@ function openAbout(first) {
   aboutBox.querySelector("input")?.focus();
 }
 function closeAbout(save_) {
-  if (save_) { save(); toast("Details saved"); } /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
+  if (save_ && save()) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
   /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
   const back = (aboutOpener && aboutOpener.isConnected && aboutOpener) || (aboutOpenerId && document.getElementById(aboutOpenerId)) || document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn");

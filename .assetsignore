@@ -12,3 +12,4 @@ TEST-REPORT-*.md
 READING-RULES.md
 DEPLOYS.md
 VERSIONING.md
+deploy-required.json

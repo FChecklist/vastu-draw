@@ -904,8 +904,10 @@ test('after a failed read of the stored photos at start-up, opening a drawing st
   expect(await page.evaluate(() => photos.length), 'memory shows none after the failed start-up read').toBe(0);
   let asked = ''; page.on('dialog', d => { asked = d.message(); d.accept(); });
   await page.evaluate(() => go(9));
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))))); // let the panel settle so the file box is not rebuilt under the file
   await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
-  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  try { await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client'); }
+  catch (e) { console.log('TOAST AT FAILURE:', await page.locator('#toast').innerText().catch(() => '?'), '| trusted', await page.evaluate(() => [photosTrusted, photosBlocked, photoBusy])); throw e; }
   expect(asked, 'the question knows about the stored photos').toContain('with its stored photos');
   await page.locator('#undo').click();
   await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
@@ -1067,7 +1069,7 @@ test('the page must be fully loaded before a file is judged: a missing script is
 
 test('sync only compares photo lists when they were read and are in step', async ({ page }) => {
   await page.goto('/index.html');
-  expect(await page.evaluate(() => Sync.photosSafe())).toBe(true);
+  await expect.poll(() => page.evaluate(() => Sync.photosSafe())).toBe(true); // true once the first read of the photos has finished
   await page.evaluate(() => { photosTrusted = false; });
   expect(await page.evaluate(() => Sync.photosSafe())).toBe(false);
   await page.evaluate(() => { photosTrusted = true; photosBlocked = true; });
@@ -1163,4 +1165,91 @@ test('a missing edit or About script is reported as an unfinished page load, and
   await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
   await expect(page.locator('#toast')).toContainText('damaged');
   await expect(page.locator('#toast')).toContainText('newer version');
+});
+
+// ---- fourteenth audit of PR 52 ----
+const addFloorWithPhoto = async page => { await page.evaluate(() => { addFloor(false); }); const fid = await page.evaluate(() => D.fid); await putPhotos(page, [{ id: 'fl1', floor: fid, stage: 'before', at: 'w1', src: PNG }]); await page.evaluate(() => save()); return fid; };
+
+test('removing a floor: a drawing save that fails after the photos went is reported as out of step', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await addFloorWithPhoto(page);
+  await failSave(page);
+  await page.evaluate(() => removeFloor());
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  expect(await dbIds(page)).toBe('');
+});
+
+test('removing a floor after a failed start-up read re-reads the photos first, so its photos really go', async ({ page }) => {
+  await page.addInitScript(() => { const o = IDBObjectStore.prototype.getAll; IDBObjectStore.prototype.getAll = function () { if (sessionStorage.getItem('failRead')) throw new DOMException('read failed', 'UnknownError'); return o.apply(this, arguments); }; });
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await addFloorWithPhoto(page);
+  await page.evaluate(() => sessionStorage.setItem('failRead', '1')); await page.reload();
+  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
+  await page.evaluate(() => sessionStorage.removeItem('failRead'));
+  await page.evaluate(() => removeFloor());
+  await expect.poll(() => dbIds(page)).toBe('');
+});
+
+test('the out-of-step marker survives when localStorage cannot be written (session storage and a small database keep it, and memory too)', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === window.localStorage) throw new DOMException('full', 'QuotaExceededError'); return o.apply(this, arguments); }; });
+  await page.evaluate(() => markOutOfStep());
+  expect(await page.evaluate(() => photosBlocked)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('vastudraw.photowarn'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('#photoWarn')).toBeVisible();
+  expect(await page.evaluate(() => photosBlocked)).toBe(true);
+  // and with sessionStorage gone as well (a new tab), the small database still remembers it
+  await page.evaluate(() => sessionStorage.removeItem('vastudraw.photowarn'));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  await expect(page.locator('#photoWarn')).toBeVisible();
+});
+
+test('About: "Details saved" is not said when the drawing could not be saved', async ({ page }) => {
+  await page.goto('/index.html'); await page.evaluate(() => openAbout(false));
+  await failSave(page);
+  await page.locator('#aboutBox input[data-info="client"]').fill('X');
+  await page.locator('#aboutBox button[data-about="save"]').click();
+  await expect(page.locator('#toast')).not.toContainText('Details saved');
+  await expect(page.locator('#toast')).toContainText('could not save');
+});
+
+test('the out-of-step and download-refused texts tell what to do when Before is protected', async ({ page }) => {
+  await page.goto('/index.html');
+  const t = await page.evaluate(() => [OUT_OF_STEP, DOWNLOAD_REFUSED, document.querySelector('#photoWarn').textContent]);
+  expect(t[0]).toContain('Before is protected'); expect(t[1]).toContain('Before is protected'); expect(t[2]).toContain('Open a drawing file');
+});
+
+test('a wrong kind of About detail or a door without a size is refused, and a bad photo says what is wrong', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const mk = f => { const d = goldenDrawing(); f(d); return d; };
+  for (const d of [mk(d => { d.info.client = 5; }), mk(d => { d.info.type = {}; }), mk(d => { delete d.openings[0].width; }), mk(d => { d.openings[0].type = 'gate'; })]) {
+    await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
+    await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
+    await page.evaluate(() => { const t = document.querySelector('#toast'); t.hidden = true; t.textContent = ''; });
+  }
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'x', at: 'w1', src: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }]));
+  await expect(page.locator('#toast')).toContainText('not a plain picture');
+});
+
+test('Undo is refused while photos are being changed, and a picture that finished shrinking while a swap is running is not added', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  await page.evaluate(() => change(() => { D.info.client = 'one'; }));
+  await page.evaluate(() => { photoBusy = true; });
+  await page.locator('#undo').click();
+  await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await page.evaluate(() => D.info.client)).toBe('one');
+  await aFile(page);
+  await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await dbIds(page)).toBe('');
+});
+
+test('Sync join is switched off: it changes nothing, not even the photos', async ({ page }) => {
+  await page.goto('/index.html'); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => Sync.join('ABCDEFGHJKMN'));
+  await expect(page.locator('#toast')).toContainText('not available');
+  expect(await dbIds(page)).toBe('orig1');
 });

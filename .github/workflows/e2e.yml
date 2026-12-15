@@ -15,3 +15,5 @@ jobs:
       - run: npm run test:e2e
       # Flakiness check: the photo test runs five times in a row; all five must pass.
       - run: npx playwright test e2e/photo-place.spec.js --repeat-each=5
+      # The start-up photo-read test failed once in CI and could not be reproduced locally: repeat it ten times.
+      - run: npx playwright test e2e/edit-plan.spec.js -g "failed read of the stored photos at start-up, opening" --repeat-each=10

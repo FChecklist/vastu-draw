@@ -106,6 +106,7 @@ const Sync = (() => {
       const res = await call(`/p-${id}`);
       if (!res.ok) continue;
       const photo = await open(await res.arrayBuffer());
+      if (on !== s) return; /* sync was stopped while this was being fetched: put nothing in */
       await photoStore.apply([{ op: "put", row: photo }]); here.add(id); changed = true;
     }
     for (const p of photos) if (!there.has(p.id)) {
@@ -148,6 +149,8 @@ const Sync = (() => {
   async function join(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 12) return toast("The code has 12 letters and numbers");
+    /* Sync cannot be switched on yet (the button says so). It is kept switched off here too: joining used to clear the photos on this device before it knew the join had worked, so it is a no-op until sync is built for real. */
+    return toast("Sync is not available yet. Nothing was changed.");
     let found;
     try {
       const { room } = await keys(code);
@@ -155,7 +158,6 @@ const Sync = (() => {
     } catch { return toast("No connection. Nothing was changed."); }
     if (!found) return toast("No drawing found for this code. Nothing was changed.");
     if ((P().walls.length || D.items.length || photos.length) && !confirm("The drawing and photos on this device will be replaced by those from your other device. Continue?")) return;
-    try { await photoStore.apply([{ op: "clear" }], { recover: true }); } catch (e) { return toast(e.userMessage || "The photos on this device could not be cleared. Nothing was changed."); }
     await connect(code, { joining: true });
     if (on) { remember(); close(); }
   }
