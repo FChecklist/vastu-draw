@@ -24,6 +24,7 @@ function openFloor(f) {
   D.info.floor = f.floor;
 }
 function switchFloor(fid) {
+  if (photoBusy) return toast("One moment: the photos are being changed.");
   const next = D.floors.find(f => f.fid === fid);
   if (!next) return;
   D.floors = D.floors.filter(f => f !== next).concat(floorData());
@@ -31,6 +32,7 @@ function switchFloor(fid) {
   past = []; future = []; showPhoto = true; save(); go(stepNo);
 }
 function addFloor(copy) {
+  if (photoBusy) return toast("One moment: the photos are being changed.");
   const used = new Set(allFloors().map(f => f.floor));
   const top = Math.max(...allFloors().map(level));
   const name = LEVELS.find((n, i) => i > top && !used.has(n)) || LEVELS.find(n => !used.has(n));
@@ -44,9 +46,12 @@ function addFloor(copy) {
   toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
+  if (photoBusy) return toast("One moment: the photos are being changed.");
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
   /* the floor's photos go in one step; if that fails the floor stays */
-  try { await photoStore.apply(floorPhotos().map(p => ({ op: "delete", id: p.id }))); } catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
+  photoBusy = true; /* no floor switching or edits while the photos go, so the floor and its photo set cannot change underneath */
+  try { await photoStore.apply(floorPhotos().map(p => ({ op: "delete", id: p.id }))); } catch (e) { photoBusy = false; return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
+  photoBusy = false;
   openFloor(D.floors.pop());
   past = []; future = []; save(); go(0);
 }

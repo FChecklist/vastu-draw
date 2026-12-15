@@ -88,6 +88,7 @@ function setColour(key, name, hex) {
   change(() => { D.marks = { ...D.marks, [key]: m }; });
 }
 async function addPhoto(key, file) {
+  if (photoBusy) return toast("One moment: the photos are being changed.");
   try {
     const small = await shrink(file, 1200);
     if (!photosTrusted) await photoStore.refresh(); /* never decide from a list that could not be read */

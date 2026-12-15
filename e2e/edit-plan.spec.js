@@ -557,8 +557,8 @@ test('opening a .draw file asks first, keeps one undo step, and Undo brings the 
   await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
   expect(asked).toBe(1);
   expect(await page.evaluate(() => past.length)).toBe(1);
-  await page.locator('#undo').click();
-  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(old);
+  await page.locator('#undo').click(); // Undo after an open always goes through the photo-aware path, so wait for it
+  await expect.poll(() => page.evaluate(() => JSON.stringify(P()))).toBe(old);
 });
 
 test('declining the question leaves the drawing as it was', async ({ page }) => {
@@ -1071,4 +1071,95 @@ test('sync only compares photo lists when they were read and are in step', async
   expect(await page.evaluate(() => Sync.photosSafe())).toBe(false);
   await page.evaluate(() => { photosTrusted = true; photosBlocked = true; });
   expect(await page.evaluate(() => Sync.photosSafe())).toBe(false);
+});
+
+// ---- thirteenth audit of PR 52 ----
+const failSave = page => page.evaluate(() => { const o = Storage.prototype.setItem; window.__setO = o; Storage.prototype.setItem = function (k, v) { if (k === 'vastudraw.app') throw new DOMException('full', 'QuotaExceededError'); return o.apply(this, arguments); }; });
+const fixSave = page => page.evaluate(() => { Storage.prototype.setItem = window.__setO; });
+const slowApply = (page, ms) => page.evaluate(ms => { const o = photoStore.apply; window.__applyO = o; photoStore.apply = function () { const a = arguments; return new Promise(r => setTimeout(r, ms)).then(() => o.apply(photoStore, a)); }; }, ms);
+
+test('Undo after opening drawings that have no photos does not leave the new drawing\'s photo on the old one', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  const b = goldenDrawing(); b.info.client = 'B Client';
+  await page.locator('#side input[data-open]').setInputFiles({ name: 'b.draw', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ drawing: b, photos: [] })) });
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('B Client');
+  await aFile(page); await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect.poll(() => dbIds(page)).not.toBe('');
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  await expect.poll(() => dbIds(page)).toBe('');
+  expect(await page.evaluate(() => photos.length)).toBe(0);
+});
+
+test('a drawing save that fails after the photos were committed is reported as out of step (Open, Undo, New)', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => go(9));
+  await failSave(page);
+  await page.locator('#side input[data-open]').setInputFiles(newFile());
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  await fixSave(page); await page.evaluate(() => { clearOutOfStep(); });
+  // Undo
+  await failSave(page);
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  await fixSave(page); await page.evaluate(() => { clearOutOfStep(); go(9); });
+  // New
+  await failSave(page);
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+});
+
+test('edits made while a drawing is being opened are refused, not silently lost', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9)); await slowApply(page, 600);
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  const walls = await page.evaluate(() => P().walls.length);
+  await page.evaluate(() => change(() => { D.info.client = 'LOST'; }));
+  await expect(page.locator('#toast')).toContainText('One moment');
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  expect(await page.evaluate(() => photoBusy)).toBe(false);
+  expect(walls).toBe(1);
+});
+
+test('Photos, New and Open are refused while the photos are being changed', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await aFile(page);
+  await page.evaluate(() => { photoBusy = true; });
+  await page.evaluate(() => addPhoto('w1', window.__file)); await expect(page.locator('#toast')).toContainText('One moment');
+  await page.evaluate(() => go(9)); await page.locator('#side button[data-new]').click(); await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await page.evaluate(() => P().walls.length)).toBe(1);
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await page.evaluate(() => D.info.client)).not.toBe('Test Client');
+});
+
+test('New stops sync only after the drawing has been replaced, and not at all when New fails', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { window.__stops = []; Object.defineProperty(Sync, 'code', { get: () => 'FAKE', configurable: true }); Sync.stop = () => window.__stops.push(P().walls.length); });
+  await page.evaluate(() => go(9));
+  await clearFailsAfter(page, 0);
+  await page.locator('#side button[data-new]').click();
+  await expect(page.locator('#toast')).toContainText(/no room left|could not/);
+  expect(await page.evaluate(() => window.__stops)).toEqual([]);
+  await page.reload(); await otherPlan(page);
+  await page.evaluate(() => { window.__stops = []; Object.defineProperty(Sync, 'code', { get: () => 'FAKE', configurable: true }); Sync.stop = () => window.__stops.push(P().walls.length); go(9); });
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => window.__stops)).toEqual([0]);
+});
+
+test('a missing edit or About script is reported as an unfinished page load, and the refusal text covers damaged or newer files', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { window.editBar = undefined; go(9); });
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect(page.locator('#toast')).toContainText('did not finish loading');
+  await page.reload(); await page.evaluate(() => go(9));
+  const d = goldenDrawing(); d.v = 3;
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
+  await expect(page.locator('#toast')).toContainText('damaged');
+  await expect(page.locator('#toast')).toContainText('newer version');
 });

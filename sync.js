@@ -89,6 +89,7 @@ const Sync = (() => {
         if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
       } else { s.base = null; s.rev = head.rev; }
     }
+    if (!photosSafe()) return; /* photos may be out of step: do not send the drawing now */
     const mine = toWire();
     if (!s.base || !Merge.same(mine, s.base)) {
       const res = await call(`/drawing?base=${s.rev}`, { method: "PUT", body: await seal(mine) });
@@ -193,10 +194,9 @@ const Sync = (() => {
   show("off");
 
   /* every kept change is sent: drawing changes pass through save(), photo changes through loadPhotos() */
-  const keep = save; save = function () { keep(); changed(); };
+  const keep = save; save = function () { const ok = keep(); changed(); return ok; };
   const reload = loadPhotos; loadPhotos = async function () { await reload(); if (!running) changed(); };
-  /* "New drawing" must not empty the other device */
-  document.addEventListener("click", e => { if (on && e.target.closest("[data-new]")) setTimeout(() => { if (!D.plan.walls.length && !D.items.length) stop(); }); }, true);
+  /* "New drawing" must not empty the other device: app.js stops sync once the drawing is replaced, before it is saved */
   addEventListener("online", run);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { if (socket?.readyState !== 1) listen(); run(); } });
   setInterval(run, 15000);
