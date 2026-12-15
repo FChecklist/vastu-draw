@@ -67,12 +67,13 @@ function travel(from,to){if(!from.length||travelling)return;
 /* Undo or Redo across an "open a drawing": the photos are swapped FIRST; the drawing, the lists and the saved copy change only after that worked.
    If it fails, nothing has changed and the reason is shown. */
 async function travelWithPhotos(from,to,target){
- travelling=true;const cur=snapshot(),set=photoAt.get(target),mine=photos.slice();
+ travelling=true;const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
+  try{mine=await readPhotos()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
   try{await replacePhotos(set);photos=await readPhotos()}catch(e){try{await replacePhotos(mine)}catch{}throw storageError(e)}
   if(from[from.length-1]!==target){await replacePhotos(mine).catch(()=>{});photos=mine;return}/* something else changed meanwhile: give up cleanly */
   from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;save();draw()
- }catch(e){photos=mine;draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
+ }catch(e){if(mine)photos=mine;draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
  finally{travelling=false}}
 
 /* photos are large, so they live in the browser's database */
@@ -82,7 +83,8 @@ const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const 
 const replacePhotos=async list=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
  t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
  try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}})};
-let loadPhotos=async()=>{photos=await store("readonly",s=>s.getAll()).catch(()=>[])};
+/* VDRW 1.1.0: a failed read keeps what is in memory and says so; it never makes an "empty" list that could later be written back over the stored photos */
+let loadPhotos=async()=>{try{photos=await store("readonly",s=>s.getAll())}catch{toast("The stored photos could not be read. Do not delete anything; reload the page.")}};
 /* VDRW 1.1.0: the same read, but a failure is reported (used when opening a drawing and on Undo, where a silent empty list would lose photos) */
 const readPhotos=async()=>store("readonly",s=>s.getAll());
 /* a failure to use the browser's database is said as it is: it is not a bad file */
@@ -408,30 +410,41 @@ const RASTER=/^data:image\/(png|jpeg|jpg|webp|gif|bmp);base64,/i; /* no svg: a p
 function photoOk(p){return !!p&&typeof p==="object"&&(typeof p.id==="string"&&p.id!==""||isNum(p.id))&&typeof p.src==="string"&&RASTER.test(p.src)
  &&typeof p.at==="string"&&p.at!==""&&p.at.length<=40&&(p.floor==null||typeof p.floor==="string"&&/^[\w-]{1,40}$/.test(p.floor))&&(p.stage==null||["before","suggested","after"].includes(p.stage))}
 function planOk(p){return !!p&&typeof p==="object"&&Array.isArray(p.nodes)&&Array.isArray(p.walls)&&isNum(p.next)
- &&p.nodes.every(n=>n&&isNum(n.id)&&isNum(n.x)&&isNum(n.y))&&p.walls.every(w=>w&&isNum(w.id)&&p.nodes.some(n=>n.id===w.a)&&p.nodes.some(n=>n.id===w.b))}
-const openingsOk=a=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&isNum(o.t)&&(o.wall===null||isNum(o.wall)))
+ &&p.nodes.every(n=>n&&isNum(n.id)&&isNum(n.x)&&isNum(n.y))&&p.walls.every(w=>w&&isNum(w.id)&&w.a!==w.b&&p.nodes.some(n=>n.id===w.a)&&p.nodes.some(n=>n.id===w.b))}
+const openingsOk=(a,p)=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&isNum(o.t)&&o.t>=0&&o.t<=1&&(o.wall===null||isNum(o.wall)&&p.walls.some(w=>w.id===o.wall)))
 const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.name==="string"&&isNum(i.x)&&isNum(i.y)&&isNum(i.l)&&isNum(i.w)&&isNum(i.rot))
-function drawingOk(d){
- if(!d||typeof d!=="object"||d.v!==2||!planOk(d.plan)||!openingsOk(d.openings)||!itemsOk(d.items)||!d.info||typeof d.info!=="object"||!d.nextNo||typeof d.nextNo!=="object"||!d.leaveOut||typeof d.leaveOut!=="object"||!isNum(d.perFt)||!(d.perFt>0))return false;
+const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
+const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
+function drawingOk(d,pics){
+ if(!plainObj(d)||d.v!==2||!planOk(d.plan)||!openingsOk(d.openings,d.plan)||!itemsOk(d.items)||!plainObj(d.info)||!plainObj(d.nextNo)||!plainObj(d.leaveOut)||!isNum(d.perFt)||d.perFt<0.01||d.perFt>100000)return false;
+ if(!listOk(d.info.readings)||!listOk(d.info.readingsOut)||typeof d.info.floor!=="string")return false;
+ if(!["d","w","o"].every(k=>isNum(d.nextNo[k])))return false;
  if(d.photo!=null&&!(typeof d.photo.src==="string"&&RASTER.test(d.photo.src)))return false;
- if(!Array.isArray(d.floors)||!d.floors.every(f=>f&&typeof f==="object"&&planOk(f.plan)&&openingsOk(f.openings)&&itemsOk(f.items)))return false;
- try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return false}/* a dry run of what the screen will do */
- return true}
+ if(!Array.isArray(d.floors)||!d.floors.every(f=>plainObj(f)&&typeof f.floor==="string"&&f.floor!==""&&planOk(f.plan)&&openingsOk(f.openings,f.plan)&&itemsOk(f.items)))return false;
+ try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return false}
+ return stepsRender(d,pics)}
+/* a dry run: build the side panel of every step for this drawing, as the screen would. Nothing is kept. */
+function stepsRender(d,pics){const keep={D,stepNo,sel,ask,placing,photos};
+ try{D=d;photos=pics||[];sel=ask=placing=null;for(let n=0;n<10;n++){stepNo=n;const r=rooms(),c=centre(r);panel(r,c)}return true}catch{return false}
+ finally{D=keep.D;photos=keep.photos;stepNo=keep.stepNo;sel=keep.sel;ask=keep.ask;placing=keep.placing}}
 async function openFile(f){
  const x=JSON.parse(await f.text());
  if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw new Error("not a drawing");
  const incoming=x.photos==null?[]:x.photos;
  if(!Array.isArray(incoming)||!incoming.every(photoOk))throw new Error("bad photo");
  const next=normalize(x.drawing),blank=fresh();
- for(const k of ["openings","items","nextNo","leaveOut","info"])if(next[k]==null)next[k]=blank[k];/* older files may lack these */
+ for(const k of ["openings","items","nextNo","leaveOut"])if(next[k]==null)next[k]=blank[k];/* older files may lack these */
+ if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};/* missing fields (readings, ...) get their usual start value; a wrong kind of value is refused below */
  next.plan.names=next.plan.names||[];
- if(!drawingOk(next))throw new Error("bad drawing");
+ if(!drawingOk(next,incoming))throw new Error("bad drawing");
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
  if(typeof wallsLocked==="function"&&wallsLocked())return;
+ /* the stored photos are read fresh from the database (not taken from memory); if that read fails, nothing is changed anywhere */
+ let stored0;try{stored0=await readPhotos()}catch(e){throw storageError(e)}
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
- if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||photos.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(photos.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(photos.length?" with its photos":"")+". Download it first if you want a copy."))return;
- const keep={D,past,future,photos:photos.slice(),photoAt,centreNotice},before=snapshot();
+ if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||stored0.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(stored0.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(stored0.length?" with its photos":"")+". Download it first if you want a copy."))return;
+ const keep={D,past,future,photos:stored0,photoAt,centreNotice},before=snapshot();/* what is really stored, so a rollback puts back the real photos */
  try{await replacePhotos(incoming)}catch(e){throw storageError(e)}/* if this fails nothing has changed: the old photos are still there and D is untouched */
  try{
   const stored=await readPhotos();

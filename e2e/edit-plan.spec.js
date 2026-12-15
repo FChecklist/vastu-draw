@@ -641,7 +641,7 @@ for (const [name, setup] of [
   ['another floor is drawn but this floor is empty', () => { D.floors = [{ fid: 'f2', plan: { next: 5, nodes: [{ id: 1, x: 0, y: 0 }, { id: 2, x: 9, y: 0 }], walls: [{ id: 3, a: 1, b: 2 }], names: [] }, floor: '1st' }]; }],
   ['only a traced picture is on the drawing', () => { D.photo = { src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }; }],
   ['only the About details are filled in', () => { D.info.client = 'Only Me'; }],
-  ['only stored photos exist', () => { photos = [{ id: 'p1', floor: 'f1' }]; }],
+  ['only stored photos exist', async () => { await replacePhotos([{ id: 'p1', floor: 'f1', stage: 'before', at: 'w1', src: 'data:image/png;base64,iVBORw0KGgo=' }]); await loadPhotos(); }],
 ]) {
   test(`opening a .draw file asks first when ${name}`, async ({ page }) => {
     await page.goto('/index.html');
@@ -814,7 +814,7 @@ test('a drawing that is not complete (no corners, a wall to a missing corner, an
   await page.evaluate(() => go(9));
   const before = await state(page);
   const mk = f => { const d = goldenDrawing(); f(d); return d; };
-  const bad = [mk(d => { delete d.plan.nodes; }), mk(d => { d.plan.walls[0].a = 9999; }), mk(d => { delete d.items[0].x; }), mk(d => { d.openings = 'x'; }), mk(d => { d.floors = [{ plan: {} }]; })];
+  const bad = [mk(d => { delete d.plan.nodes; }), mk(d => { d.plan.walls[0].a = 9999; }), mk(d => { delete d.items[0].x; }), mk(d => { d.openings = 'x'; }), mk(d => { d.floors = [{ plan: {} }]; }), mk(d => { d.info = []; }), mk(d => { d.info = { readings: 5 }; }), mk(d => { d.info.readingsOut = 'x'; }), mk(d => { d.plan.walls[0].b = d.plan.walls[0].a; }), mk(d => { d.openings[0].wall = 424242; }), mk(d => { d.openings[0].t = 2; }), mk(d => { d.perFt = 1e9; }), mk(d => { d.floors = [{ plan: d.plan, openings: [], items: [] }]; })];
   for (const d of bad) {
     await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
     await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing');
@@ -877,4 +877,48 @@ test('New drawing forgets the photos kept for Undo', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => photoAt.size)).toBe(1);
   await page.locator('#side button[data-new]').click();
   await expect.poll(() => page.evaluate(() => photoAt.size)).toBe(0);
+});
+
+test('a file with an empty info block opens with the usual start values, and every step then shows without an error', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('/index.html');
+  const d = goldenDrawing(); d.info = {};
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
+  await expect.poll(() => page.evaluate(() => D.info.readings.length)).toBe(3);
+  for (let n = 0; n < 10; n++) await page.evaluate(s => go(s), n);
+  expect(errors).toEqual([]);
+});
+
+test('after a failed read of the stored photos at start-up, opening a drawing still sees them, warns, and Undo brings them back', async ({ page }) => {
+  await page.addInitScript(() => {
+    const o = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function () { if (sessionStorage.getItem('failRead')) throw new DOMException('read failed', 'UnknownError'); return o.apply(this, arguments); };
+  });
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => sessionStorage.setItem('failRead', '1'));
+  await page.reload();
+  await page.evaluate(() => sessionStorage.removeItem('failRead')); // the database works again, but memory was never filled
+  expect(await page.evaluate(() => photos.length), 'memory shows none after the failed start-up read').toBe(0);
+  let asked = ''; page.on('dialog', d => { asked = d.message(); d.accept(); });
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  expect(asked, 'the question knows about the stored photos').toContain('with its stored photos');
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
+});
+
+test('when every read of the photo database fails, opening a drawing changes nothing, not even the stored photos', async ({ page }) => {
+  await page.goto('/index.html');
+  await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const before = await state(page);
+  await failDb(page, 'getAll');
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), [{ id: 'n1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]));
+  await expect(page.locator('#toast')).toContainText('Nothing was changed');
+  await fixDb(page, 'getAll');
+  expect(await state(page), 'drawing, memory, stored photos and lists are as they were').toBe(before);
 });
