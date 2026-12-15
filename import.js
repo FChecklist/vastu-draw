@@ -303,7 +303,7 @@
   /* ---- 7 finish ---- */
   /* the warning on the last screen: shown when there is a drawing (walls, items or a traced picture) that would be replaced */
   function replaceNote() {
-    return D.plan.walls.length || D.items.length || D.photo ? note("<b>Your present drawing will be replaced.</b> Download it first if you want to keep it. Undo also brings it back.", "warn") : "";
+    return D.plan.walls.length || D.items.length || D.photo ? note("<b>Your present drawing will be replaced</b>: its walls, doors and windows, items, colours and comments, and the Suggested and After versions of this floor (other floors and the stored photos stay). Download it first if you want to keep it. Undo also brings it back.", "warn") : "";
   }
   function finishStage() {
     const sized = S.known ? "set from your wall" : S.guess.cad ? "from the CAD file" : S.guess.perFt ? "estimated (please check one wall later)" : "not set yet";

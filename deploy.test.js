@@ -88,13 +88,40 @@ test('a file of 25 MiB or more anywhere in the folder is refused (the Pages limi
   const r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /big\.bin: 25 MiB or more/);
   clean(dir);
 });
-test('a build with an uncommitted change is refused, and the folder built earlier is left as it was', () => {
-  const dir = tmp('e'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
-  const f = path.join(__dirname, 'robots.txt'), keep = fs.readFileSync(f);
+test('a build is refused when git reports an edit (staged or not) or a new file that would be served, and an earlier folder is left as it was', () => {
+  // a separate checkout of the last commit, so the working copy of this repository is never touched
+  const wt = tmp('wt'), out = tmp('wtout'); clean(wt); clean(out);
+  assert.equal(spawnSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).status, 0);
   try {
-    fs.appendFileSync(f, '# edit\n');
-    const r = py([dir]); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /robots\.txt/);
-    assert.equal(fs.existsSync(path.join(dir, 'models', 'det.onnx')), true, 'the earlier folder was deleted before the refusal');
-  } finally { fs.writeFileSync(f, keep); }
+    const run = (...a) => spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(__dirname, 'build_upload.py'), '--root', wt, ...a], { encoding: 'utf8' });
+    fs.mkdirSync(path.join(out, 'models'), { recursive: true }); fs.writeFileSync(path.join(out, 'models', 'keep.txt'), 'k'); fs.writeFileSync(out + '.vdrw-mark', 'x');
+    fs.appendFileSync(path.join(wt, 'robots.txt'), '# unstaged edit\n');
+    let r = run(out); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /robots\.txt/);
+    assert.equal(fs.existsSync(path.join(out, 'models', 'keep.txt')), true, 'the earlier folder was deleted before the refusal');
+    spawnSync('git', ['checkout', '--', 'robots.txt'], { cwd: wt });
+    fs.appendFileSync(path.join(wt, 'robots.txt'), '# staged edit\n'); spawnSync('git', ['add', 'robots.txt'], { cwd: wt });
+    r = run(out); assert.equal(r.status, 1, 'a staged but uncommitted edit must be refused'); assert.match(r.stdout + r.stderr, /robots\.txt/);
+    spawnSync('git', ['reset', '--hard', '-q'], { cwd: wt });
+    fs.writeFileSync(path.join(wt, 'draft-notes.html'), 'x');
+    r = run(out); assert.equal(r.status, 1, 'a new untracked file that would be served must be reported'); assert.match(r.stdout + r.stderr, /draft-notes\.html/);
+    fs.rmSync(path.join(wt, 'draft-notes.html'));
+    fs.appendFileSync(path.join(wt, '.assetsignore'), '# changed\n'); // a file that decides what is built counts as an edit too
+    r = run(out); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /\.assetsignore/);
+    spawnSync('git', ['checkout', '--', '.assetsignore'], { cwd: wt });
+    fs.writeFileSync(path.join(wt, 'e2e', 'scratch.spec.js'), 'x'); // a new file in a folder that is never served is not a reason to refuse
+    r = run(out); assert.doesNotMatch(r.stdout + r.stderr, /scratch\.spec/);
+  } finally { spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: __dirname }); clean(wt); clean(out); }
+});
+test('every name in the allowed top-level list is kept by .assetsignore, and a built folder missing an app file, or a file the pages point to, fails', () => {
+  const names = py(['--print-allow']).stdout.split('\n').filter(Boolean);
+  assert.ok(names.length > 20);
+  for (const n of names) assert.equal(ignored(n), false, n + ' is allowed top-level but .assetsignore would drop it');
+  const dir = tmp('f'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.rmSync(path.join(dir, 'edit.js'));
+  let r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /edit\.js: an app file that must be in the folder is missing/); assert.match(r.stdout, /index\.html points to edit\.js/);
+  clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.appendFileSync(path.join(dir, 'sample.html'), '<script src="nothere.js"></script>');
+  r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /sample\.html points to nothere\.js/);
+  fs.writeFileSync(path.join(dir, 'README.md'), 'x'); r = py(['--verify-only', dir]); assert.match(r.stdout, /README\.md: must not be uploaded/);
   clean(dir);
 });

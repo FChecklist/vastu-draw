@@ -35,6 +35,7 @@ function switchFloor(fid) {
 }
 function addFloor(copy) {
   if (photoBusy) return toast("One moment: the photos are being changed.");
+  if (dragging()) return toast("Finish the move you are making first.");
   const used = new Set(allFloors().map(f => f.floor));
   const top = Math.max(...allFloors().map(level));
   const name = LEVELS.find((n, i) => i > top && !used.has(n)) || LEVELS.find(n => !used.has(n));
@@ -58,7 +59,9 @@ async function removeFloor() {
     /* the floor's photos are worked out inside the one database step; if it fails the floor stays */
     try { await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
     catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
-    D.floors.splice(D.floors.indexOf(next), 1); openFloor(next);
+    const at = D.floors.indexOf(next);
+    if (at < 0) { markOutOfStep("putback"); return toast("The floors changed while the photos were being removed. Your photos may be out of step: use Open my drawing file."); } /* cannot happen under the lock; if it ever does, say so */
+    D.floors.splice(at, 1); openFloor(next);
     past = []; future = []; kept = save();
   } finally { busyOff(tok); }
   if (!kept) markOutOfStep("save"); /* the photos are gone but the saved drawing still has the floor: say so */

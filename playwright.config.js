@@ -5,7 +5,7 @@ const { defineConfig } = require('@playwright/test');
 module.exports = defineConfig({
   testDir: 'e2e',
   use: { baseURL: 'http://localhost:8080' },
-  // One worker: the tests share one small web server and one browser profile per test, and the suite is run this way everywhere.
+  // One worker: the tests share one small web server, and one worker is the setting the suite has been run with here and in CI.
   workers: 1,
   // Serve the static app from the repo root for the duration of the test run.
   webServer: { command: 'python3 -m http.server 8080', url: 'http://localhost:8080/index.html', reuseExistingServer: false },

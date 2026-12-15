@@ -64,7 +64,7 @@ const Sync = (() => {
   function apply(wire) {
     const chosen = sel;
     applying = true;
-    D = fromWire(wire); past = []; future = [];
+    D = fromWire(wire); forgetDrag(); past = []; future = [];
     sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
     ask = null;
     save();

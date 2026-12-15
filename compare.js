@@ -11,6 +11,7 @@ const locked = () => (D.stage || "before") === "before" && !!(D.other || {}).sug
 
 function switchStage(name) {
   if (photoBusy) return toast(BUSY_MSG);
+  if (dragging()) return toast("Finish the move you are making first.");
   const now = D.stage || "before";
   if (name === now) return;
   const copy = v => JSON.parse(JSON.stringify(v));

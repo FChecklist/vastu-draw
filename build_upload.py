@@ -11,22 +11,25 @@
 #     not depend on .assetsignore, so removing a line from .assetsignore cannot let them through (the check fails instead);
 #   - every top-level file is one of the app's files listed BY NAME below, and the only folders are models/ and vendor/. A new app
 #     file (for example a new .js file) must be added to ALLOW_TOP_FILES on purpose, in the same commit;
-#   - when it was built, every copied file is byte-for-byte what git has committed (a build with uncommitted edits is refused,
-#     BEFORE an earlier dist-upload/ is touched).
+#   - every name in ALLOW_TOP_FILES is in the folder, and every script, stylesheet and page that the served pages point to
+#     (src= and href= in the top-level .html files) is in the folder too, so a file taken out by mistake cannot slip through;
+#   - when it was built, git must report no edit (staged or not) and no new untracked file that would be served: the build is
+#     refused otherwise, BEFORE an earlier dist-upload/ is touched. It compares with the last COMMIT (HEAD), but it does not
+#     check that HEAD is a tagged release: build from the tag you mean to deploy.
 # Why: live 1.0.8 had no models/ folder (404), so the text reader could not start. Most likely (unproven) the 1.0.x upload
 # folder was built by hand without models/. Upload dist-upload/ and nothing else. This script cannot see what is uploaded
 # afterwards: after the deploy, run `python check_live.py` (by hand) to check the live site.
-import fnmatch, json, os, shutil, subprocess, sys
+import fnmatch, json, os, re, shutil, subprocess, sys
 
 OUT = "dist-upload"
 DENY_PREFIXES = ["e2e/", "docs/", "project/", "sync-relay/", ".github/", "node_modules/", "functions/", "dist-upload/", "release/"]
-DENY_NAMES = ["package.json", "package-lock.json", "playwright.config.js", ".gitignore", ".gitattributes", ".assetsignore",
+DENY_NAMES = ["README.md", "CHANGELOG.md", "package.json", "package-lock.json", "playwright.config.js", ".gitignore", ".gitattributes", ".assetsignore",
               "DEPLOYS.md", "VERSIONING.md", "READING-RULES.md", "deploy-required.json"]
 DENY_GLOBS = ["*.py", "*.test.js", "TEST-REPORT-*.md", "pw.local.config.js"]
 ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "404.html", "app.css", "phone.css", "laptop.css",
                    "about.js", "app.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
                    "ocr.js", "phone.js", "photos.js", "pictures.js", "reader.js", "sync.js", "views.js",
-                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE", "README.md", "CHANGELOG.md"]
+                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]
 LIMIT = 25 * 1024 * 1024
 
@@ -38,14 +41,14 @@ def is_ignored(path, pats):
         if p.endswith("/"):
             if path.startswith(p):
                 return True
-        elif fnmatch.fnmatch(path, p) or fnmatch.fnmatch(os.path.basename(path), p):
+        elif fnmatch.fnmatchcase(path, p) or fnmatch.fnmatchcase(os.path.basename(path), p):
             return True
     return False
 
 def denied(rel):  # True when a path is one that must never be in the folder (used by verify(), which refuses; it does not remove anything)
     base = os.path.basename(rel)
     return (any(rel.startswith(p) for p in DENY_PREFIXES) or rel in DENY_NAMES or base in DENY_NAMES
-            or any(fnmatch.fnmatch(base, g) or fnmatch.fnmatch(rel, g) for g in DENY_GLOBS))
+            or any(fnmatch.fnmatchcase(base, g) or fnmatch.fnmatchcase(rel, g) for g in DENY_GLOBS))
 
 def tracked():
     out = subprocess.run(["git", "ls-files", "-s"], capture_output=True, text=True, check=True).stdout.split("\n")
@@ -58,8 +61,10 @@ def deploy_set():
 def required():
     return {k: v for k, v in json.load(open("deploy-required.json", encoding="utf-8")).items() if not k.startswith("_")}
 
-def blob_id(path):
-    return subprocess.run(["git", "hash-object", path], capture_output=True, text=True, check=True).stdout.strip()
+def changed_files():
+    """paths git reports as edited (staged or not), or new and untracked (git-ignored files are not reported)"""
+    out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True, check=True).stdout.split("\n")
+    return {l[3:].split(" -> ")[-1].strip('"') for l in out if len(l) > 3}
 
 def mark_of(dst):  # kept NEXT TO the folder, never inside it, so it can never be uploaded
     return dst.rstrip("/\\") + ".vdrw-mark"
@@ -67,12 +72,12 @@ def mark_of(dst):  # kept NEXT TO the folder, never inside it, so it can never b
 def build(dst, allow_dirty=False):
     if os.path.exists(dst) and not os.path.exists(mark_of(dst)):
         sys.exit(f"FAIL: {dst} exists and is not an upload folder made by this script; remove it or choose another name")
-    blobs, files, dirty = tracked(), deploy_set(), []
-    for f in files:
-        if not allow_dirty and blob_id(f) != blobs[f]:
-            dirty.append(f)
-    if dirty:  # refuse first: an earlier dist-upload/ is left exactly as it was
-        sys.exit("FAIL: these files differ from what is committed (commit or discard first): " + ", ".join(dirty[:10]))
+    files, pats = deploy_set(), ignored_patterns()
+    if not allow_dirty:
+        control = {".assetsignore", "deploy-required.json", "build_upload.py"}  # these decide what is built, so an edit to them counts too
+        dirty = sorted(p for p in changed_files() if (p in files) or (p in control) or (p not in tracked() and not is_ignored(p, pats) and not denied(p)))
+        if dirty:  # refuse first: an earlier dist-upload/ is left exactly as it was
+            sys.exit("FAIL: these files are edited or new since the last commit (commit or discard them first): " + ", ".join(dirty[:10]))
     if os.path.exists(dst):
         shutil.rmtree(dst)
     for f in files:
@@ -80,6 +85,22 @@ def build(dst, allow_dirty=False):
         shutil.copyfile(f, os.path.join(dst, f))
     open(mark_of(dst), "w").write("built by build_upload.py\n")
     return files
+
+def missing_references(folder):
+    """every local script, stylesheet, picture or page that a top-level .html file points to must be in the folder"""
+    bad = []
+    for page in sorted(n for n in os.listdir(folder) if n.endswith(".html")):
+        text = open(os.path.join(folder, page), encoding="utf-8").read()
+        for ref in sorted(set(re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', text))):
+            if re.match(r"^(https?:|mailto:|data:|javascript:|#)", ref):
+                continue
+            path = ref.split("#")[0].split("?")[0].lstrip("/")
+            if path == "":
+                path = "index.html"
+            ok = any(os.path.isfile(os.path.join(folder, c)) for c in ([path] if "." in os.path.basename(path) else [path + ".html", path + "/index.html"]))
+            if not ok:
+                bad.append(f"{page} points to {ref}, which is not in the folder")
+    return bad
 
 def verify(folder):
     bad = []
@@ -89,6 +110,10 @@ def verify(folder):
             bad.append(f"{path}: not in the folder")
         elif os.path.getsize(full) != size:
             bad.append(f"{path}: {os.path.getsize(full)} bytes, expected {size}")
+    for name in ALLOW_TOP_FILES:
+        if not os.path.isfile(os.path.join(folder, name)):
+            bad.append(f"{name}: an app file that must be in the folder is missing")
+    bad += missing_references(folder)
     for root, _, names in os.walk(folder):
         for n in names:
             full = os.path.join(root, n)
@@ -100,12 +125,16 @@ def verify(folder):
                 bad.append(f"{rel}: must not be uploaded")
             elif "/" in rel and top not in ALLOW_TOP_DIRS:
                 bad.append(f"{rel}: folder '{top}' is not one the app serves")
-            elif "/" not in rel and not any(fnmatch.fnmatch(rel, g) for g in ALLOW_TOP_FILES):
+            elif "/" not in rel and not any(fnmatch.fnmatchcase(rel, g) for g in ALLOW_TOP_FILES):
                 bad.append(f"{rel}: not an expected top-level file")
     return bad
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--root" in sys.argv:  # tests: work in another checkout of the repository
+        root = sys.argv[sys.argv.index("--root") + 1]; os.chdir(root); args = [a for a in args if a != root]
+    if "--print-allow" in sys.argv:
+        print("\n".join(ALLOW_TOP_FILES)); sys.exit(0)
     if "--list" in sys.argv:
         print("\n".join(deploy_set())); sys.exit(0)
     if "--verify-only" in sys.argv:

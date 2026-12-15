@@ -83,5 +83,5 @@ function useScreen() {
 addEventListener("storage", e => {
   if (e.key !== KEY || !e.newValue) return;
   if (photoBusy) return; /* this window is busy with its photos: it keeps its own copy until the next change elsewhere */
-  try { D = normalize(JSON.parse(e.newValue)); past = []; future = []; sel = ask = start = null; loadPhotos().then(draw); draw(); } catch { /* keep what is on screen */ }
+  try { lastSeen = e.newValue; D = normalize(JSON.parse(e.newValue)); forgetDrag(); past = []; future = []; sel = ask = start = null; loadPhotos().then(draw); draw(); } catch { /* keep what is on screen */ }
 });

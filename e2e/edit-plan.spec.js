@@ -1544,3 +1544,101 @@ test('taking the lock twice is refused, loadDrawing and a storage change from an
   expect(await page.evaluate(() => D.info.client)).toBe(before);
   await page.evaluate(() => busyOff(window.__t));
 });
+
+// ---- eighteenth audit of PR 52: two windows, replaced drawings under a finger, the About sheet while busy ----
+const otherWindowWrites = (page, client) => page.evaluate(c => { const d = JSON.parse(JSON.stringify(D)); d.info.client = c; localStorage.setItem(KEY, JSON.stringify(d)); return JSON.stringify(d); }, client); // what another window would save
+
+test('a window that was busy and skipped another window\'s change does not overwrite it later', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { window.__t = busyOn(); });
+  const theirs = await otherWindowWrites(page, 'written by the other window');
+  await page.evaluate(() => { dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: localStorage.getItem(KEY) })); }); // ignored: this window is busy
+  await page.evaluate(() => busyOff(window.__t));
+  await page.evaluate(() => { D.info.client = 'my older view'; save(); });
+  await expect(page.locator('#toast')).toContainText('Another window changed this drawing');
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(theirs);
+});
+
+test('a window that is not busy takes the other window\'s change over and keeps saving normally', async ({ page }) => {
+  await loadGolden(page);
+  const theirs = await otherWindowWrites(page, 'from the other window');
+  await page.evaluate(() => dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: localStorage.getItem(KEY) })));
+  expect(await page.evaluate(() => D.info.client)).toBe('from the other window');
+  await page.evaluate(() => change(() => { D.info.client = 'and then mine'; }));
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client)).toBe('and then mine');
+  expect(theirs).toBeTruthy();
+});
+
+test('a second finger after the plan was replaced (another window or an upload) does not bring the old drawing back', async ({ page }) => {
+  await loadGolden(page);
+  await startItemDrag(page); // finger 3 holds a drag
+  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'newer drawing'; localStorage.setItem(KEY, JSON.stringify(d)); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify(d) })); });
+  expect(await page.evaluate(() => D.info.client)).toBe('newer drawing');
+  await page.evaluate(() => { const f = (t, id, x, y) => svg.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y, bubbles: true })); f('pointerdown', 4, 200, 200); f('pointerup', 4, 200, 200); f('pointerup', 3, 100, 100); });
+  expect(await page.evaluate(() => D.info.client)).toBe('newer drawing');
+});
+
+test('hiding the page while a stale drag exists saves the current drawing, not the old one the drag began on', async ({ page }) => {
+  await loadGolden(page);
+  await startItemDrag(page);
+  await page.evaluate(() => { D = JSON.parse(JSON.stringify(D)); D.info.client = 'replaced under the finger'; });
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client)).toBe('replaced under the finger');
+});
+
+test('switching the stage or adding a floor is refused while a move is in progress', async ({ page }) => {
+  await loadGolden(page);
+  await startItemDrag(page);
+  await page.evaluate(() => switchStage('suggested'));
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  expect(await page.evaluate(() => D.stage || 'before')).toBe('before');
+  await page.evaluate(() => { document.querySelector('#toast').hidden = true; document.querySelector('#toast').textContent = ''; addFloor(false); });
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  expect(await page.evaluate(() => D.floors.length)).toBe(0);
+  await page.evaluate(() => window.__f('pointerup', ...window.__xy));
+});
+
+test('a third finger is ignored (it does not replace the press of the first)', async ({ page }) => {
+  await loadGolden(page); await page.evaluate(() => go(3));
+  await page.evaluate(() => { const f = (t, id, x, y) => svg.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y, bubbles: true })); f('pointerdown', 11, 100, 100); f('pointerdown', 12, 160, 160); f('pointerdown', 13, 220, 220); });
+  expect(await page.evaluate(() => fingers.size)).toBe(2);
+});
+
+test('the About sheet opened while photos change has its boxes off, and Save does not claim "Details saved"', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { window.__t = busyOn(); openAbout(false); });
+  await expect(page.locator('#aboutBox input[data-info="client"]')).toBeDisabled();
+  await page.locator('#aboutBox button[data-about="save"]').click();
+  await expect(page.locator('#toast')).toContainText('One moment');
+  await expect(page.locator('#toast')).not.toContainText('Details saved');
+  expect(await page.evaluate(() => document.querySelector('#aboutBox').hidden)).toBe(false);
+  await page.evaluate(() => busyOff(window.__t));
+});
+
+test('the scope buttons wait while photos change, and a drag that never moved shows no "dropped" message', async ({ page }) => {
+  await loadGolden(page); await page.evaluate(() => go(4));
+  await page.evaluate(() => { window.__t = busyOn(); });
+  const scope = await page.evaluate(() => D.scope);
+  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.scope = 'building'; b.id = 'tmpScope'; document.body.appendChild(b); });
+  await page.locator('#tmpScope').dispatchEvent('click');
+  await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await page.evaluate(() => D.scope)).toBe(scope);
+  await page.evaluate(() => busyOff(window.__t));
+  // a press that never moved, ended while busy: dropped quietly (nothing was being changed)
+  await page.evaluate(() => go(3));
+  const it = await page.evaluate(() => ({ x: D.items[0].x, y: D.items[0].y }));
+  const from = await screenOf(page, it);
+  await page.evaluate(([x, y]) => { document.querySelector('#toast').hidden = true; document.querySelector('#toast').textContent = ''; const f = (t, a, b) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 21, pointerType: 'touch', isPrimary: true, clientX: a, clientY: b, bubbles: true })); f('pointerdown', x, y); window.__t = busyOn(); f('pointerup', x, y); }, [from.x, from.y]);
+  await expect(page.locator('#toast')).not.toContainText('was dropped');
+  await page.evaluate(() => busyOff(window.__t));
+});
+
+test('loadDrawing is refused during a drag, and the picture-import warning says what is replaced', async ({ page }) => {
+  await loadGolden(page);
+  await startItemDrag(page);
+  await page.evaluate(() => loadDrawing({}));
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  await page.evaluate(() => window.__f('pointerup', ...window.__xy));
+  const note = await page.evaluate(() => PlanReader.replaceNote());
+  expect(note).toContain('Suggested'); expect(note).toContain('colours and comments'); expect(note).toContain('stored photos stay');
+});

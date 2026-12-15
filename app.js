@@ -32,7 +32,12 @@ let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=n
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2500)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D));if(stalePhotos==="save"){stalePhotos="";clearOutOfStep();photoStore.refresh().catch(()=>{});toast("Saved. Your photos are in step with the drawing again.")}return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
+/* VDRW 1.1.0: what this window last read from or wrote to the saved copy. If the saved copy has since been changed by ANOTHER window (and this window did not take it over,
+   for example because it was busy with photos), this window refuses to overwrite it with its older drawing and says so. */
+let lastSeen=null;
+function save(){try{const text=JSON.stringify(D),now=localStorage.getItem(KEY);
+ if(lastSeen!==null&&now!==null&&now!==lastSeen&&now!==text){toast("Another window changed this drawing, so this window did not save over it. Reload this page to see the newer drawing.");return false}
+ localStorage.setItem(KEY,text);lastSeen=text;if(stalePhotos==="save"){stalePhotos="";clearOutOfStep();photoStore.refresh().catch(()=>{});toast("Saved. Your photos are in step with the drawing again.")}return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves
@@ -378,9 +383,10 @@ const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-
 svg.addEventListener("pointerdown",e=>{
  document.activeElement?.blur();
  if(photoBusy)return;/* VDRW 1.1.0: no edits while the photos are being swapped */
+ if(fingers.size>=2&&!fingers.has(e.pointerId))return;/* a third finger is ignored */
  if(!flat())return;try{svg.setPointerCapture(e.pointerId)}catch{}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(fingers.size===2){const n=two(),r=svg.getBoundingClientRect();pinch={...n,w:view.w,anchor:{x:view.x+(n.x-r.left)/scale(),y:view.y+(n.y-r.top)/scale()}};press=null;if(drag){D=JSON.parse(drag.before);drag=null}return}
+ if(fingers.size===2){const n=two(),r=svg.getBoundingClientRect();pinch={...n,w:view.w,anchor:{x:view.x+(n.x-r.left)/scale(),y:view.y+(n.y-r.top)/scale()}};press=null;if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=null}return}
  const p=at(e);press={x:e.clientX,y:e.clientY,from:p,view:{...view},moved:false,touch:e.pointerType==="touch",epoch,D};drag=null;
 /* VDRW 1.1.0: Edit plan finds the thing under the finger or mouse (corner handle, door or window, item, corner, wall) */
  if(editing&&typeof editGrab==="function")drag=editGrab(p);
@@ -431,7 +437,7 @@ document.addEventListener("click",async e=>{
  else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
  else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
  else if("delfloor" in d)await removeFloor();
- else if(d.scope){D.scope=d.scope;save();draw()}
+ else if(d.scope){if(photoBusy){toast(BUSY_MSG);return}D.scope=d.scope;save();draw()}
  else if(d.tool){tool=d.tool;start=ask=sel=null;draw()}
  else if(d.group){group=d.group;placing=sel=null;draw()}
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
@@ -570,13 +576,13 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing this version can open (it may be damaged, or made by a newer version).")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
-const flush=()=>{if(drag&&press?.moved){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
+const flush=()=>{if(drag&&press?.moved&&!dragStale()){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
-function loadDrawing(data){if(photoBusy){toast(BUSY_MSG);return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+function loadDrawing(data){if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
-try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
+try{const s=localStorage.getItem(KEY);lastSeen=s;if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
 go(0);
 showPhotoWarn();/* if photos were left out of step last time, say so now */
 metaGet().then(on=>{if(on&&!photosBlocked){photosBlocked=true;showPhotoWarn()}});

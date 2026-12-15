@@ -33,9 +33,11 @@ function openAbout(first) {
     <p>${first ? "Before you draw: " : ""}these details go at the top of the report. They stay on this device and are not sent anywhere.</p>
     ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Close (what you typed is kept)</button></div></div>`;
   aboutBox.hidden = false;
+  if (photoBusy) lockFields(true); /* the photos are being changed: the boxes are off until that is done */
   aboutBox.querySelector("input")?.focus();
 }
 function closeAbout(save_) {
+  if (save_ && photoBusy) { toast("One moment: the photos are being changed. Press Save again in a moment."); return; } /* nothing is claimed as saved while the lock is held */
   if (save_ && save()) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
   /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
