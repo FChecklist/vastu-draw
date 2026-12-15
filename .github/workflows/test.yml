@@ -32,7 +32,7 @@ jobs:
           print("releases:", len(vers), "missing:", missing)
           sys.exit(1 if missing or not vers else 0)
           PY
-      - name: Deploy set has the files the app needs (text reader models, ONNX and PDF engines)
-        run: python check_deploy.py
+      - name: Build the upload folder and check that folder (text reader models, ONNX and PDF engines, nothing internal)
+        run: python build_upload.py
       - name: Version check (VERSION, version.json, app header, CHANGELOG agree)
         run: python check_version.py

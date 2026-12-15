@@ -48,15 +48,15 @@ function addFloor(copy) {
 async function removeFloor() {
   if (photoBusy) return toast("One moment: the photos are being changed.");
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
-  photoBusy = true; /* no floor switching or edits while the photos go, so the floor and its photo set cannot change underneath */
+  busyOn(); /* no floor switching or edits while the photos go, so the floor and its photo set cannot change underneath */
   let kept = true;
   try {
     /* never decide from a list that could not be read; the floor's photos go in ONE step, and if that fails the floor stays */
-    try { if (!photosTrusted) await photoStore.refresh(); await photoStore.apply(floorPhotos().map(p => ({ op: "delete", id: p.id }))); }
+    try { await photoStore.apply(() => floorPhotos().map(p => ({ op: "delete", id: p.id }))); } /* the floor's photos are worked out inside the step, after any re-read */
     catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
     openFloor(D.floors.pop());
     past = []; future = []; kept = save();
-  } finally { photoBusy = false; }
+  } finally { busyOff(); }
   if (!kept) markOutOfStep(); /* the photos are gone but the saved drawing still has the floor: say so */
   go(0);
 }

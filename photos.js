@@ -92,10 +92,13 @@ async function addPhoto(key, file) {
   try {
     const small = await shrink(file, 1200);
     if (photoBusy) return toast("One moment: the photos are being changed."); /* the picture was being shrunk meanwhile */
-    if (!photosTrusted) await photoStore.refresh(); /* never decide from a list that could not be read */
-    /* the old photo at this place goes and the new one comes in ONE database step, so a failure cannot lose the old one or leave two */
-    await photoStore.apply([...stagePhotos().filter(p => p.at === key).map(p => ({ op: "delete", id: p.id })),
-      { op: "put", row: { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src } }]);
+    busyOn(); /* held through the whole swap, so nothing else changes the photos or the floor underneath */
+    try {
+      /* the list of old photos at this place is worked out INSIDE the queued step, from the list as it is then (after a re-read if needed):
+         the old photo goes and the new one comes in ONE database step, so a failure cannot lose the old one or leave two */
+      await photoStore.apply(() => [...stagePhotos().filter(p => p.at === key).map(p => ({ op: "delete", id: p.id })),
+        { op: "put", row: { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src } }]);
+    } finally { busyOff(); }
     draw();
   } catch (e) { toast(e.userMessage || "This photo could not be added"); }
 }

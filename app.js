@@ -58,7 +58,10 @@ function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));
 const change=f=>{if(photoBusy){toast("One moment: the photos are being restored.");return}const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
-let photoAt=new Map(),travelling=false,photoBusy=false;
+let photoAt=new Map(),travelling=false,photoBusy=false,busyTimer=0;
+/* "the photos are being changed": edits wait. A watchdog stops it from sticking: if a photo step never finishes, the page lets go and says photos may be out of step. */
+function busyOn(){photoBusy=true;clearTimeout(busyTimer);busyTimer=setTimeout(()=>{if(photoBusy){photoBusy=false;travelling=false;markOutOfStep()}},window.__busyMs||20000)}
+function busyOff(){photoBusy=false;clearTimeout(busyTimer)}
 function travel(from,to){if(!from.length||travelling)return;if(photoBusy){toast("One moment: the photos are being changed.");return}
  const target=from[from.length-1];
  if(photoAt.has(target))return travelWithPhotos(from,to,target);
@@ -67,7 +70,7 @@ function travel(from,to){if(!from.length||travelling)return;if(photoBusy){toast(
 /* Undo or Redo across an "open a drawing": the photos are swapped in ONE database step, and the drawing changes only after that step finished.
    So if it fails, nothing has changed anywhere and there is nothing to put back. Edits are paused for the moment it takes. */
 async function travelWithPhotos(from,to,target){
- travelling=true;photoBusy=true;const cur=snapshot(),set=photoAt.get(target);let mine;
+ travelling=true;busyOn();const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
   try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
   try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
@@ -75,7 +78,7 @@ async function travelWithPhotos(from,to,target){
    try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
   from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;if(!save())markOutOfStep();try{draw()}catch{}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
- finally{travelling=false;photoBusy=false}}
+ finally{travelling=false;busyOff()}}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -86,14 +89,15 @@ const store=async(mode,f)=>{const d=await db;return new Promise((ok,no)=>{const 
    transaction finished, and (d) throws an error with a plain message in .userMessage. Nothing else may write to the "photos" store.
    photosTrusted: memory matches the database (false after a failed read). photosBlocked: photos may be out of step with the drawing;
    it is remembered on the device (localStorage) until a whole drawing is opened or a new one is started. */
-let photosTrusted=false/* until the first read of the stored photos has finished */,photosBlocked=false;
+let photosTrusted=false/* until the first read of the stored photos has finished */,photosBlocked=false,photoReads=0/* how many reads have finished (a signal for tests) */;
 /* the "out of step" marker is kept in THREE places (localStorage, sessionStorage, and a small separate database), because the very thing that
    caused it (a full device) may stop one of them from being written. It is also kept in memory for the whole session. */
 const WARN_KEY="vastudraw.photowarn";
 const markerRead=()=>{for(const st of [()=>localStorage,()=>sessionStorage])try{if(st().getItem(WARN_KEY))return true}catch{}return false};
 const metaDb=()=>new Promise((ok,no)=>{const r=indexedDB.open("vastudraw-meta",1);r.onupgradeneeded=()=>r.result.createObjectStore("meta");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const metaSet=async on=>{try{const d=await metaDb();await new Promise((ok,no)=>{const t=d.transaction("meta","readwrite");on?t.objectStore("meta").put(1,WARN_KEY):t.objectStore("meta").delete(WARN_KEY);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch{}};
-const metaGet=async()=>{try{const d=await metaDb();return await new Promise((ok,no)=>{const r=d.transaction("meta","readonly").objectStore("meta").get(WARN_KEY);r.onsuccess=()=>ok(!!r.result);r.onerror=()=>no(r.error)})}catch{return false}};
+let metaQueue=Promise.resolve();/* marker writes happen one after the other, in the order asked, and each closes its connection */
+const metaSet=on=>metaQueue=metaQueue.then(async()=>{let d;try{d=await metaDb();await new Promise((ok,no)=>{const t=d.transaction("meta","readwrite");on?t.objectStore("meta").put(1,WARN_KEY):t.objectStore("meta").delete(WARN_KEY);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}catch{}finally{try{d&&d.close()}catch{}}});
+const metaGet=()=>metaQueue=metaQueue.then(async()=>{let d;try{d=await metaDb();return await new Promise((ok,no)=>{const r=d.transaction("meta","readonly").objectStore("meta").get(WARN_KEY);r.onsuccess=()=>ok(!!r.result);r.onerror=()=>no(r.error)})}catch{return false}finally{try{d&&d.close()}catch{}}});
 photosBlocked=markerRead();
 const OUT_OF_STEP="Your photos may be out of step with the drawing. Photo changes are switched off. Use \"Open my drawing file\" at the top of the page, with a drawing file you downloaded, to put things right. If it says that Before is protected, choose Suggested or press Allow changes first.";
 const DOWNLOAD_REFUSED="The download was refused because your photos may be out of step with the drawing. Use \"Open my drawing file\" at the top of the page first (if Before is protected, choose Suggested or press Allow changes before opening a file).";
@@ -103,12 +107,13 @@ function markOutOfStep(){photosBlocked=true;photosTrusted=false;for(const st of 
 function clearOutOfStep(){photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
 const photoStore={
  queue:Promise.resolve(),
- async refresh(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}},
+ async refresh(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
  /* recover: allowed to run while blocked (opening a whole drawing or starting a new one puts things right) */
- apply(ops,{recover=false}={}){
+ apply(opsOrFn,{recover=false}={}){
   const run=async()=>{
    if(photosBlocked&&!recover)throw guardErr(OUT_OF_STEP);
    if(!photosTrusted){try{await photoStore.refresh()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}}
+   const ops=typeof opsOrFn==="function"?opsOrFn():opsOrFn;/* worked out here, after the re-read and inside the queue, from the list as it is now */
    const d=await db,next=photos.slice();
    for(const o of ops){
     if(o.op==="clear")next.length=0;
@@ -368,6 +373,7 @@ svg.addEventListener("pointerdown",e=>{
  else if(stepNo===1&&tool==="move"){const n=nearestNode(p,reachPlan(1.5));if(n)drag=typeof wallsLockedQuiet==="function"&&wallsLockedQuiet()?{edit:"locked",before:snapshot()}:{node:n.id,before:snapshot()}}/* locked: the reason is said only when the finger really moves */
  if(!editing&&stepNo===3&&!placing&&!locked()){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}});
 svg.addEventListener("pointermove",e=>{
+ if(photoBusy)return;
  if(!fingers.has(e.pointerId)){if(start&&(stepNo===1||editing)){hover=at(e);draw()}return}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch){if(fingers.size<2)return;const n=two(),r=svg.getBoundingClientRect();view.w=Math.min(8000,Math.max(120,pinch.w*pinch.d/n.d));view.x=pinch.anchor.x-(n.x-r.left)/scale();view.y=pinch.anchor.y-(n.y-r.top)/scale();draw();return}
@@ -380,6 +386,7 @@ svg.addEventListener("pointermove",e=>{
  else{view.x=press.view.x-(e.clientX-press.x)/scale();view.y=press.view.y-(e.clientY-press.y)/scale();draw()}});
 function release(e){
  if(!fingers.delete(e.pointerId))return;
+ if(photoBusy&&press){if(drag)D=JSON.parse(drag.before);drag=press=hover=null;draw();return}/* the photos are being changed: a drag that was on its way is dropped, not kept */
  if(pinch){if(!fingers.size)pinch=null;return}
  if(press&&e.type==="pointercancel"&&drag)D=JSON.parse(drag.before);/* VDRW 1.1.0: a cancelled drag puts the plan back as it was */
  if(press&&e.type==="pointerup"){
@@ -436,13 +443,13 @@ document.addEventListener("click",async e=>{
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(photoBusy){toast("One moment: the photos are being changed.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;
   /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
-  photoBusy=true;let kept=true;
+  busyOn();let kept=true;
   try{
    try{await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
    clearOutOfStep();D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();
-   if(typeof Sync!=="undefined"&&Sync.code)Sync.stop();/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
+   try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
    kept=save()
-  }finally{photoBusy=false}
+  }finally{busyOff()}
   if(!kept)markOutOfStep();/* the photos are gone but the old drawing is still in the saved copy: say so */
   go(0)}});
 /* typing is kept at once */
@@ -459,18 +466,27 @@ function photoOk(p){return !!p&&typeof p==="object"&&(typeof p.id==="string"&&p.
  &&typeof p.at==="string"&&p.at!==""&&p.at.length<=40&&(p.floor==null||typeof p.floor==="string"&&/^[\w-]{1,40}$/.test(p.floor))&&(p.stage==null||["before","suggested","after"].includes(p.stage))}
 function planOk(p){return !!p&&typeof p==="object"&&Array.isArray(p.nodes)&&Array.isArray(p.walls)&&isNum(p.next)
  &&p.nodes.every(n=>n&&isNum(n.id)&&isNum(n.x)&&isNum(n.y))&&p.walls.every(w=>w&&isNum(w.id)&&w.a!==w.b&&p.nodes.some(n=>n.id===w.a)&&p.nodes.some(n=>n.id===w.b))}
-const openingsOk=(a,p)=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&(o.type==="door"||o.type==="window")&&isNum(o.width)&&isNum(o.height)&&isNum(o.t)&&o.t>=0&&o.t<=1&&(o.wall===null||isNum(o.wall)&&p.walls.some(w=>w.id===o.wall)))
+const openingsOk=(a,p)=>Array.isArray(a)&&a.every(o=>o&&typeof o==="object"&&(o.type==="door"||o.type==="window")&&isNum(o.width)&&o.width>0&&o.width<=100&&isNum(o.height)&&o.height>0&&o.height<=100&&isNum(o.t)&&o.t>=0&&o.t<=1&&(o.wall===null||isNum(o.wall)&&p.walls.some(w=>w.id===o.wall)))
 const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.name==="string"&&isNum(i.x)&&isNum(i.y)&&isNum(i.l)&&isNum(i.w)&&isNum(i.rot)&&(i.face==null||Number.isInteger(i.face)&&i.face>=0&&i.face<=3))
 const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
-function drawingOk(d,pics){
- if(!plainObj(d)||d.v!==2||!planOk(d.plan)||!openingsOk(d.openings,d.plan)||!itemsOk(d.items)||!plainObj(d.info)||!plainObj(d.nextNo)||!plainObj(d.leaveOut)||!isNum(d.perFt)||d.perFt<0.01||d.perFt>100000)return false;
- if(!["client","house","expert","notes","type"].every(k=>typeof d.info[k]==="string")||!(d.info.date==null||typeof d.info.date==="string")||!listOk(d.info.readings)||!listOk(d.info.readingsOut)||typeof d.info.floor!=="string")return false;
- if(!["d","w","o"].every(k=>isNum(d.nextNo[k])))return false;
- if(d.photo!=null&&!(typeof d.photo.src==="string"&&RASTER.test(d.photo.src)))return false;
- if(!Array.isArray(d.floors)||!d.floors.every(f=>plainObj(f)&&typeof f.floor==="string"&&f.floor!==""&&planOk(f.plan)&&openingsOk(f.openings,f.plan)&&itemsOk(f.items)))return false;
- try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return false}
- return stepsRender(d,pics)}
+/* why a drawing cannot be used, in plain words ("" when it can) */
+function drawingProblem(d,pics){
+ if(!plainObj(d)||d.v!==2)return "it is not a drawing file of this kind (it may be damaged, or made by a newer version)";
+ if(!planOk(d.plan))return "its walls and corners do not fit together (a wall with the same corner at both ends, or a corner that is missing)";
+ if(!openingsOk(d.openings,d.plan))return "a door or window is on a wall that does not exist, is placed outside its wall, or has a size outside 0 to 100 feet";
+ if(!itemsOk(d.items))return "an item has no place or size, or does not face one of the four sides";
+ if(!plainObj(d.info)||!plainObj(d.nextNo)||!plainObj(d.leaveOut))return "the details of the drawing are not in the expected form";
+ if(!isNum(d.perFt)||d.perFt<0.01||d.perFt>100000)return "the scale is out of range";
+ if(!["client","house","expert","notes","type"].every(k=>typeof d.info[k]==="string")||!(d.info.date==null||typeof d.info.date==="string")||typeof d.info.floor!=="string")return "the About details are not text";
+ if(!listOk(d.info.readings)||!listOk(d.info.readingsOut))return "the compass readings are not in the expected form";
+ if(!["d","w","o"].every(k=>isNum(d.nextNo[k])))return "its numbering is not in the expected form";
+ if(d.photo!=null&&!(typeof d.photo.src==="string"&&RASTER.test(d.photo.src)))return "the traced picture is not a plain picture";
+ if(!Array.isArray(d.floors)||!d.floors.every(f=>plainObj(f)&&typeof f.floor==="string"&&f.floor!==""&&planOk(f.plan)&&openingsOk(f.openings,f.plan)&&itemsOk(f.items)))return "a floor has no name, or its drawing is not complete";
+ try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return "its rooms cannot be worked out"}
+ return stepsRender(d,pics)?"":"a screen could not be built from it"}
+const drawingOk=(d,pics)=>!drawingProblem(d,pics);
+const refuse=reason=>Object.assign(new Error(reason),{userMessage:"This is not a Vastu Draw drawing this version can open: "+reason+". Nothing was changed."});
 /* every script of the page must be there before a file is judged (typeof also sees const functions, which window[name] does not) */
 const pageLoaded=()=>[typeof objectList,typeof photoPanel,typeof compassPanel,typeof stageBar,typeof floorBar,typeof anchorPanel,typeof scopeBar,typeof focusRoom,typeof tidyLabels,
  typeof editBar,typeof editPanel,typeof editTap,typeof editGrab,typeof editDrag,typeof editDrop,typeof editHandles,typeof editCheck,typeof showCentreNote,typeof wallsLocked,typeof openAbout,typeof aboutBanner,typeof aboutDate].every(t=>t==="function");
@@ -480,8 +496,8 @@ function stepsRender(d,pics){const keep={D,stepNo,sel,ask,placing,photos};
  finally{D=keep.D;photos=keep.photos;stepNo=keep.stepNo;sel=keep.sel;ask=keep.ask;placing=keep.placing}}
 async function openFile(f){
  if(photoBusy)throw Object.assign(new Error("busy"),{userMessage:"One moment: the photos are being changed. Try again."});
- const x=JSON.parse(await f.text());
- if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw new Error("not a drawing");
+ let x;try{x=JSON.parse(await f.text())}catch{throw refuse("it cannot be read as a drawing file (it may be damaged)")}
+ if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw refuse("it has no drawing in it");
  const incoming=x.photos==null?[]:x.photos;
  if(!Array.isArray(incoming)||!incoming.every(photoOk))throw Object.assign(new Error("bad photo"),{userMessage:"A photo in this file is not a plain picture with a place (png, jpeg, webp, gif or bmp), so this is not a Vastu Draw drawing this version can open. Nothing was changed."});
  const next=normalize(x.drawing),blank=fresh();
@@ -490,9 +506,9 @@ async function openFile(f){
  if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};/* missing fields (readings, ...) get their usual start value; a wrong kind of value is refused below */
  next.plan.names=next.plan.names||[];
  if(!pageLoaded())throw Object.assign(new Error("not loaded"),{userMessage:"The page did not finish loading. Reload it and try again. Nothing was changed."});/* a missing script is not a bad file */
- if(!drawingOk(next,incoming))throw new Error("bad drawing");
+ {const why=drawingProblem(next,incoming);if(why)throw refuse(why)}
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
- if(wallsLocked())return;
+ if(wallsLockedQuiet()){toast(photosBlocked?"Before is protected, so this file cannot replace the drawing yet. Choose Suggested or press Allow changes, then open the file again.":BEFORE_MSG);return}
  /* the stored photos are read fresh from the database (not taken from memory); if that read fails, nothing is changed anywhere */
  let stored0;try{stored0=await photoStore.refresh()}catch(e){throw storageError(e)}
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
@@ -501,12 +517,12 @@ async function openFile(f){
  const before=snapshot();
  /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
     the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
- photoBusy=true;/* no edits while the swap runs: they would be lost */
- try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){photoBusy=false;throw e.userMessage?e:storageError(e)}
+ busyOn();/* no edits while the swap runs: they would be lost */
+ try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){busyOff();throw e.userMessage?e:storageError(e)}
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
  D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();photoBusy=false;if(!saved)markOutOfStep();/* photos changed but the saved drawing did not: say so */
+ const saved=save();busyOff();if(!saved)markOutOfStep();/* photos changed but the saved drawing did not: say so */
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
@@ -514,7 +530,7 @@ document.addEventListener("change",onChange);
 async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  if("upload" in d){if(!f)return;t.value="";
   if(!/\.(draw|json)$/i.test(f.name))return PlanReader.open(f);
-  try{await openFile(f)}catch(e){toast(e.userMessage||"This drawing file could not be opened")}}
+  try{await openFile(f)}catch(e){toast(e.userMessage||"This drawing file could not be opened because of an unexpected error. Nothing was changed.")}}
  else if(d.room!==undefined){const f=rooms()[+d.room],v=t.value;if(!f)return;if(v==="*"){t.blur();ask={room:f};draw()}else change(()=>E.setName(P(),f,v))}
  else if(d.pick!==undefined)change(()=>pickRoom(+d.pick,t.checked));
  else if("roompages" in d)change(()=>D.roomPages=t.checked);

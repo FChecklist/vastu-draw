@@ -899,7 +899,7 @@ test('after a failed read of the stored photos at start-up, opening a drawing st
   await otherPlan(page); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
   await page.evaluate(() => sessionStorage.setItem('failRead', '1'));
   await page.reload();
-  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false); // wait until the start-up read has really failed (it runs after the page loads)
+  await expect.poll(() => page.evaluate(() => photoReads >= 1 && photosTrusted === false)).toBe(true); // the start-up read has finished AND failed (photosTrusted alone starts false)
   await page.evaluate(() => sessionStorage.removeItem('failRead')); // the database works again, but memory was never filled
   expect(await page.evaluate(() => photos.length), 'memory shows none after the failed start-up read').toBe(0);
   let asked = ''; page.on('dialog', d => { asked = d.message(); d.accept(); });
@@ -942,7 +942,7 @@ test('after a failed read at start-up the photos are not trusted: no photo write
   await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
   await page.evaluate(() => sessionStorage.setItem('failRead', '1'));
   await page.reload();
-  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
+  await expect.poll(() => page.evaluate(() => photoReads >= 1 && photosTrusted === false)).toBe(true);
   const refused = await page.evaluate(async () => { try { await photoStore.apply([{ op: 'clear' }]); return 'written'; } catch (e) { return e.userMessage; } });
   expect(refused).toContain('could not be read');
   await page.evaluate(() => go(9));
@@ -990,7 +990,7 @@ test('after a failed start-up read, adding a photo re-reads first and leaves exa
   await page.addInitScript(() => { const o = IDBObjectStore.prototype.getAll; IDBObjectStore.prototype.getAll = function () { if (sessionStorage.getItem('failRead')) throw new DOMException('read failed', 'UnknownError'); return o.apply(this, arguments); }; });
   await page.goto('/index.html'); await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
   await page.evaluate(() => sessionStorage.setItem('failRead', '1')); await page.reload();
-  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
+  await expect.poll(() => page.evaluate(() => photoReads >= 1 && photosTrusted === false)).toBe(true);
   await page.evaluate(() => sessionStorage.removeItem('failRead')); await aFile(page);
   await page.evaluate(() => addPhoto('w1', window.__file));
   await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1);
@@ -1184,7 +1184,7 @@ test('removing a floor after a failed start-up read re-reads the photos first, s
   await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
   await addFloorWithPhoto(page);
   await page.evaluate(() => sessionStorage.setItem('failRead', '1')); await page.reload();
-  await expect.poll(() => page.evaluate(() => photosTrusted)).toBe(false);
+  await expect.poll(() => page.evaluate(() => photoReads >= 1 && photosTrusted === false)).toBe(true);
   await page.evaluate(() => sessionStorage.removeItem('failRead'));
   await page.evaluate(() => removeFloor());
   await expect.poll(() => dbIds(page)).toBe('');
@@ -1252,4 +1252,101 @@ test('Sync join is switched off: it changes nothing, not even the photos', async
   await page.evaluate(() => Sync.join('ABCDEFGHJKMN'));
   await expect(page.locator('#toast')).toContainText('not available');
   expect(await dbIds(page)).toBe('orig1');
+});
+
+// ---- fifteenth audit of PR 52 ----
+test('a drawing that cannot be used is refused with the real reason (same corner at both ends, door outside its wall or too big, bad scale, nameless floor)', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  const mk = f => { const d = goldenDrawing(); f(d); return d; };
+  const cases = [
+    [mk(d => { d.plan.walls[0].b = d.plan.walls[0].a; }), 'same corner at both ends'],
+    [mk(d => { d.openings[0].wall = 424242; }), 'does not exist'],
+    [mk(d => { d.openings[0].t = 2; }), 'outside its wall'],
+    [mk(d => { d.openings[0].width = 0; }), '0 to 100 feet'],
+    [mk(d => { d.openings[0].width = -3; }), '0 to 100 feet'],
+    [mk(d => { d.openings[0].height = 1e9; }), '0 to 100 feet'],
+    [mk(d => { d.perFt = 1e9; }), 'scale is out of range'],
+    [mk(d => { d.floors = [{ floor: '', plan: d.plan, openings: [], items: [] }]; }), 'has no name'],
+    [mk(d => { d.info.client = 5; }), 'not text'],
+  ];
+  for (const [d, why] of cases) {
+    await page.locator('#side input[data-open]').setInputFiles(fileOf(d, []));
+    await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing this version can open');
+    await expect(page.locator('#toast')).toContainText(why);
+    await expect(page.locator('#toast')).not.toContainText('could not be opened');
+    await page.evaluate(() => { const t = document.querySelector('#toast'); t.hidden = true; t.textContent = ''; });
+  }
+  await page.locator('#side input[data-open]').setInputFiles({ name: 'junk.draw', mimeType: 'application/json', buffer: Buffer.from('{not json') });
+  await expect(page.locator('#toast')).toContainText('damaged');
+});
+
+test('the photos are untrusted from the start until the first read has finished (checked in the source order)', async ({ page }) => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
+  expect(src).toMatch(/let photosTrusted=false/);
+  expect(src.indexOf('let photosTrusted=false')).toBeLessThan(src.indexOf('loadPhotos().then(draw)'));
+});
+
+test('New still completes (and clears the photos) when sync cannot be stopped', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => { Object.defineProperty(Sync, 'code', { get: () => 'FAKE', configurable: true }); Sync.stop = () => { throw new Error('cannot stop'); }; go(9); });
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => P().walls.length)).toBe(0);
+  expect(await dbIds(page)).toBe('');
+  expect(await page.evaluate(() => photoBusy)).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).plan.walls.length)).toBe(0); // the saved copy matches: no photos cleared with the old drawing left behind
+});
+
+test('a drag that is still being released while photos change is dropped, not committed', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const snap = await page.evaluate(() => JSON.stringify(P())), pastBefore = await page.evaluate(() => past.length);
+  const from = await screenOf(page, await wallPoint(page, 0, .25));
+  await page.evaluate(([x, y]) => {
+    const f = (t, a, b) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: a, clientY: b, bubbles: true }));
+    f('pointerdown', x, y); f('pointermove', x, y + 30); f('pointermove', x, y + 60); busyOn(); f('pointerup', x, y + 60);
+  }, [from.x, from.y]);
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+  expect(await page.evaluate(() => past.length)).toBe(pastBefore);
+  await page.evaluate(() => busyOff());
+});
+
+test('adding a photo holds the busy state through its whole swap (edits wait), and releases it afterwards', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); await aFile(page);
+  await slowApply(page, 600);
+  await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  await page.evaluate(() => change(() => { D.info.client = 'LOST'; }));
+  await expect(page.locator('#toast')).toContainText('One moment');
+  await page.evaluate(() => window.__p);
+  expect(await page.evaluate(() => [photoBusy, D.info.client])).toEqual([false, '']);
+  expect(await dbIds(page)).not.toBe('');
+});
+
+test('a photo step that never finishes is given up after a time limit: busy is released and the out-of-step warning shows', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { window.__busyMs = 300; photoStore.apply = () => new Promise(() => {}); go(9); });
+  await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => photoBusy), { timeout: 3000 }).toBe(false);
+  expect(await page.evaluate(() => photosBlocked)).toBe(true);
+  await expect(page.locator('#photoWarn')).toBeVisible();
+});
+
+test('the out-of-step marker writes happen in order and close their connection: set then clear leaves no marker', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { markOutOfStep(); clearOutOfStep(); markOutOfStep(); clearOutOfStep(); });
+  await page.evaluate(() => metaQueue);
+  expect(await page.evaluate(() => metaGet())).toBe(false);
+  await page.evaluate(() => { markOutOfStep(); }); await page.evaluate(() => metaQueue);
+  expect(await page.evaluate(() => metaGet())).toBe(true);
+});
+
+test('opening a file from the warning while Before is protected tells the user what to do', async ({ page }) => {
+  await loadGolden(page); await lockIt(page);
+  await page.evaluate(() => markOutOfStep()); await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+  const snap = await page.evaluate(() => JSON.stringify(P()));
+  await page.locator('#photoWarn input[data-openwarn]').setInputFiles(newFile());
+  await expect(page.locator('#toast')).toContainText('cannot replace the drawing yet');
+  expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
 });

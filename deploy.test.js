@@ -26,3 +26,37 @@ test('the models are the ones import.js loads', () => {
   const src = read('import.js');
   for (const f of ['models/det.onnx', 'models/rec.onnx', 'models/dict.json']) assert.ok(src.includes(f), f + ' is not used by import.js any more: update deploy-required.json');
 });
+
+// The real thing: build the upload folder with build_upload.py and check THAT folder (python must be on the path, as in CI).
+const { spawnSync } = require('child_process'), os = require('os');
+const py = args => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', ...args], { cwd: __dirname, encoding: 'utf8' });
+test('build_upload.py builds an upload folder that has every required file, and nothing from .assetsignore', () => {
+  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-a');
+  fs.rmSync(dir, { recursive: true, force: true });
+  const r = py([dir]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const [file, size] of required) assert.equal(fs.statSync(path.join(dir, file)).size, size, file);
+  assert.equal(fs.existsSync(path.join(dir, 'docs')), false); assert.equal(fs.existsSync(path.join(dir, '.github')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'models', 'det.onnx')), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('a folder without models/ (or with a wrong size, or with an internal path) is refused by --verify-only', () => {
+  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-b');
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(py([dir]).status, 0);
+  fs.rmSync(path.join(dir, 'models'), { recursive: true });
+  let r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /models\/det\.onnx: not in the folder/);
+  assert.equal(py([dir]).status, 0); /* rebuilt */
+  fs.appendFileSync(path.join(dir, 'models', 'dict.json'), ' ');
+  r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /dict\.json/);
+  assert.equal(py([dir]).status, 0);
+  fs.mkdirSync(path.join(dir, 'docs')); fs.writeFileSync(path.join(dir, 'docs', 'x.md'), 'x');
+  r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /must not be uploaded/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('build_upload.py will not wipe a folder it did not make', () => {
+  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-c');
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'mine.txt'), 'keep');
+  const r = py([dir]); assert.equal(r.status === 0, false); assert.equal(fs.existsSync(path.join(dir, 'mine.txt')), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
