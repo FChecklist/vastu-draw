@@ -54,7 +54,9 @@
 | playwright.config.js | js (config) | Browser test settings and local server | VDRW-C20 | none | Playwright | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
 | package.json | json | Test-only dependency (Playwright) | VDRW-C20 | none | npm | none | IMPLEMENTED - NOT VERIFIED | 1.0.6 |
 | check_version.py | py | Checks VERSION, version.json and header agree | VDRW-C23 | none | CI | test.yml | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.0 |
-| check_live.py | py | Compares live version.json with VERSION (read only) | VDRW-C23 | none | operator | none | IMPLEMENTED - NOT VERIFIED | 1.0.0 |
+| check_live.py | py | Compares live version.json with VERSION, then checks that every file in deploy-required.json is live with the recorded size and not an HTML page (read only, run by hand after a deploy) | VDRW-C23 | none | operator | none | IMPLEMENTED - NOT VERIFIED (checked against live 1.0.8: it fails on the three model files) | 1.1.0 |
+| build_upload.py | py | Builds the upload folder dist-upload/ from the committed files and checks that folder (required files and sizes, written-out deny list, allowed top-level names, 25 MiB) | VDRW-C23 | none | operator, CI | deploy.test.js | IMPLEMENTED - NOT VERIFIED (CI cannot see what is really uploaded) | 1.1.0 |
+| deploy-required.json | json | Files the app cannot work without, with their sizes | VDRW-C23 | none | build_upload.py, check_live.py, deploy.test.js | deploy.test.js | IMPLEMENTED - NOT VERIFIED | 1.1.0 |
 | .github/workflows/test.yml | yaml | CI: node tests, syntax check, version check | VDRW-C20, C23 | none | GitHub | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.0 |
 | .github/workflows/e2e.yml | yaml | CI: browser tests | VDRW-C20 | none | GitHub | itself | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |
 | VERSION | text | Current version number | VDRW-C23 | none | check_version.py | check_version.py | IMPLEMENTED - NOT VERIFIED (CI run; tests.csv row pending) | 1.0.6 |

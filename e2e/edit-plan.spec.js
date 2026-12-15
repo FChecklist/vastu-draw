@@ -1325,7 +1325,7 @@ test('adding a photo holds the busy state through its whole swap (edits wait), a
   expect(await dbIds(page)).not.toBe('');
 });
 
-test('the out-of-step marker writes happen in order and close their connection: set then clear leaves no marker', async ({ page }) => {
+test('after set, clear, set, clear the out-of-step marker is gone, and after a final set it is there (the end state; this does not prove the writes were ordered)', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => { markOutOfStep(); clearOutOfStep(); markOutOfStep(); clearOutOfStep(); });
   await page.evaluate(() => metaQueue);
@@ -1386,24 +1386,13 @@ test('a slow photo write gets a plain "still saving" notice only: no out-of-step
   await page.evaluate(() => { window.__busyMs = 250; });
   await slowApply(page, 900);
   await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
-  await expect(page.locator('#toast')).toContainText('Still saving');
+  await expect(page.locator('#busyWarn')).toBeVisible(); // the plain notice (with a Reload button), not a marker
   expect(await page.evaluate(() => [photosBlocked, photoBusy])).toEqual([false, true]);
   await page.evaluate(() => window.__p);
   expect(await page.evaluate(() => [photosBlocked, photoBusy, localStorage.getItem('vastudraw.photowarn')])).toEqual([false, false, null]);
   await page.evaluate(() => go(9));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]);
   expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.length).toBe(1);
-});
-
-test('text typed while the photos are being changed is kept and put in afterwards, not dropped', async ({ page }) => {
-  await page.goto('/index.html'); await otherPlan(page); await aFile(page); await slowShrink(page, 800);
-  await page.evaluate(() => go(0));
-  await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
-  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
-  await page.locator('#side input[data-info="client"]').fill('Typed Meanwhile');
-  await expect(page.locator('#toast')).toContainText('kept');
-  await page.evaluate(() => window.__p);
-  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Typed Meanwhile');
 });
 
 test('a warning set because the drawing could not be saved goes away after a later good save', async ({ page }) => {
@@ -1462,4 +1451,96 @@ test('if the out-of-step marker cannot be cleared on the device, the user is tol
   await page.evaluate(() => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'vastudraw-meta') throw new DOMException('no', 'UnknownError'); return o.apply(this, a); }; });
   await page.evaluate(() => { clearOutOfStep(); });
   await expect(page.locator('#toast')).toContainText('could not be cleared');
+});
+
+// ---- seventeenth audit of PR 52: a drag belongs to the drawing it began on; text boxes are off while the lock is held ----
+const startItemDrag = async page => { // a finger/mouse is down on an item and has moved (a drag is in progress)
+  await page.evaluate(() => go(3));
+  const it = await page.evaluate(() => ({ x: D.items[0].x, y: D.items[0].y, id: D.items[0].id }));
+  const from = await screenOf(page, it);
+  await page.evaluate(([x, y]) => {
+    const f = (t, a, b) => svg.dispatchEvent(new PointerEvent(t, { pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: a, clientY: b, bubbles: true }));
+    f('pointerdown', x, y); f('pointermove', x + 12, y + 12); f('pointermove', x + 30, y + 30); window.__f = f; window.__xy = [x + 30, y + 30];
+  }, [from.x, from.y]);
+  return it;
+};
+
+test('Undo, New and Open are refused while a drag is in progress', async ({ page }) => {
+  await loadGolden(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => change(() => { D.info.client = 'edited'; }));
+  await startItemDrag(page);
+  await page.evaluate(() => travel(past, future));
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  expect(await page.evaluate(() => D.info.client)).toBe('edited');
+  await page.evaluate(() => { document.querySelector('#toast').hidden = true; document.querySelector('#toast').textContent = ''; });
+  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<button id="tmpNew" data-new>new</button>'); });
+  await page.locator('#tmpNew').dispatchEvent('click');
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  expect(await page.evaluate(() => P().walls.length)).toBeGreaterThan(0);
+  const msg = await page.evaluate(async () => { try { await openFile({ text: async () => '{}' }); return 'opened'; } catch (e) { return e.userMessage; } });
+  expect(msg).toContain('Finish the move');
+  await page.evaluate(() => window.__f('pointerup', ...window.__xy));
+});
+
+test('a drag that began on a drawing that has since been replaced changes nothing when it ends, and Escape does not revert the new drawing', async ({ page }) => {
+  await loadGolden(page);
+  await startItemDrag(page);
+  const after = await page.evaluate(() => { D = JSON.parse(JSON.stringify(D)); D.info.client = 'replaced'; return { past: past.length, items: JSON.stringify(D.items) }; }); // the drawing is replaced under the finger
+  await page.evaluate(() => window.__f('pointerup', ...window.__xy));
+  expect(await page.evaluate(() => [past.length, JSON.stringify(D.items), D.info.client])).toEqual([after.past, after.items, 'replaced']);
+  await startItemDrag(page);
+  await page.evaluate(() => { D = JSON.parse(JSON.stringify(D)); D.info.client = 'replaced again'; });
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => D.info.client)).toBe('replaced again');
+});
+
+test('while the lock is held the text boxes are switched off and nothing typed reaches the drawing, also after the drawing is replaced (Open)', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(0)); await slowApply(page, 700);
+  await page.locator('#side input[data-upload]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  await expect(page.locator('#side input[data-info="client"]')).toBeDisabled();
+  await page.evaluate(() => { const i = document.querySelector('#side input[data-info="client"]'); i.disabled = false; i.value = 'Typed'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(await page.evaluate(() => D.info.client), 'the handler ignores input while the lock is held').not.toBe('Typed');
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(false);
+  expect(await page.evaluate(() => D.info.client)).toBe('Test Client');
+});
+
+test('typing in the floor box during removeFloor does not rename the floor that is shown afterwards', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { addFloor(false); go(0); });
+  const lowerName = await page.evaluate(() => D.floors[0].floor);
+  await slowApply(page, 700);
+  await page.evaluate(() => { window.__r = removeFloor(); });
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  await expect(page.locator('#side select[data-info="floor"]')).toBeDisabled();
+  await page.evaluate(() => { const s = document.querySelector('#side select[data-info="floor"]'); s.disabled = false; s.value = '5th'; s.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.evaluate(() => window.__r);
+  expect(await page.evaluate(() => D.info.floor)).toBe(lowerName);
+});
+
+test('the still-saving notice has a Reload button, and it goes away when the step ends', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); await aFile(page);
+  await page.evaluate(() => { window.__busyMs = 200; }); await slowApply(page, 900);
+  await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
+  await expect(page.locator('#busyWarn')).toBeVisible();
+  await expect(page.locator('#busyWarn button[data-busyreload]')).toBeVisible();
+  await page.evaluate(() => window.__p);
+  await expect(page.locator('#busyWarn')).toBeHidden();
+  await page.evaluate(() => { window.__busyMs = 100; photoStore.apply = () => new Promise(() => {}); window.__stuck = addPhoto('w1', window.__file); });
+  await expect(page.locator('#busyWarn')).toBeVisible();
+  await Promise.all([page.waitForEvent('load'), page.locator('#busyWarn button[data-busyreload]').click()]);
+  expect(await page.evaluate(() => photoBusy)).toBe(false);
+});
+
+test('taking the lock twice is refused, loadDrawing and a storage change from another window wait while it is held', async ({ page }) => {
+  await loadGolden(page);
+  expect(await page.evaluate(() => { const t = busyOn(); try { busyOn(); return 'allowed'; } catch { return 'refused'; } finally { busyOff(t); } })).toBe('refused');
+  await page.evaluate(() => { window.__t = busyOn(); });
+  await page.evaluate(() => loadDrawing({}));
+  await expect(page.locator('#toast')).toContainText('One moment');
+  const before = await page.evaluate(() => D.info.client);
+  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'from another window'; dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify(d) })); });
+  expect(await page.evaluate(() => D.info.client)).toBe(before);
+  await page.evaluate(() => busyOff(window.__t));
 });

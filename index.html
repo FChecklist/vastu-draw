@@ -15,6 +15,7 @@
 <div class="bar" id="tools"></div>
 <div id="hint"></div>
 <div id="centreNote" hidden role="status" aria-live="polite"></div>
+<div id="busyWarn" hidden role="alert"><span>Still saving your photos. If this does not finish, press Reload: whatever was not saved yet may be lost.</span> <button data-busyreload>Reload</button></div>
 <div id="photoWarn" hidden role="alert"><span>Your photos may be out of step with the drawing. Photo changes are switched off. Open a drawing file you downloaded to put things right.</span> <button data-pickfile>Open my drawing file</button><input data-openwarn type="file" accept=".draw,application/json" hidden></div>
 <main><svg id="board" preserveAspectRatio="xMinYMin meet"></svg><aside id="side"></aside></main>
 <footer><button id="back">← Back</button><span id="zoomers"><button id="undo">↶</button><button id="redo">↷</button><button id="zout">−</button><button id="zin">+</button><button id="fit">Fit</button></span><button id="next" class="primary">Next →</button></footer>

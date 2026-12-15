@@ -21,7 +21,7 @@
 | CL-VDRW-008 | Pages project is vastu-draw | VDRW-C23 | none | live URL vastu-draw.pages.dev | NOT APPLICABLE | Cloudflare Pages | live check 12 Dec 2026 | PASS (audit-reports/2026-12-12/vdrw-live-check.txt) |
 | CL-VDRW-009 | version.json matches VERSION | VDRW-C23 | none | VERSION, version.json | NOT APPLICABLE | none | check_version.py (CI) | PASS (CI on main; live 1.0.5 checked) |
 | CL-VDRW-014 | LICENSE file in repo | VDRW-C01 | none | LICENSE | NOT APPLICABLE | none | live GET /LICENSE | PASS (200, 12 Dec 2026) |
-| CL-VDRW-016 | Privacy wording approved by owner | VDRW-C07 | DEC-P10-001 | privacy.html | NOT APPLICABLE | none | live check 1.0.3 | PASS (live privacy matches repo; audit PR 15) |
+| CL-VDRW-016 | Privacy wording approved by owner | VDRW-C07 | DEC-P10-001 | privacy.html | NOT APPLICABLE | none | live check 1.0.3 | PASS for the 1.0.3 text (live privacy matched repo; audit PR 15). 1.1.0 adds an About this plan paragraph: the owner approved it in chat on 14 Dec 2026 (reported by the coordinator); the live check is PENDING until 1.1.0 is deployed |
 | CL-VDRW-017 | Privacy page live | VDRW-C07, C13 | none | privacy.html | NOT APPLICABLE | none | live GET /privacy | PASS (200) |
 | CL-VDRW-019 | Terms wording approved | VDRW-C04 | none | terms.html | NOT APPLICABLE | none | live GET /terms | PASS (200) |
 | CL-VDRW-021 | Free or paid decided | VDRW-C01 | DEC-P10-002 (free) | VERSIONING.md, terms.html | NOT APPLICABLE | none | audit PR 14 | PASS (free wording on all published pages) |

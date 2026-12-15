@@ -18,7 +18,7 @@ function switchStage(name) {
   const fresh_ = !stageData(name), next = { items: copy(from.items), marks: copy(from.marks) };
   D.other = { ...D.other, [now]: { items: D.items, marks: D.marks } };
   delete D.other[name];
-  D.items = next.items; D.marks = next.marks; D.stage = name;
+  forgetDrag(); D.items = next.items; D.marks = next.marks; D.stage = name;
   past = []; future = []; sel = placing = null; unlocked = false;
   save(); draw();
   if (fresh_) toast(`${stageName(name)} starts as a copy. Move objects (step 4) and change colours (step 9).`);

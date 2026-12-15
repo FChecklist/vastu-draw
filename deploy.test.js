@@ -43,7 +43,7 @@ test('build_upload.py builds an upload folder that has every required file and n
   const files = walk(dir);
   for (const bad of ['e2e/', 'docs/', '.github/', 'project/', 'sync-relay/', 'node_modules/'])
     assert.equal(files.some(f => f.startsWith(bad)), false, bad + ' is in the upload folder');
-  for (const bad of ['package.json', 'package-lock.json', 'playwright.config.js', '.gitignore', '.gitattributes', '.assetsignore', '.vdrw-upload-folder', 'build_upload.py', 'deploy.test.js', 'deploy-required.json'])
+  for (const bad of ['package.json', 'package-lock.json', 'playwright.config.js', '.gitignore', '.gitattributes', '.assetsignore', 'build_upload.py', 'deploy.test.js', 'deploy-required.json'])
     assert.equal(files.includes(bad), false, bad + ' is in the upload folder');
   assert.equal(files.some(f => f.startsWith('e2e/fixtures')), false, 'test fixtures are in the upload folder');
   assert.equal(fs.existsSync(dir + '.vdrw-mark'), true, 'the mark file sits next to the folder, not in it');
@@ -60,8 +60,9 @@ test('a folder without models/, with a wrong size, an internal path, a test file
   clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
   fs.mkdirSync(path.join(dir, 'e2e')); fs.writeFileSync(path.join(dir, 'e2e', 'x.spec.js'), 'x'); assert.match(check('e2e'), /e2e\/x\.spec\.js: must not be uploaded/);
   fs.rmSync(path.join(dir, 'e2e'), { recursive: true });
-  for (const f of ['package.json', 'playwright.config.js', '.vdrw-upload-folder', 'build_upload.py']) { fs.writeFileSync(path.join(dir, f), 'x'); assert.match(check(f), new RegExp(f.replace('.', '\\.') + ': must not be uploaded')); fs.rmSync(path.join(dir, f)); }
+  for (const f of ['package.json', 'playwright.config.js', 'DEPLOYS.md', 'build_upload.py']) { fs.writeFileSync(path.join(dir, f), 'x'); assert.match(check(f), new RegExp(f.replace('.', '\\.') + ': must not be uploaded')); fs.rmSync(path.join(dir, f)); }
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'x'); assert.match(check('top-level'), /notes\.txt: not an expected top-level file/); fs.rmSync(path.join(dir, 'notes.txt'));
+  fs.writeFileSync(path.join(dir, 'draft-notes.html'), 'x'); assert.match(check('named'), /draft-notes\.html: not an expected top-level file/); fs.rmSync(path.join(dir, 'draft-notes.html')); /* top-level files are allowed by name, not by extension */
   fs.mkdirSync(path.join(dir, 'secret')); fs.writeFileSync(path.join(dir, 'secret', 'a.html'), 'x'); assert.match(check('folder'), /folder 'secret' is not one the app serves/);
   clean(dir);
 });
@@ -80,4 +81,20 @@ test('the fixtures hold made-up data only (no e-mail address, no phone-like numb
     assert.equal(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t), false, f + ' has an e-mail address');
     assert.equal(/(?<![\d.])\d{10}(?![\d.])/.test(t.replace(/"src":"[^"]*"/g, '')), false, f + ' has a phone-like number');
   }
+});
+test('a file of 25 MiB or more anywhere in the folder is refused (the Pages limit)', () => {
+  const dir = tmp('d'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.writeFileSync(path.join(dir, 'models', 'big.bin'), Buffer.alloc(25 * 1024 * 1024));
+  const r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /big\.bin: 25 MiB or more/);
+  clean(dir);
+});
+test('a build with an uncommitted change is refused, and the folder built earlier is left as it was', () => {
+  const dir = tmp('e'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  const f = path.join(__dirname, 'robots.txt'), keep = fs.readFileSync(f);
+  try {
+    fs.appendFileSync(f, '# edit\n');
+    const r = py([dir]); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /robots\.txt/);
+    assert.equal(fs.existsSync(path.join(dir, 'models', 'det.onnx')), true, 'the earlier folder was deleted before the refusal');
+  } finally { fs.writeFileSync(f, keep); }
+  clean(dir);
 });

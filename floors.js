@@ -20,11 +20,13 @@ const allFloors = () => [floorData(), ...D.floors].sort((a, b) => level(a) - lev
 const floorPhotos = (fid = D.fid) => photos.filter(p => (p.floor || "f1") === fid);
 
 function openFloor(f) {
+  forgetDrag(); /* the open floor is replaced: a drag that began on the old one is dropped */
   for (const k of FLOORKEYS) D[k] = f[k];
   D.info.floor = f.floor;
 }
 function switchFloor(fid) {
   if (photoBusy) return toast("One moment: the photos are being changed.");
+  if (typeof dragging === "function" && dragging()) return toast("Finish the move you are making first.");
   const next = D.floors.find(f => f.fid === fid);
   if (!next) return;
   D.floors = D.floors.filter(f => f !== next).concat(floorData());
@@ -51,12 +53,12 @@ async function removeFloor() {
   const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */
   const open = D.fid, next = D.floors[D.floors.length - 1]; /* the floor to remove and the floor to show afterwards, noted now */
   let kept = true;
+  if (D.floors.indexOf(next) < 0) { busyOff(tok); return toast("The floors changed, so nothing was removed."); } /* checked BEFORE any photo is deleted */
   try {
     /* the floor's photos are worked out inside the one database step; if it fails the floor stays */
     try { await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
     catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
-    const i = D.floors.indexOf(next); if (i < 0) return toast("The floors changed, so the floor was not removed.");
-    D.floors.splice(i, 1); openFloor(next);
+    D.floors.splice(D.floors.indexOf(next), 1); openFloor(next);
     past = []; future = []; kept = save();
   } finally { busyOff(tok); }
   if (!kept) markOutOfStep("save"); /* the photos are gone but the saved drawing still has the floor: say so */

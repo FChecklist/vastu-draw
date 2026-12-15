@@ -191,6 +191,7 @@ document.addEventListener("click", e => {
     editing = !editing; etool = "move"; start = hover = placing = null;
     draw(); if (stepNo === 5 || stepNo === 7) fit(); /* the chakra and chart steps switch to the flat plan: fit it */
   } else if (d.etool) { etool = d.etool; start = hover = placing = null; draw(); }
+  else if ("busyreload" in d) location.reload(); /* the "still saving" notice: the way out if a photo step hangs */
   else if ("pickfile" in d) t.nextElementSibling?.click(); /* a real button, so the keyboard can open the file chooser */
   else if ("finish" in d) { start = hover = null; draw(); }
   else if ("edel" in d) editDelete();

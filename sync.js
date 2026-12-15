@@ -59,7 +59,7 @@ const Sync = (() => {
   }
   const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: on.rev, base: on.base, known: on.known })); } catch { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: -1, base: null, known: on.known })); } };
 
-  const busy = () => held || press || drag || pinch;
+  const busy = () => held || press || drag || pinch || photoBusy;
   async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
   function apply(wire) {
     const chosen = sel;
