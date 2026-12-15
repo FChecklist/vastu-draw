@@ -46,18 +46,20 @@ function addFloor(copy) {
   toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
-  if (photoBusy) return toast("One moment: the photos are being changed.");
+  if (photoBusy) return toast(BUSY_MSG);
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
-  busyOn(); /* no floor switching or edits while the photos go, so the floor and its photo set cannot change underneath */
+  const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */
+  const open = D.fid, next = D.floors[D.floors.length - 1]; /* the floor to remove and the floor to show afterwards, noted now */
   let kept = true;
   try {
-    /* never decide from a list that could not be read; the floor's photos go in ONE step, and if that fails the floor stays */
-    try { await photoStore.apply(() => floorPhotos().map(p => ({ op: "delete", id: p.id }))); } /* the floor's photos are worked out inside the step, after any re-read */
+    /* the floor's photos are worked out inside the one database step; if it fails the floor stays */
+    try { await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
     catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
-    openFloor(D.floors.pop());
+    const i = D.floors.indexOf(next); if (i < 0) return toast("The floors changed, so the floor was not removed.");
+    D.floors.splice(i, 1); openFloor(next);
     past = []; future = []; kept = save();
-  } finally { busyOff(); }
-  if (!kept) markOutOfStep(); /* the photos are gone but the saved drawing still has the floor: say so */
+  } finally { busyOff(tok); }
+  if (!kept) markOutOfStep("save"); /* the photos are gone but the saved drawing still has the floor: say so */
   go(0);
 }
 /* run something as if another floor were open */

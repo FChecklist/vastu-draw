@@ -32,7 +32,7 @@ let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=n
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2500)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D));if(stalePhotos==="save"){stalePhotos="";clearOutOfStep();photoStore.refresh().catch(()=>{});toast("Saved. Your photos are in step with the drawing again.")}return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves
@@ -58,10 +58,16 @@ function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));
 const change=f=>{if(photoBusy){toast("One moment: the photos are being restored.");return}const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
-let photoAt=new Map(),travelling=false,photoBusy=false,busyTimer=0;
-/* "the photos are being changed": edits wait. A watchdog stops it from sticking: if a photo step never finishes, the page lets go and says photos may be out of step. */
-function busyOn(){photoBusy=true;clearTimeout(busyTimer);busyTimer=setTimeout(()=>{if(photoBusy){photoBusy=false;travelling=false;markOutOfStep()}},window.__busyMs||20000)}
-function busyOff(){photoBusy=false;clearTimeout(busyTimer)}
+let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,typedQueue=[];
+/* ONE operation lock for everything that can change the drawing or the stored photos (adding a photo, removing a floor, opening a file, New, Undo/Redo).
+   It is taken BEFORE the first wait. While it is held, floor and stage switching, Undo/Redo, drags and edits are refused with "One moment". Each operation gets a
+   token, so an old operation can never release a newer one's lock. There is no timer that gives up: a slow write only gets a plain notice after 20 seconds
+   ("still saving"), the lock stays, and the out-of-step warning is set only by a real error. */
+function busyOn(){photoBusy=true;const tok=++busyTok;clearTimeout(busyNote);busyNote=setTimeout(()=>{if(photoBusy&&busyTok===tok)toast("Still saving your photos. Please wait: nothing has been lost.")},window.__busyMs||20000);return tok}
+function busyOff(tok){if(tok!==undefined&&tok!==busyTok)return;photoBusy=false;clearTimeout(busyNote);flushTyped()}
+const BUSY_MSG="One moment: the photos are being changed.";
+/* text typed into an About field while the lock was held is kept and put in when it is released */
+function flushTyped(){if(!typedQueue.length)return;const q=typedQueue;typedQueue=[];for(const [k,v] of q)D.info[k]=v;save();draw()}
 function travel(from,to){if(!from.length||travelling)return;if(photoBusy){toast("One moment: the photos are being changed.");return}
  const target=from[from.length-1];
  if(photoAt.has(target))return travelWithPhotos(from,to,target);
@@ -70,15 +76,15 @@ function travel(from,to){if(!from.length||travelling)return;if(photoBusy){toast(
 /* Undo or Redo across an "open a drawing": the photos are swapped in ONE database step, and the drawing changes only after that step finished.
    So if it fails, nothing has changed anywhere and there is nothing to put back. Edits are paused for the moment it takes. */
 async function travelWithPhotos(from,to,target){
- travelling=true;busyOn();const cur=snapshot(),set=photoAt.get(target);let mine;
+ travelling=true;const tok=busyOn();const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
   try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
   try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
   if(from[from.length-1]!==target){/* cannot happen while edits are paused; if it does, undo the photo swap and say so if that fails */
-   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
-  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;if(!save())markOutOfStep();try{draw()}catch{}
+   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep("putback")}return}
+  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);start=ask=sel=null;centreNotice=false;if(!save())markOutOfStep("save");try{draw()}catch{}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
- finally{travelling=false;busyOff()}}
+ finally{travelling=false;busyOff(tok)}}
 
 /* photos are large, so they live in the browser's database */
 const db=new Promise((ok,no)=>{const r=indexedDB.open("vastudraw",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -96,15 +102,17 @@ const WARN_KEY="vastudraw.photowarn";
 const markerRead=()=>{for(const st of [()=>localStorage,()=>sessionStorage])try{if(st().getItem(WARN_KEY))return true}catch{}return false};
 const metaDb=()=>new Promise((ok,no)=>{const r=indexedDB.open("vastudraw-meta",1);r.onupgradeneeded=()=>r.result.createObjectStore("meta");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 let metaQueue=Promise.resolve();/* marker writes happen one after the other, in the order asked, and each closes its connection */
-const metaSet=on=>metaQueue=metaQueue.then(async()=>{let d;try{d=await metaDb();await new Promise((ok,no)=>{const t=d.transaction("meta","readwrite");on?t.objectStore("meta").put(1,WARN_KEY):t.objectStore("meta").delete(WARN_KEY);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}catch{}finally{try{d&&d.close()}catch{}}});
+const metaSet=on=>metaQueue=metaQueue.then(async()=>{for(let attempt=0;attempt<2;attempt++){let d;try{d=await metaDb();await new Promise((ok,no)=>{const t=d.transaction("meta","readwrite");on?t.objectStore("meta").put(1,WARN_KEY):t.objectStore("meta").delete(WARN_KEY);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});return}catch{}finally{try{d&&d.close()}catch{}}}
+ if(!on)toast("The out-of-step warning could not be cleared on this device. It may show again after a reload.")});
 const metaGet=()=>metaQueue=metaQueue.then(async()=>{let d;try{d=await metaDb();return await new Promise((ok,no)=>{const r=d.transaction("meta","readonly").objectStore("meta").get(WARN_KEY);r.onsuccess=()=>ok(!!r.result);r.onerror=()=>no(r.error)})}catch{return false}finally{try{d&&d.close()}catch{}}});
 photosBlocked=markerRead();
 const OUT_OF_STEP="Your photos may be out of step with the drawing. Photo changes are switched off. Use \"Open my drawing file\" at the top of the page, with a drawing file you downloaded, to put things right. If it says that Before is protected, choose Suggested or press Allow changes first.";
 const DOWNLOAD_REFUSED="The download was refused because your photos may be out of step with the drawing. Use \"Open my drawing file\" at the top of the page first (if Before is protected, choose Suggested or press Allow changes before opening a file).";
 const guardErr=m=>Object.assign(new Error("photo guard"),{userMessage:m});
 function showPhotoWarn(){const w=document.querySelector("#photoWarn");if(w)w.hidden=!photosBlocked}
-function markOutOfStep(){photosBlocked=true;photosTrusted=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().setItem(WARN_KEY,"1")}catch{}metaSet(true);toast(OUT_OF_STEP);showPhotoWarn()}
-function clearOutOfStep(){photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
+let stalePhotos="";/* why the warning is up: "save" (the drawing could not be saved after the photos changed: a later good save puts it right) or "putback" (needs a drawing file) */
+function markOutOfStep(why){stalePhotos=why||"putback";photosBlocked=true;photosTrusted=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().setItem(WARN_KEY,"1")}catch{}metaSet(true);toast(OUT_OF_STEP);showPhotoWarn()}
+function clearOutOfStep(){stalePhotos="";photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
 const photoStore={
  queue:Promise.resolve(),
  async refresh(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
@@ -386,7 +394,7 @@ svg.addEventListener("pointermove",e=>{
  else{view.x=press.view.x-(e.clientX-press.x)/scale();view.y=press.view.y-(e.clientY-press.y)/scale();draw()}});
 function release(e){
  if(!fingers.delete(e.pointerId))return;
- if(photoBusy&&press){if(drag)D=JSON.parse(drag.before);drag=press=hover=null;draw();return}/* the photos are being changed: a drag that was on its way is dropped, not kept */
+ if(photoBusy&&press){if(drag){D=JSON.parse(drag.before);toast("A change you were making was dropped because the photos were being changed. Please do it again.")}drag=press=hover=null;draw();return}/* the photos are being changed: a drag that was on its way is dropped, not kept */
  if(pinch){if(!fingers.size)pinch=null;return}
  if(press&&e.type==="pointercancel"&&drag)D=JSON.parse(drag.before);/* VDRW 1.1.0: a cancelled drag puts the plan back as it was */
  if(press&&e.type==="pointerup"){
@@ -432,7 +440,7 @@ document.addEventListener("click",async e=>{
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
  else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
- else if("confirm" in d){centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
+ else if("confirm" in d){if(photoBusy){toast(BUSY_MSG);return}centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
@@ -443,17 +451,18 @@ document.addEventListener("click",async e=>{
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(photoBusy){toast("One moment: the photos are being changed.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;
   /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
-  busyOn();let kept=true;
+  const tok=busyOn();let kept=true;
   try{
    try{await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
    clearOutOfStep();D=fresh();past=[];future=[];centreNotice=false;photoAt=new Map();
    try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
    kept=save()
-  }finally{busyOff()}
-  if(!kept)markOutOfStep();/* the photos are gone but the old drawing is still in the saved copy: say so */
+  }finally{busyOff(tok)}
+  if(!kept)markOutOfStep("save");/* the photos are gone but the old drawing is still in the saved copy: say so */
   go(0)}});
 /* typing is kept at once */
-document.addEventListener("input",e=>{if(photoBusy)return;const t=e.target,d=t.dataset;
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
+ if(photoBusy){if(d.info){typedQueue.push([d.info,t.value]);toast("One moment: what you typed is kept and will be put in.")}else toast("One moment: the photos are being changed. Please do that again.");return}
  if(d.info){D.info[d.info]=t.value;save()}
  else if(d.comment){D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}};save()}
  else if(d.read!==undefined)takeReading(d.read,t.value);
@@ -474,7 +483,7 @@ const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 function drawingProblem(d,pics){
  if(!plainObj(d)||d.v!==2)return "it is not a drawing file of this kind (it may be damaged, or made by a newer version)";
  if(!planOk(d.plan))return "its walls and corners do not fit together (a wall with the same corner at both ends, or a corner that is missing)";
- if(!openingsOk(d.openings,d.plan))return "a door or window is on a wall that does not exist, is placed outside its wall, or has a size outside 0 to 100 feet";
+ if(!openingsOk(d.openings,d.plan))return "a door or window is on a wall that does not exist, is placed outside its wall, or has a size that is not more than 0 and at most 100 feet";
  if(!itemsOk(d.items))return "an item has no place or size, or does not face one of the four sides";
  if(!plainObj(d.info)||!plainObj(d.nextNo)||!plainObj(d.leaveOut))return "the details of the drawing are not in the expected form";
  if(!isNum(d.perFt)||d.perFt<0.01||d.perFt>100000)return "the scale is out of range";
@@ -495,7 +504,10 @@ function stepsRender(d,pics){const keep={D,stepNo,sel,ask,placing,photos};
  try{D=d;photos=pics||[];sel=ask=placing=null;for(let n=0;n<10;n++){stepNo=n;const r=rooms(),c=centre(r);panel(r,c)}return true}catch{return false}
  finally{D=keep.D;photos=keep.photos;stepNo=keep.stepNo;sel=keep.sel;ask=keep.ask;placing=keep.placing}}
 async function openFile(f){
- if(photoBusy)throw Object.assign(new Error("busy"),{userMessage:"One moment: the photos are being changed. Try again."});
+ if(photoBusy)throw Object.assign(new Error("busy"),{userMessage:BUSY_MSG+" Try again."});
+ const tok=busyOn();/* taken before the first wait (reading the file) and held to the very end */
+ try{return await openFileInner(f)}finally{busyOff(tok)}}
+async function openFileInner(f){
  let x;try{x=JSON.parse(await f.text())}catch{throw refuse("it cannot be read as a drawing file (it may be damaged)")}
  if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw refuse("it has no drawing in it");
  const incoming=x.photos==null?[]:x.photos;
@@ -517,12 +529,11 @@ async function openFile(f){
  const before=snapshot();
  /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
     the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
- busyOn();/* no edits while the swap runs: they would be lost */
- try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){busyOff();throw e.userMessage?e:storageError(e)}
+ try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){throw e.userMessage?e:storageError(e)}
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
  D=next;centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();busyOff();if(!saved)markOutOfStep();/* photos changed but the saved drawing did not: say so */
+ const saved=save();if(!saved)markOutOfStep("save");/* photos changed but the saved drawing did not: say so */
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);

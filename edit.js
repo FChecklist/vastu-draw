@@ -141,6 +141,7 @@ function editCheck(drag) {
 
 /* ---- delete and nudge ---- */
 function editDelete() {
+  if (photoBusy) { toast(BUSY_MSG); return; }
   if (!sel || sel.t === "node") return; /* a corner is moved, not deleted */
   if (sel.t === "item") { if (locked()) { toast(BEFORE_MSG); return; } const id = sel.id; change(() => { D.items = D.items.filter(x => x.id !== id); sel = null; }); return; }
   if (wallsLocked()) return;
@@ -153,6 +154,7 @@ function editDelete() {
 }
 /* arrow keys on a selected wall (0.25 ft, Shift 1 ft) or door/window (1 %, Shift 5 %): see laptop.js */
 function editNudge(dir, big) {
+  if (photoBusy) { toast(BUSY_MSG); return; }
   if (wallsLocked()) return;
   if (sel?.t === "node") {
     const n = P().nodes.find(x => x.id === sel.id); if (!n) return;
@@ -193,7 +195,7 @@ document.addEventListener("click", e => {
   else if ("finish" in d) { start = hover = null; draw(); }
   else if ("edel" in d) editDelete();
   else if ("eundo" in d) travel(past, future);
-  else if (d.cn === "confirm") { centreNotice = false; change(() => { D.confirmed = true; }); }
+  else if (d.cn === "confirm") { if (photoBusy) { toast(BUSY_MSG); return; } centreNotice = false; change(() => { D.confirmed = true; }); }
   else if (d.cn === "undo") travel(past, future);
   else if (d.cn === "hide") { centreNotice = false; draw(); }
 });

@@ -13,3 +13,11 @@ READING-RULES.md
 DEPLOYS.md
 VERSIONING.md
 deploy-required.json
+# 1.1.0: test files, tool settings and repo housekeeping files are not part of the app either
+e2e/
+package.json
+package-lock.json
+playwright.config.js
+.gitignore
+.gitattributes
+.assetsignore

@@ -1,5 +1,5 @@
 {
-  "_note": "Files the app cannot work without once deployed (text reader models, the ONNX and PDF engines). Sizes are in bytes. check_deploy.py (before a deploy, and in CI) and check_live.py (after a deploy) use this list. When a model file is replaced on purpose, change its size here in the same commit.",
+  "_note": "Files the app cannot work without once deployed (text reader models, the ONNX and PDF engines). Sizes are in bytes. build_upload.py (before a deploy, and in CI) and check_live.py (after a deploy, by hand) use this list. When a model file is replaced on purpose, change its size here in the same commit.",
   "models/det.onnx": 4826518,
   "models/rec.onnx": 7848423,
   "models/dict.json": 2726,

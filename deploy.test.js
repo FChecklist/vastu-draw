@@ -28,35 +28,56 @@ test('the models are the ones import.js loads', () => {
 });
 
 // The real thing: build the upload folder with build_upload.py and check THAT folder (python must be on the path, as in CI).
+// --allow-dirty: these tests are about the folder checks, so they also run on a working copy with uncommitted edits (CI is clean and runs the strict build).
 const { spawnSync } = require('child_process'), os = require('os');
 const py = args => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', ...args], { cwd: __dirname, encoding: 'utf8' });
-test('build_upload.py builds an upload folder that has every required file, and nothing from .assetsignore', () => {
-  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-a');
-  fs.rmSync(dir, { recursive: true, force: true });
-  const r = py([dir]);
+const tmp = n => path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-' + n);
+const clean = d => { fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(d + '.vdrw-mark', { force: true }); };
+const walk = (d, base = d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name)).split(path.sep).join('/')]);
+
+test('build_upload.py builds an upload folder that has every required file and none of the denied ones', () => {
+  const dir = tmp('a'); clean(dir);
+  const r = py(['--allow-dirty', dir]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const [file, size] of required) assert.equal(fs.statSync(path.join(dir, file)).size, size, file);
-  assert.equal(fs.existsSync(path.join(dir, 'docs')), false); assert.equal(fs.existsSync(path.join(dir, '.github')), false);
-  assert.equal(fs.existsSync(path.join(dir, 'models', 'det.onnx')), true);
-  fs.rmSync(dir, { recursive: true, force: true });
+  const files = walk(dir);
+  for (const bad of ['e2e/', 'docs/', '.github/', 'project/', 'sync-relay/', 'node_modules/'])
+    assert.equal(files.some(f => f.startsWith(bad)), false, bad + ' is in the upload folder');
+  for (const bad of ['package.json', 'package-lock.json', 'playwright.config.js', '.gitignore', '.gitattributes', '.assetsignore', '.vdrw-upload-folder', 'build_upload.py', 'deploy.test.js', 'deploy-required.json'])
+    assert.equal(files.includes(bad), false, bad + ' is in the upload folder');
+  assert.equal(files.some(f => f.startsWith('e2e/fixtures')), false, 'test fixtures are in the upload folder');
+  assert.equal(fs.existsSync(dir + '.vdrw-mark'), true, 'the mark file sits next to the folder, not in it');
+  assert.ok(files.includes('models/det.onnx') && files.includes('index.html'));
+  clean(dir);
 });
-test('a folder without models/ (or with a wrong size, or with an internal path) is refused by --verify-only', () => {
-  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-b');
-  fs.rmSync(dir, { recursive: true, force: true });
-  assert.equal(py([dir]).status, 0);
-  fs.rmSync(path.join(dir, 'models'), { recursive: true });
-  let r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /models\/det\.onnx: not in the folder/);
-  assert.equal(py([dir]).status, 0); /* rebuilt */
-  fs.appendFileSync(path.join(dir, 'models', 'dict.json'), ' ');
-  r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /dict\.json/);
-  assert.equal(py([dir]).status, 0);
-  fs.mkdirSync(path.join(dir, 'docs')); fs.writeFileSync(path.join(dir, 'docs', 'x.md'), 'x');
-  r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /must not be uploaded/);
-  fs.rmSync(dir, { recursive: true, force: true });
+test('a folder without models/, with a wrong size, an internal path, a test file or an unexpected top-level file is refused by --verify-only', () => {
+  const dir = tmp('b'); clean(dir);
+  assert.equal(py(['--allow-dirty', dir]).status, 0);
+  const check = why => { const r = py(['--verify-only', dir]); assert.equal(r.status, 1, why); return r.stdout; };
+  fs.rmSync(path.join(dir, 'models'), { recursive: true }); assert.match(check('no models'), /models\/det\.onnx: not in the folder/);
+  clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.appendFileSync(path.join(dir, 'models', 'dict.json'), ' '); assert.match(check('size'), /dict\.json/);
+  clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.mkdirSync(path.join(dir, 'e2e')); fs.writeFileSync(path.join(dir, 'e2e', 'x.spec.js'), 'x'); assert.match(check('e2e'), /e2e\/x\.spec\.js: must not be uploaded/);
+  fs.rmSync(path.join(dir, 'e2e'), { recursive: true });
+  for (const f of ['package.json', 'playwright.config.js', '.vdrw-upload-folder', 'build_upload.py']) { fs.writeFileSync(path.join(dir, f), 'x'); assert.match(check(f), new RegExp(f.replace('.', '\\.') + ': must not be uploaded')); fs.rmSync(path.join(dir, f)); }
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'x'); assert.match(check('top-level'), /notes\.txt: not an expected top-level file/); fs.rmSync(path.join(dir, 'notes.txt'));
+  fs.mkdirSync(path.join(dir, 'secret')); fs.writeFileSync(path.join(dir, 'secret', 'a.html'), 'x'); assert.match(check('folder'), /folder 'secret' is not one the app serves/);
+  clean(dir);
 });
 test('build_upload.py will not wipe a folder it did not make', () => {
-  const dir = path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-c');
-  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'mine.txt'), 'keep');
-  const r = py([dir]); assert.equal(r.status === 0, false); assert.equal(fs.existsSync(path.join(dir, 'mine.txt')), true);
-  fs.rmSync(dir, { recursive: true, force: true });
+  const dir = tmp('c'); clean(dir); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'mine.txt'), 'keep');
+  const r = py(['--allow-dirty', dir]); assert.equal(r.status === 0, false); assert.equal(fs.existsSync(path.join(dir, 'mine.txt')), true);
+  clean(dir);
+});
+test('.assetsignore itself keeps the tests and tool files out (and the deny list does not depend on it)', () => {
+  for (const f of ['e2e/x.spec.js', 'package.json', 'package-lock.json', 'playwright.config.js', '.gitignore', '.gitattributes', '.assetsignore'])
+    assert.equal(ignored(f), true, f + ' should be in .assetsignore');
+});
+test('the fixtures hold made-up data only (no e-mail address, no phone-like number)', () => {
+  for (const f of fs.readdirSync(path.join(__dirname, 'e2e', 'fixtures'))) {
+    const t = read('e2e/fixtures/' + f);
+    assert.equal(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t), false, f + ' has an e-mail address');
+    assert.equal(/(?<![\d.])\d{10}(?![\d.])/.test(t.replace(/"src":"[^"]*"/g, '')), false, f + ' has a phone-like number');
+  }
 });

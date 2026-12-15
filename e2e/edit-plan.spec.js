@@ -1263,9 +1263,9 @@ test('a drawing that cannot be used is refused with the real reason (same corner
     [mk(d => { d.plan.walls[0].b = d.plan.walls[0].a; }), 'same corner at both ends'],
     [mk(d => { d.openings[0].wall = 424242; }), 'does not exist'],
     [mk(d => { d.openings[0].t = 2; }), 'outside its wall'],
-    [mk(d => { d.openings[0].width = 0; }), '0 to 100 feet'],
-    [mk(d => { d.openings[0].width = -3; }), '0 to 100 feet'],
-    [mk(d => { d.openings[0].height = 1e9; }), '0 to 100 feet'],
+    [mk(d => { d.openings[0].width = 0; }), 'at most 100 feet'],
+    [mk(d => { d.openings[0].width = -3; }), 'at most 100 feet'],
+    [mk(d => { d.openings[0].height = 1e9; }), 'at most 100 feet'],
     [mk(d => { d.perFt = 1e9; }), 'scale is out of range'],
     [mk(d => { d.floors = [{ floor: '', plan: d.plan, openings: [], items: [] }]; }), 'has no name'],
     [mk(d => { d.info.client = 5; }), 'not text'],
@@ -1309,6 +1309,7 @@ test('a drag that is still being released while photos change is dropped, not co
   }, [from.x, from.y]);
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
   expect(await page.evaluate(() => past.length)).toBe(pastBefore);
+  await expect(page.locator('#toast')).toContainText('was dropped');
   await page.evaluate(() => busyOff());
 });
 
@@ -1322,15 +1323,6 @@ test('adding a photo holds the busy state through its whole swap (edits wait), a
   await page.evaluate(() => window.__p);
   expect(await page.evaluate(() => [photoBusy, D.info.client])).toEqual([false, '']);
   expect(await dbIds(page)).not.toBe('');
-});
-
-test('a photo step that never finishes is given up after a time limit: busy is released and the out-of-step warning shows', async ({ page }) => {
-  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
-  await page.evaluate(() => { window.__busyMs = 300; photoStore.apply = () => new Promise(() => {}); go(9); });
-  await page.locator('#side button[data-new]').click();
-  await expect.poll(() => page.evaluate(() => photoBusy), { timeout: 3000 }).toBe(false);
-  expect(await page.evaluate(() => photosBlocked)).toBe(true);
-  await expect(page.locator('#photoWarn')).toBeVisible();
 });
 
 test('the out-of-step marker writes happen in order and close their connection: set then clear leaves no marker', async ({ page }) => {
@@ -1349,4 +1341,125 @@ test('opening a file from the warning while Before is protected tells the user w
   await page.locator('#photoWarn input[data-openwarn]').setInputFiles(newFile());
   await expect(page.locator('#toast')).toContainText('cannot replace the drawing yet');
   expect(await page.evaluate(() => JSON.stringify(P()))).toBe(snap);
+});
+
+// ---- sixteenth audit of PR 52: one lock for every photo operation, no timer marker ----
+const slowShrink = (page, ms) => page.evaluate(([ms, png]) => { window.shrink = () => new Promise(r => setTimeout(() => r({ src: png, w: 1, h: 1 }), ms)); }, [ms, PNG]);
+for (const [what, act] of [
+  ['switching the floor', "switchFloor(D.floors[0] ? D.floors[0].fid : 'f9')"],
+  ['switching the stage', "switchStage('suggested')"],
+  ['Undo', "travel(past, future)"],
+]) {
+  test(`${what} is refused while a picture is being shrunk and added, and the picture lands on the place it was asked for`, async ({ page }) => {
+    await page.goto('/index.html'); await otherPlan(page);
+    await page.evaluate(() => { addFloor(false); change(() => { D.info.client = 'edit'; }); });
+    await aFile(page); await slowShrink(page, 700);
+    const target = await page.evaluate(() => [D.fid, D.stage || 'before']);
+    await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
+    expect(await page.evaluate(() => photoBusy), 'the lock is taken before the picture is shrunk').toBe(true);
+    await page.evaluate(a => { new Function(a)(); }, act.includes('switchFloor') ? 'switchFloor(D.floors[0].fid)' : act);
+    await expect(page.locator('#toast')).toContainText('One moment');
+    expect(await page.evaluate(() => [D.fid, D.stage || 'before'])).toEqual(target);
+    await page.evaluate(() => window.__p);
+    const row = await page.evaluate(async () => (await store('readonly', s => s.getAll()))[0]);
+    expect([row.floor, row.stage]).toEqual(target);
+    expect(await page.evaluate(() => D.info.client)).toBe('edit'); // Undo did not run
+  });
+}
+
+test('while removing a floor is pending, switching floors is refused, and the floor shown afterwards is the one noted before', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { addFloor(false); });
+  const lower = await page.evaluate(() => D.floors[0].fid), upper = await page.evaluate(() => D.fid);
+  await slowApply(page, 700);
+  await page.evaluate(() => { window.__r = removeFloor(); });
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  await page.evaluate(l => switchFloor(l), lower);
+  await expect(page.locator('#toast')).toContainText('One moment');
+  expect(await page.evaluate(() => D.fid)).toBe(upper);
+  await page.evaluate(() => window.__r);
+  expect(await page.evaluate(() => [D.fid, D.floors.length])).toEqual([lower, 0]);
+});
+
+test('a slow photo write gets a plain "still saving" notice only: no out-of-step marker, downloads stay possible, the lock is released at the end', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); await aFile(page);
+  await page.evaluate(() => { window.__busyMs = 250; });
+  await slowApply(page, 900);
+  await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
+  await expect(page.locator('#toast')).toContainText('Still saving');
+  expect(await page.evaluate(() => [photosBlocked, photoBusy])).toEqual([false, true]);
+  await page.evaluate(() => window.__p);
+  expect(await page.evaluate(() => [photosBlocked, photoBusy, localStorage.getItem('vastudraw.photowarn')])).toEqual([false, false, null]);
+  await page.evaluate(() => go(9));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]);
+  expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.length).toBe(1);
+});
+
+test('text typed while the photos are being changed is kept and put in afterwards, not dropped', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); await aFile(page); await slowShrink(page, 800);
+  await page.evaluate(() => go(0));
+  await page.evaluate(() => { window.__p = addPhoto('w1', window.__file); });
+  await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
+  await page.locator('#side input[data-info="client"]').fill('Typed Meanwhile');
+  await expect(page.locator('#toast')).toContainText('kept');
+  await page.evaluate(() => window.__p);
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Typed Meanwhile');
+});
+
+test('a warning set because the drawing could not be saved goes away after a later good save', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9)); await failSave(page);
+  await page.locator('#side input[data-open]').setInputFiles(newFile());
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  await fixSave(page);
+  await page.evaluate(() => change(() => { D.info.client = 'fine'; }));
+  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(false);
+  await expect(page.locator('#photoWarn')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('vastudraw.photowarn'))).toBeNull();
+});
+
+test('a refused delete says nothing about doors, and a refused "re-confirm" keeps the centre note', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  await page.evaluate(() => { sel = { t: 'wall', id: D.openings.find(o => o.type === 'door').wall }; centreNotice = { plan: JSON.stringify(D.plan), d: 5 }; D.confirmed = false; photoBusy = true; });
+  const n = await page.evaluate(() => P().walls.length);
+  await page.evaluate(() => editDelete());
+  await expect(page.locator('#toast')).toContainText('One moment');
+  await expect(page.locator('#toast')).not.toContainText('Wall deleted');
+  expect(await page.evaluate(() => P().walls.length)).toBe(n);
+  await page.evaluate(() => { showCentreNote(); });
+  await page.locator('#centreNote button[data-cn="confirm"]').click();
+  expect(await page.evaluate(() => !!centreNotice)).toBe(true);
+  await page.evaluate(() => { photoBusy = false; });
+});
+
+test('a door or window of exactly 100 feet opens; one over 100, or 0, is refused with words that match', async ({ page }) => {
+  await page.goto('/index.html'); page.on('dialog', d => d.accept()); await page.evaluate(() => go(9));
+  const mk = f => { const d = goldenDrawing(); f(d); return d; };
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(mk(d => { d.openings[0].width = 100; d.info.client = 'Hundred'; }), []));
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Hundred');
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(mk(d => { d.openings[0].width = 100.5; }), []));
+  await expect(page.locator('#toast')).toContainText('more than 0 and at most 100 feet');
+  expect(await page.evaluate(() => D.info.client)).toBe('Hundred');
+});
+
+test('the photos are untrusted until the first read has finished (the database open is held back for a moment)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const o = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...a) {
+      const req = o.apply(this, a);
+      if (a[0] === 'vastudraw') { let h; Object.defineProperty(req, 'onsuccess', { set(f) { h = f; }, get() { return h; } }); req.addEventListener('success', e => setTimeout(() => h && h.call(req, e), 1200)); }
+      return req;
+    };
+  });
+  await page.goto('/index.html');
+  expect(await page.evaluate(() => [photosTrusted, photoReads, Sync.photosSafe()])).toEqual([false, 0, false]);
+  await expect.poll(() => page.evaluate(() => photosTrusted), { timeout: 8000 }).toBe(true);
+});
+
+test('if the out-of-step marker cannot be cleared on the device, the user is told', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'vastudraw-meta') throw new DOMException('no', 'UnknownError'); return o.apply(this, a); }; });
+  await page.evaluate(() => { clearOutOfStep(); });
+  await expect(page.locator('#toast')).toContainText('could not be cleared');
 });

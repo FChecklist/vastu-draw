@@ -10,6 +10,7 @@ let unlocked = false;
 const locked = () => (D.stage || "before") === "before" && !!(D.other || {}).suggested && !unlocked;
 
 function switchStage(name) {
+  if (photoBusy) return toast(BUSY_MSG);
   const now = D.stage || "before";
   if (name === now) return;
   const copy = v => JSON.parse(JSON.stringify(v));
