@@ -1,34 +1,47 @@
-# Compares the live site's version.json with the VERSION file in this repo.
-# Why: after a deploy, the live number must match the tag. Read-only: it only reads the public file.
-# Run: python check_live.py   (needs internet). Exit 1 if they differ or the site cannot be read.
-import json, sys, urllib.request
-LIVE = "https://vastu-draw.pages.dev/version.json"
-local = open("VERSION", encoding="utf-8").read().strip()
-try:
-    req = urllib.request.Request(LIVE, headers={"User-Agent": "vastu-draw-release-check/1.0"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        live = json.loads(r.read().decode("utf-8"))["app"]
-except Exception as e:
-    print(f"FAIL: could not read {LIVE}: {e}")
-    sys.exit(1)
-if live != local:
-    print(f"FAIL: live {live} differs from repo VERSION {local}")
-    sys.exit(1)
-print(f"OK live {live} matches VERSION {local}")
-# 1.1.0: the files the app cannot work without must be live too, with the right size (1.0.8 lacked models/ and answered 404).
-import os
-required = {k: v for k, v in json.load(open("deploy-required.json", encoding="utf-8")).items() if not k.startswith("_")}
-base = LIVE.rsplit("/", 1)[0]
+# Checks the live site against this repo. Read-only: it only reads public files. Run by hand after a deploy (CI cannot see what was uploaded).
+# Run: python check_live.py   (needs internet). Exit 1 if anything is wrong. Every check runs; none stops the others.
+#   1. the live /version.json number equals the VERSION file;
+#   2. every file in deploy-required.json (text reader models, ONNX and PDF engines) is live, with the recorded size and SHA-256, and is not an HTML page;
+#   3. internal paths (/docs/, /e2e/, /package.json, /playwright.config.js, /sync-relay/, /r/) are NOT served as app content (they must answer 404).
+import hashlib, json, sys, urllib.error, urllib.request
+
+BASE = "https://vastu-draw.pages.dev"
+HEAD = {"User-Agent": "vastu-draw-release-check/1.0"}
 bad = []
-for path, size in required.items():
+
+def fetch(path):
+    """(status, content-type, bytes); a 4xx/5xx answer is returned, not raised"""
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"{base}/{path}", headers={"User-Agent": "vastu-draw-release-check/1.0"}), timeout=60) as r:
-            n = len(r.read())
-            if r.status != 200 or n != size or "text/html" in (r.headers.get("content-type") or ""):
-                bad.append(f"{path}: status {r.status}, {n} bytes, {r.headers.get('content-type')}")
+        with urllib.request.urlopen(urllib.request.Request(f"{BASE}/{path}", headers=HEAD), timeout=60) as r:
+            return r.status, r.headers.get("content-type") or "", r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("content-type") or "", b""
     except Exception as e:
-        bad.append(f"{path}: {e}")
+        return None, str(e), b""
+
+local = open("VERSION", encoding="utf-8").read().strip()
+status, ctype, body = fetch("version.json")
+try:
+    live = json.loads(body.decode("utf-8"))["app"]
+    if live != local:
+        bad.append(f"live version {live} differs from repo VERSION {local}")
+except Exception:
+    bad.append(f"could not read /version.json (status {status})")
+
+required = {k: v for k, v in json.load(open("deploy-required.json", encoding="utf-8")).items() if not k.startswith("_")}
+for path, want in required.items():
+    status, ctype, body = fetch(path)
+    if status != 200 or "text/html" in ctype:
+        bad.append(f"{path}: status {status}, {ctype}")
+    elif len(body) != want["size"] or hashlib.sha256(body).hexdigest() != want["sha256"]:
+        bad.append(f"{path}: {len(body)} bytes, not the recorded size or content")
+
+for path in ["docs/", "e2e/", "package.json", "playwright.config.js", "sync-relay/", "r/", ".github/", "project/"]:
+    status, ctype, body = fetch(path)
+    if status != 404:
+        bad.append(f"/{path} answered {status}; internal paths must answer 404")
+
 if bad:
-    print("FAIL: required files not live as expected: " + "; ".join(bad))
+    print("FAIL: " + "; ".join(bad))
     sys.exit(1)
-print(f"OK all {len(required)} required files are live with the right size")
+print(f"OK live {local}: version matches, all {len(required)} required files have the recorded size and content, internal paths answer 404")

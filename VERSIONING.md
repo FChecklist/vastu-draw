@@ -14,7 +14,7 @@
 |---|---|
 | app | The web app |
 | drawFormat | Shape of the .draw file. Old files must always open |
-| rules | The Vastu expert's rule sheet. Every report prints it |
+| rules | The Vastu expert's rule sheet. Every report prints it. NOT in version.json yet (the file has app, drawFormat and database only); add it there when the rule sheet gets a number |
 | database | Number of the last database change |
 
 ## Every release

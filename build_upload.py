@@ -19,7 +19,7 @@
 # Why: live 1.0.8 had no models/ folder (404), so the text reader could not start. Most likely (unproven) the 1.0.x upload
 # folder was built by hand without models/. Upload dist-upload/ and nothing else. This script cannot see what is uploaded
 # afterwards: after the deploy, run `python check_live.py` (by hand) to check the live site.
-import fnmatch, json, os, re, shutil, subprocess, sys
+import fnmatch, hashlib, json, os, re, shutil, subprocess, sys
 
 OUT = "dist-upload"
 DENY_PREFIXES = ["e2e/", "docs/", "project/", "sync-relay/", ".github/", "node_modules/", "functions/", "dist-upload/", "release/"]
@@ -62,7 +62,15 @@ def deploy_set():
     return [f for f in tracked() if not is_ignored(f, pats)]
 
 def required():
+    """path -> {"size": bytes, "sha256": hex}"""
     return {k: v for k, v in json.load(open("deploy-required.json", encoding="utf-8")).items() if not k.startswith("_")}
+
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 def changed_files():
     """paths git reports as edited (staged or not), or new and untracked (git-ignored files are not reported)"""
@@ -118,12 +126,14 @@ def missing_references(folder):
 
 def verify(folder):
     bad = []
-    for path, size in required().items():
-        full = os.path.join(folder, path)
+    for path, want in required().items():
+        full, size = os.path.join(folder, path), want["size"]
         if not os.path.isfile(full):
             bad.append(f"{path}: not in the folder")
         elif os.path.getsize(full) != size:
             bad.append(f"{path}: {os.path.getsize(full)} bytes, expected {size}")
+        elif sha256_of(full) != want["sha256"]:
+            bad.append(f"{path}: the content is not the recorded one (SHA-256 differs)")
     for top, names in ALLOW_SUB.items():
         for name in names:
             if not os.path.isfile(os.path.join(folder, top, name)):
@@ -168,5 +178,7 @@ if __name__ == "__main__":
         print(f"HEAD is the tag {tag}" if tag else "WARNING: HEAD is not a tagged release. Deploy only a committed, tagged version (VERSIONING.md): check out the tag and build again.")
         print(f"built {folder} with {n} files")
     bad = verify(folder)
+    if bad and "--verify-only" not in sys.argv and os.path.isdir(folder) and os.path.exists(mark_of(folder)):
+        shutil.rmtree(folder)  # a folder that failed its own check must not be left lying around to be uploaded
     print(f"OK {folder} has all {len(required())} required files with the right size and nothing that must stay home" if not bad else "FAIL: " + "; ".join(bad))
     sys.exit(1 if bad else 0)

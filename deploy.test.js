@@ -11,9 +11,11 @@ const ignored = p => patterns.some(g => g.endsWith('/') ? p.startsWith(g) : glob
 
 test('the files the app needs (text reader models, ONNX and PDF engines) are present with the recorded size', () => {
   assert.ok(required.length >= 8);
-  for (const [file, size] of required) {
+  for (const [file, want] of required) {
+    const size = want.size;
     assert.ok(fs.existsSync(path.join(__dirname, file)), file + ' is missing');
     assert.equal(fs.statSync(path.join(__dirname, file)).size, size, file + ' has a different size than deploy-required.json');
+    assert.equal(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex'), want.sha256, file + ' has different content than deploy-required.json');
     assert.ok(size < 25 * 1024 * 1024, file + ' is over the Pages 25 MiB limit');
   }
 });
@@ -39,7 +41,7 @@ test('build_upload.py builds an upload folder that has every required file and n
   const dir = tmp('a'); clean(dir);
   const r = py(['--allow-dirty', dir]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  for (const [file, size] of required) assert.equal(fs.statSync(path.join(dir, file)).size, size, file);
+  for (const [file, want] of required) assert.equal(fs.statSync(path.join(dir, file)).size, want.size, file);
   const files = walk(dir);
   for (const bad of ['e2e/', 'docs/', '.github/', 'project/', 'sync-relay/', 'node_modules/'])
     assert.equal(files.some(f => f.startsWith(bad)), false, bad + ' is in the upload folder');
@@ -110,7 +112,7 @@ test('a build is refused when git reports an edit (staged or not) or a new file 
     spawnSync('git', ['checkout', '--', '.assetsignore'], { cwd: wt });
     for (const f of ['deploy-required.json', 'build_upload.py']) { fs.appendFileSync(path.join(wt, f), ' '); r = run(out); assert.equal(r.status, 1, f); assert.match(r.stdout + r.stderr, new RegExp(f.replace('.', '\\.'))); spawnSync('git', ['checkout', '--', f], { cwd: wt }); }
     fs.writeFileSync(path.join(wt, 'e2e', 'scratch.spec.js'), 'x'); // a new file in a folder that is never served is not a reason to refuse
-    r = run(out); assert.doesNotMatch(r.stdout + r.stderr, /scratch\.spec/);
+    r = run(out); assert.equal(r.status, 0, r.stdout + r.stderr); assert.doesNotMatch(r.stdout + r.stderr, /scratch\.spec/);
   } finally { spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: __dirname }); clean(wt); clean(out); }
 });
 test('every name in the allowed top-level list is kept by .assetsignore, and a built folder missing an app file, or a file the pages point to, fails', () => {
@@ -154,5 +156,11 @@ test('matching is case-sensitive (the same on Windows and Linux), and README.md 
   assert.equal(t.stdout.trim(), 'False True False True');
   const dir = tmp('k'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
   assert.equal(fs.existsSync(path.join(dir, 'README.md')), false); assert.equal(fs.existsSync(path.join(dir, 'CHANGELOG.md')), false);
+  clean(dir);
+});
+test('a model with the right size but other content is refused (SHA-256), and a folder that fails its own check is removed after a build', () => {
+  const dir = tmp('l'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  const f = path.join(dir, 'models', 'dict.json'), b = fs.readFileSync(f); b[5] = b[5] ^ 1; fs.writeFileSync(f, b); // same size, one bit different
+  const r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /dict\.json: the content is not the recorded one/);
   clean(dir);
 });

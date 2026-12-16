@@ -37,10 +37,24 @@ function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeou
 let readOnly=false,pendingForeign=false;
 const RO_MSG="This drawing was changed in another window. Reload to continue.";
 const roBlock=()=>{if(readOnly){toast(RO_MSG);return true}return false};
-/* every browser tab has its own id (kept in sessionStorage, which survives a reload of the same tab). Each save notes which tab wrote it, so a change made by this tab's
-   earlier page (a reload) is never mistaken for another window's. Limit: a duplicated browser tab starts with a copy of this id and is not told apart. */
-const TAB=(()=>{try{let t=sessionStorage.getItem("vastudraw.tab");if(!t){t=Math.random().toString(36).slice(2);sessionStorage.setItem("vastudraw.tab",t)}return t}catch{return Math.random().toString(36).slice(2)}})();
-function save(){if(readOnly)return false;try{localStorage.setItem(KEY+".by",TAB);localStorage.setItem(KEY,JSON.stringify(D));return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
+/* Who wrote the saved drawing: every page load has its own nonce, kept in memory only (so a duplicated browser tab, which copies sessionStorage, still gets a different one).
+   A change made by THIS page is never "another window". One exception: right after a RELOAD of this tab, the page before the reload may still write (on its way out); the
+   new page remembers the old page's nonce from sessionStorage and, only for a reload and only for 3 seconds, does not count that as another window. */
+const NONCE=Math.random().toString(36).slice(2)+Date.now().toString(36);
+const BOOT_AT=Date.now();
+let prevNonce=null;try{prevNonce=sessionStorage.getItem("vastudraw.page");sessionStorage.setItem("vastudraw.page",NONCE)}catch{}
+let navType="";try{navType=(performance.getEntriesByType("navigation")[0]||{}).type||""}catch{}
+function isOwnWrite(){let by=null;try{by=localStorage.getItem(KEY+".by")}catch{return false}
+ return by===NONCE||(navType==="reload"&&by!==null&&by===prevNonce&&Date.now()-BOOT_AT<3000)}
+/* A saved drawing that cannot be used is kept as it is: nothing is written over it until the user really changes something, and then a copy of it is kept first. */
+let damagedBlob=null,pristineText=null;
+function save(){if(readOnly||pendingForeign)return false;
+ try{
+  if(damagedBlob!==null){if(JSON.stringify(D)===pristineText)return true;/* nothing really changed: leave the saved copy alone */
+   try{localStorage.setItem(KEY+".damaged-backup",damagedBlob)}catch{toast("A copy of the damaged saved drawing could not be kept, so nothing was saved. Free some space in the browser or download your drawing.");return false}
+   damagedBlob=null}
+  localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,JSON.stringify(D));return true}
+ catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves
@@ -138,7 +152,7 @@ const photoStore={
   const run=async()=>{
    if(readOnly)throw guardErr(RO_MSG);
    if(photosBlocked&&!recover)throw guardErr(OUT_OF_STEP);
-   if(!photosTrusted){try{await photoStore.refreshNow()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}}
+   try{await photoStore.refreshNow()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}/* always the list as it is NOW (another window may have changed it) */
    const ops=typeof opsOrFn==="function"?opsOrFn():opsOrFn;/* worked out here, after the re-read and inside the queue, from the list as it is now */
    const d=await db,next=photos.slice();
    for(const o of ops){
@@ -149,7 +163,7 @@ const photoStore={
    await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
     t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
     try{const s=t.objectStore("photos");for(const o of ops){if(o.op==="clear")s.clear();else if(o.op==="put")s.put(o.row);else s.delete(o.id)}}catch(e){try{t.abort()}catch{}no(e)}});
-   photos=next};/* only now, after the transaction completed */
+   photos=next;try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}/* tell the other windows (IndexedDB sends no event of its own) */};/* memory changes only now, after the transaction completed */
   const p=photoStore.queue.then(run,run);photoStore.queue=p.catch(()=>{});return p}};
 let loadPhotos=async()=>{try{await photoStore.refresh()}catch{toast("The stored photos could not be read. They are not changed; reload the page.")}};
 const replaceOps=list=>[{op:"clear"},...list.map(row=>({op:"put",row}))];
@@ -434,7 +448,7 @@ function fit(){
  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
 /* the tool bar can change the board's height, so draw first and then fit */
 function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
-const setNorth=v=>{D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360;document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});save();draw()};
+const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360;document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});save();draw()};
 
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button");if(!t)return;const d=t.dataset,it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
@@ -471,6 +485,7 @@ document.addEventListener("click",async e=>{
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d&&photosBlocked)toast(DOWNLOAD_REFUSED);
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
+ else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;
   /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
@@ -587,13 +602,15 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing this version can open (it may be damaged, or made by a newer version).")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
-const flush=()=>{if(readOnly)return;if(drag&&press?.moved&&!dragStale()){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
+const flush=()=>{if(readOnly||pendingForeign)return;if(drag&&press?.moved&&!dragStale()){if(damagedBlob===null){try{localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,drag.before)}catch{}}}else save()};
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
 function loadDrawing(data){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
-try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2){if(planOk(x.plan)&&Array.isArray(x.openings)&&Array.isArray(x.items))D=normalize(x);else toast("The saved drawing is damaged, so it was not opened. A new drawing is shown; your saved copy has not been touched.")}}}catch{toast("The saved drawing could not be opened")}
+try{const s=localStorage.getItem(KEY);if(s){let x=null;try{x=JSON.parse(s)}catch{}
+ if(x&&x.v===2&&planOk(x.plan)&&Array.isArray(x.openings)&&Array.isArray(x.items))D=normalize(x);
+ else{damagedBlob=s;pristineText=JSON.stringify(D);toast(x&&x.v!==2&&x.v!==undefined?"The saved drawing was made by a version this page does not understand, so it was not opened. A new drawing is shown; the saved copy is kept and is not overwritten until you change something (and then a copy of it is kept first).":"The saved drawing is damaged, so it was not opened. A new drawing is shown; the saved copy is kept and is not overwritten until you change something (and then a copy of it is kept first).")}}}catch{toast("The saved drawing could not be opened")}
 go(0);
 showPhotoWarn();/* if photos were left out of step last time, say so now */
 metaGet().then(on=>{if(on&&!photosBlocked){photosBlocked=true;showPhotoWarn()}});

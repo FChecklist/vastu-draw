@@ -62,6 +62,7 @@ const Sync = (() => {
   const busy = () => held || press || drag || pinch || photoBusy;
   async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
   function apply(wire) {
+    if (readOnly || photoBusy) return; /* this window must not replace its drawing now (dormant: sync is off) */
     const chosen = sel;
     applying = true;
     D = fromWire(wire); forgetDrag(); past = []; future = [];

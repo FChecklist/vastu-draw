@@ -1689,10 +1689,93 @@ test('the refresh of the stored photos waits behind photo writes that were asked
   expect(order).toEqual(['write', 'refresh']);
 });
 
-test('a change written by this same tab (for example by the page before a reload) does not make the window read-only; one from another tab does', async ({ page }) => {
+test('a save by this very page, or by the page before a reload of this tab, is not "another window"; one from a duplicated tab or another tab is', async ({ page }) => {
   await loadGolden(page);
-  const text = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'earlier page of this tab'; const t = JSON.stringify(d); localStorage.setItem(KEY + '.by', TAB); localStorage.setItem(KEY, t); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: t })); return t; });
-  expect(await page.evaluate(() => readOnly)).toBe(false);
-  await page.evaluate(t => { localStorage.setItem(KEY + '.by', 'another-tab'); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: t })); }, text);
+  const ev = (by, text) => page.evaluate(([by, text]) => { localStorage.setItem(KEY + '.by', by); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: text })); }, [by, text]);
+  const text = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'x'; return JSON.stringify(d); });
+  await ev(await page.evaluate(() => NONCE), text);
+  expect(await page.evaluate(() => readOnly), 'this page itself').toBe(false);
+  // a reload of this tab: the page before it (its nonce is in prevNonce) may still write for a moment
+  await page.reload();
+  const prev = await page.evaluate(() => prevNonce);
+  expect(prev).toBeTruthy();
+  await ev(prev, text);
+  expect(await page.evaluate(() => readOnly), 'the page before a reload, within 3 s').toBe(false);
+  // a duplicated tab: it starts with a copy of this tab's sessionStorage, but the load is a plain navigation, so the other copy is "another window"
+  await page.evaluate(() => sessionStorage.setItem('vastudraw.page', 'ORIGINAL-TAB-PAGE'));
+  await page.goto('/index.html');
+  expect(await page.evaluate(() => [prevNonce, navType])).toEqual(['ORIGINAL-TAB-PAGE', 'navigate']);
+  await ev('ORIGINAL-TAB-PAGE', text);
+  expect(await page.evaluate(() => readOnly), 'a duplicated tab').toBe(true);
+});
+
+// ---- twentieth audit of PR 52: pending foreign change, photos changed elsewhere, damaged saved drawing ----
+test('while a change from another window is pending (the window is busy), nothing is written: not by save, not on hide, not at the end of an operation', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { window.__t = busyOn(); });
+  await foreignSave(page);
+  expect(await page.evaluate(() => pendingForeign)).toBe(true);
+  await page.evaluate(() => { D.info.client = 'mine'; save(); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(await page.evaluate(() => window.__theirs));
+  await page.evaluate(() => busyOff(window.__t));
   expect(await page.evaluate(() => readOnly)).toBe(true);
+});
+
+test('photos changed in another window: this window sees them, and its own photo steps work from the list as it really is', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  const other = await page.context().newPage(); await other.goto('/index.html');
+  await other.evaluate(async png => { await photoStore.apply([{ op: 'put', row: { id: 'fromB', floor: 'f1', stage: 'before', at: 'w1', src: png } }]); }, PNG);
+  await expect.poll(() => page.evaluate(() => photos.map(p => p.id).join())).toBe('fromB'); // told by the other window
+  // even when this window was not told: it re-reads inside its own step
+  await page.evaluate(() => { photos = []; });
+  await aFile(page); await page.evaluate(() => addPhoto('w1', window.__file));
+  await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1);
+  expect(await dbIds(page)).not.toBe('fromB');
+  await other.close();
+});
+
+test('a download writes the photos as they are stored, not a stale list', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  await putPhotos(page, [{ id: 'real1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => { photos = []; go(9); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]);
+  expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.map(p => p.id)).toEqual(['real1']);
+});
+
+test('a damaged saved drawing stays as it is until the user really changes something, and then a copy is kept first (also after hiding the page and reloading)', async ({ page }) => {
+  await page.addInitScript(() => { if (sessionStorage.getItem('plantBad') && !sessionStorage.getItem('planted')) { sessionStorage.setItem('planted', '1'); localStorage.setItem('vastudraw.app', 'this is not json {'); } });
+  await page.goto('/index.html');
+  await page.evaluate(() => sessionStorage.setItem('plantBad', '1'));
+  await page.reload();
+  await expect(page.locator('#toast')).toContainText('damaged');
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); save(); });
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe('this is not json {');
+  await page.evaluate(() => sessionStorage.setItem('planted', ''));
+  await page.reload(); // still not written over after another load (the planting script is off now, so the value is the one that was kept)
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe('this is not json {');
+  await page.evaluate(() => change(() => { D.info.client = 'a real change'; }));
+  expect(await page.evaluate(() => localStorage.getItem(KEY + '.damaged-backup'))).toBe('this is not json {');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client)).toBe('a real change');
+});
+
+test('a saved drawing from a version this page does not understand is not opened, says so, and is kept', async ({ page }) => {
+  await page.addInitScript(() => { if (sessionStorage.getItem('plantNew')) localStorage.setItem('vastudraw.app', JSON.stringify({ v: 3, plan: {} })); });
+  await page.goto('/index.html');
+  await page.evaluate(() => sessionStorage.setItem('plantNew', '1'));
+  await page.reload();
+  await expect(page.locator('#toast')).toContainText('does not understand');
+  await page.evaluate(() => { save(); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).v)).toBe(3);
+});
+
+test('the north box and a plan taken from a picture respect read-only and the photo lock', async ({ page }) => {
+  await loadGolden(page); page.on('dialog', d => d.accept());
+  const north = await page.evaluate(() => D.north);
+  await page.evaluate(() => { window.__t = busyOn(); setNorth(200); });
+  await expect(page.locator('#toast')).toContainText('One moment');
+  await page.evaluate(() => busyOff(window.__t));
+  await foreignSave(page);
+  await page.evaluate(() => { document.querySelector('#toast').hidden = true; document.querySelector('#toast').textContent = ''; setNorth(200); });
+  await expect(page.locator('#toast')).toContainText('changed in another window');
+  expect(await page.evaluate(() => D.north)).toBe(north);
 });

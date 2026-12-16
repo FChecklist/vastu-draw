@@ -316,7 +316,7 @@
     const perFt = S.known || S.guess.perFt || S.plan.width / 70;
     const jpg = S.plan.toDataURL("image/jpeg", 0.6);
     const data = fresh();
-    data.info = D.info;
+    data.info = { ...D.info }; /* a copy: the open drawing's details are not touched unless the plan is really loaded */
     data.perFt = perFt;
     data.measured = !!(S.known || S.guess.cad);
     data.photo = { src: jpg, w: S.plan.width, h: S.plan.height };
@@ -324,10 +324,9 @@
     data.guides = { h: S.lines.h.map(l => [Math.round(l.at), l.a, l.b]), v: S.lines.v.map(l => [Math.round(l.at), l.a, l.b]) };
     data.printed = S.sizes.map(s => ({ x: s.x, y: s.y, a: s.a, b: s.b }));
     data.plan.names = S.rooms.map(r => ({ x: r.x, y: r.y, name: r.name }));
-    const floor = S.found.floor.toUpperCase();
-    if (!D.floors.length && /GROUND/.test(floor)) data.info.floor = "Ground";
-    else if (!D.floors.length && /FIRST|UPPER/.test(floor)) data.info.floor = "1st";
+    const floor = S.found.floor.toUpperCase(), floorName = !D.floors.length && /GROUND/.test(floor) ? "Ground" : !D.floors.length && /FIRST|UPPER/.test(floor) ? "1st" : null;
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
+    if (floorName) data.info.floor = floorName; /* set on the copy, which only becomes the open drawing if loadDrawing accepts it */
     close();
     loadDrawing(data);
   }

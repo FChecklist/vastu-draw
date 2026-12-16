@@ -1,11 +1,35 @@
 {
-  "_note": "Files the app cannot work without once deployed (text reader models, the ONNX and PDF engines). Sizes are in bytes. build_upload.py (before a deploy, and in CI) and check_live.py (after a deploy, by hand) use this list. When a model file is replaced on purpose, change its size here in the same commit.",
-  "models/det.onnx": 4826518,
-  "models/rec.onnx": 7848423,
-  "models/dict.json": 2726,
-  "vendor/ort-wasm-simd-threaded.wasm": 11905541,
-  "vendor/ort-wasm-simd-threaded.mjs": 20321,
-  "vendor/ort.wasm.min.js": 49926,
-  "vendor/pdf.min.mjs": 398237,
-  "vendor/pdf.worker.min.mjs": 1417586
+  "_note": "Files the app cannot work without (text reader models, ONNX and PDF engines): size in bytes and SHA-256. build_upload.py (before a deploy, and in CI) and check_live.py (after a deploy, by hand) use this list. When a file is replaced on purpose, change its size and hash here in the same commit (python -c \"import hashlib;print(hashlib.sha256(open('FILE','rb').read()).hexdigest())\").",
+  "models/det.onnx": {
+    "size": 4826518,
+    "sha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d"
+  },
+  "models/rec.onnx": {
+    "size": 7848423,
+    "sha256": "b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f"
+  },
+  "models/dict.json": {
+    "size": 2726,
+    "sha256": "a981c85a58da77df3ac590a516a489a9e77bdb0d10428f8c008295b8b6f40f28"
+  },
+  "vendor/ort-wasm-simd-threaded.wasm": {
+    "size": 11905541,
+    "sha256": "45eaee27761ad883742a8d4b8fce1538d60ce43b51adf1726fafccc59b8c1a15"
+  },
+  "vendor/ort-wasm-simd-threaded.mjs": {
+    "size": 20321,
+    "sha256": "90a557d15c02bac4504d95b67f431d8594635ed2a0a62a7f2cd83d090ff91d3e"
+  },
+  "vendor/ort.wasm.min.js": {
+    "size": 49926,
+    "sha256": "c6bc9f8e1d0ecc3983a57910e6a30b2230a512bcd2e0207cd64306459c3de7b4"
+  },
+  "vendor/pdf.min.mjs": {
+    "size": 398237,
+    "sha256": "44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72"
+  },
+  "vendor/pdf.worker.min.mjs": {
+    "size": 1417586,
+    "sha256": "bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d"
+  }
 }
