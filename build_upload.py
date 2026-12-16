@@ -3,7 +3,7 @@
 #   python build_upload.py                  builds dist-upload/ from the files git tracks, minus what .assetsignore lists, then checks it
 #   python build_upload.py --verify-only F  checks any folder F (for example the one about to be uploaded) without building
 #   python build_upload.py --list           prints the paths of the deploy set
-#   python build_upload.py --allow-dirty    (tests only) do not insist that the copied files equal the committed ones
+#   python build_upload.py --allow-dirty    (tests only: refused unless the environment variable VDRW_TEST=1 is set)
 # The check, on the folder itself (it REFUSES a bad folder; it does not filter anything):
 #   - every file in deploy-required.json (text reader models, ONNX and PDF engines) is there with exactly the recorded size;
 #   - no file in the folder is 25 MiB or more (the Pages limit);
@@ -31,6 +31,9 @@ ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "4
                    "ocr.js", "phone.js", "photos.js", "pictures.js", "reader.js", "sync.js", "views.js",
                    "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]
+# the files allowed INSIDE those two folders, by name; any other file there (a note, a backup, an old model) is refused
+ALLOW_SUB = {"models": ["det.onnx", "rec.onnx", "dict.json"],
+             "vendor": ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs", "ort.wasm.min.js", "pdf.min.mjs", "pdf.worker.min.mjs", "LICENSES.txt", "LICENSE-pdfjs.txt"]}
 LIMIT = 25 * 1024 * 1024
 
 def ignored_patterns():
@@ -51,7 +54,7 @@ def denied(rel):  # True when a path is one that must never be in the folder (us
             or any(fnmatch.fnmatchcase(base, g) or fnmatch.fnmatchcase(rel, g) for g in DENY_GLOBS))
 
 def tracked():
-    out = subprocess.run(["git", "ls-files", "-s"], capture_output=True, text=True, check=True).stdout.split("\n")
+    out = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files", "-s"], capture_output=True, text=True, check=True).stdout.split("\n")
     return {line.split("\t", 1)[1]: line.split()[1] for line in out if "\t" in line}  # path -> committed blob id
 
 def deploy_set():
@@ -63,7 +66,7 @@ def required():
 
 def changed_files():
     """paths git reports as edited (staged or not), or new and untracked (git-ignored files are not reported)"""
-    out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True, check=True).stdout.split("\n")
+    out = subprocess.run(["git", "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True, check=True).stdout.split("\n")
     return {l[3:].split(" -> ")[-1].strip('"') for l in out if len(l) > 3}
 
 def mark_of(dst):  # kept NEXT TO the folder, never inside it, so it can never be uploaded
@@ -87,18 +90,29 @@ def build(dst, allow_dirty=False):
     return files
 
 def missing_references(folder):
-    """every local script, stylesheet, picture or page that a top-level .html file points to must be in the folder"""
+    """every local script, stylesheet, picture or page that a top-level .html file points to must be in the folder.
+    It reads src=, href= and srcset= (quoted or not, any letter case). It does NOT see CSS url(...), meta content=, files a script loads while
+    it runs (the models and the ONNX engine: those are checked through deploy-required.json), or links built in JavaScript."""
     bad = []
-    for page in sorted(n for n in os.listdir(folder) if n.endswith(".html")):
+    for page in sorted(n for n in os.listdir(folder) if n.lower().endswith(".html")):
         text = open(os.path.join(folder, page), encoding="utf-8").read()
-        for ref in sorted(set(re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', text))):
-            if re.match(r"^(https?:|mailto:|data:|javascript:|#)", ref):
+        refs = set()
+        for m in re.finditer(r'(?i)\b(src|href|srcset)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))', text):
+            value = next(g for g in m.groups()[1:] if g is not None)
+            if m.group(1).lower() == "srcset":  # "a.png 1x, b.png 2x": the first word of each part is a file
+                refs.update(part.strip().split()[0] for part in value.split(",") if part.strip())
+            else:
+                refs.add(value.strip())
+        for ref in sorted(refs):
+            if not ref or re.match(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//|#)", ref):  # any "scheme:" (https:, mailto:, tel:, data:, ...), "//host", or "#"
                 continue
             path = ref.split("#")[0].split("?")[0].lstrip("/")
-            if path == "":
+            if path in ("", "."):
                 path = "index.html"
-            ok = any(os.path.isfile(os.path.join(folder, c)) for c in ([path] if "." in os.path.basename(path) else [path + ".html", path + "/index.html"]))
-            if not ok:
+            as_dir = path.endswith("/")
+            path = path.rstrip("/")
+            cands = [path + "/index.html", path + ".html"] if as_dir or "." not in os.path.basename(path) else [path]
+            if not any(os.path.isfile(os.path.join(folder, c)) for c in cands):
                 bad.append(f"{page} points to {ref}, which is not in the folder")
     return bad
 
@@ -110,6 +124,10 @@ def verify(folder):
             bad.append(f"{path}: not in the folder")
         elif os.path.getsize(full) != size:
             bad.append(f"{path}: {os.path.getsize(full)} bytes, expected {size}")
+    for top, names in ALLOW_SUB.items():
+        for name in names:
+            if not os.path.isfile(os.path.join(folder, top, name)):
+                bad.append(f"{top}/{name}: a file that must be in the folder is missing")
     for name in ALLOW_TOP_FILES:
         if not os.path.isfile(os.path.join(folder, name)):
             bad.append(f"{name}: an app file that must be in the folder is missing")
@@ -125,6 +143,8 @@ def verify(folder):
                 bad.append(f"{rel}: must not be uploaded")
             elif "/" in rel and top not in ALLOW_TOP_DIRS:
                 bad.append(f"{rel}: folder '{top}' is not one the app serves")
+            elif "/" in rel and rel[len(top) + 1:] not in ALLOW_SUB[top]:
+                bad.append(f"{rel}: not an expected file in {top}/")
             elif "/" not in rel and not any(fnmatch.fnmatchcase(rel, g) for g in ALLOW_TOP_FILES):
                 bad.append(f"{rel}: not an expected top-level file")
     return bad
@@ -141,7 +161,11 @@ if __name__ == "__main__":
         folder = args[0]
     else:
         folder = args[0] if args else OUT
+        if "--allow-dirty" in sys.argv and os.environ.get("VDRW_TEST") != "1":
+            sys.exit("FAIL: --allow-dirty is for the automatic tests only (VDRW_TEST=1). Commit your changes and build again.")
         n = len(build(folder, allow_dirty="--allow-dirty" in sys.argv))
+        tag = subprocess.run(["git", "describe", "--exact-match", "--tags", "HEAD"], capture_output=True, text=True).stdout.strip()
+        print(f"HEAD is the tag {tag}" if tag else "WARNING: HEAD is not a tagged release. Deploy only a committed, tagged version (VERSIONING.md): check out the tag and build again.")
         print(f"built {folder} with {n} files")
     bad = verify(folder)
     print(f"OK {folder} has all {len(required())} required files with the right size and nothing that must stay home" if not bad else "FAIL: " + "; ".join(bad))

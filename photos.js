@@ -88,6 +88,7 @@ function setColour(key, name, hex) {
   change(() => { D.marks = { ...D.marks, [key]: m }; });
 }
 async function addPhoto(key, file) {
+  if (readOnly) return toast(RO_MSG);
   if (photoBusy) return toast(BUSY_MSG);
   const tok = busyOn(); /* taken before the picture is shrunk, so nothing else changes meanwhile */
   const target = { fid: D.fid, stage: D.stage || "before" }; /* the place it was asked for, noted now */

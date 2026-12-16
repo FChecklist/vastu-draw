@@ -10,6 +10,7 @@ let unlocked = false;
 const locked = () => (D.stage || "before") === "before" && !!(D.other || {}).suggested && !unlocked;
 
 function switchStage(name) {
+  if (readOnly) return toast(RO_MSG);
   if (photoBusy) return toast(BUSY_MSG);
   if (dragging()) return toast("Finish the move you are making first.");
   const now = D.stage || "before";

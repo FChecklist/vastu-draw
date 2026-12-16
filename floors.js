@@ -25,6 +25,7 @@ function openFloor(f) {
   D.info.floor = f.floor;
 }
 function switchFloor(fid) {
+  if (readOnly) return toast(RO_MSG);
   if (photoBusy) return toast("One moment: the photos are being changed.");
   if (typeof dragging === "function" && dragging()) return toast("Finish the move you are making first.");
   const next = D.floors.find(f => f.fid === fid);
@@ -34,6 +35,7 @@ function switchFloor(fid) {
   past = []; future = []; showPhoto = true; save(); go(stepNo);
 }
 function addFloor(copy) {
+  if (readOnly) return toast(RO_MSG);
   if (photoBusy) return toast("One moment: the photos are being changed.");
   if (dragging()) return toast("Finish the move you are making first.");
   const used = new Set(allFloors().map(f => f.floor));
@@ -49,6 +51,8 @@ function addFloor(copy) {
   toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
+  if (readOnly) return toast(RO_MSG);
+  if (dragging()) return toast("Finish the move you are making first.");
   if (photoBusy) return toast(BUSY_MSG);
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
   const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */

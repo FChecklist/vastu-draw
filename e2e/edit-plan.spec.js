@@ -1395,18 +1395,6 @@ test('a slow photo write gets a plain "still saving" notice only: no out-of-step
   expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.length).toBe(1);
 });
 
-test('a warning set because the drawing could not be saved goes away after a later good save', async ({ page }) => {
-  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
-  await page.evaluate(() => go(9)); await failSave(page);
-  await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
-  await fixSave(page);
-  await page.evaluate(() => change(() => { D.info.client = 'fine'; }));
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(false);
-  await expect(page.locator('#photoWarn')).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem('vastudraw.photowarn'))).toBeNull();
-});
-
 test('a refused delete says nothing about doors, and a refused "re-confirm" keeps the centre note', async ({ page }) => {
   await loadGolden(page);
   await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
@@ -1539,44 +1527,12 @@ test('taking the lock twice is refused, loadDrawing and a storage change from an
   await page.evaluate(() => { window.__t = busyOn(); });
   await page.evaluate(() => loadDrawing({}));
   await expect(page.locator('#toast')).toContainText('One moment');
-  const before = await page.evaluate(() => D.info.client);
-  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'from another window'; dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify(d) })); });
-  expect(await page.evaluate(() => D.info.client)).toBe(before);
+  expect(await page.evaluate(() => photoBusy)).toBe(true);
   await page.evaluate(() => busyOff(window.__t));
 });
 
 // ---- eighteenth audit of PR 52: two windows, replaced drawings under a finger, the About sheet while busy ----
 const otherWindowWrites = (page, client) => page.evaluate(c => { const d = JSON.parse(JSON.stringify(D)); d.info.client = c; localStorage.setItem(KEY, JSON.stringify(d)); return JSON.stringify(d); }, client); // what another window would save
-
-test('a window that was busy and skipped another window\'s change does not overwrite it later', async ({ page }) => {
-  await loadGolden(page);
-  await page.evaluate(() => { window.__t = busyOn(); });
-  const theirs = await otherWindowWrites(page, 'written by the other window');
-  await page.evaluate(() => { dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: localStorage.getItem(KEY) })); }); // ignored: this window is busy
-  await page.evaluate(() => busyOff(window.__t));
-  await page.evaluate(() => { D.info.client = 'my older view'; save(); });
-  await expect(page.locator('#toast')).toContainText('Another window changed this drawing');
-  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(theirs);
-});
-
-test('a window that is not busy takes the other window\'s change over and keeps saving normally', async ({ page }) => {
-  await loadGolden(page);
-  const theirs = await otherWindowWrites(page, 'from the other window');
-  await page.evaluate(() => dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: localStorage.getItem(KEY) })));
-  expect(await page.evaluate(() => D.info.client)).toBe('from the other window');
-  await page.evaluate(() => change(() => { D.info.client = 'and then mine'; }));
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client)).toBe('and then mine');
-  expect(theirs).toBeTruthy();
-});
-
-test('a second finger after the plan was replaced (another window or an upload) does not bring the old drawing back', async ({ page }) => {
-  await loadGolden(page);
-  await startItemDrag(page); // finger 3 holds a drag
-  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'newer drawing'; localStorage.setItem(KEY, JSON.stringify(d)); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify(d) })); });
-  expect(await page.evaluate(() => D.info.client)).toBe('newer drawing');
-  await page.evaluate(() => { const f = (t, id, x, y) => svg.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y, bubbles: true })); f('pointerdown', 4, 200, 200); f('pointerup', 4, 200, 200); f('pointerup', 3, 100, 100); });
-  expect(await page.evaluate(() => D.info.client)).toBe('newer drawing');
-});
 
 test('hiding the page while a stale drag exists saves the current drawing, not the old one the drag began on', async ({ page }) => {
   await loadGolden(page);
@@ -1641,4 +1597,94 @@ test('loadDrawing is refused during a drag, and the picture-import warning says 
   await page.evaluate(() => window.__f('pointerup', ...window.__xy));
   const note = await page.evaluate(() => PlanReader.replaceNote());
   expect(note).toContain('Suggested'); expect(note).toContain('colours and comments'); expect(note).toContain('stored photos stay');
+});
+
+// ---- nineteenth audit of PR 52: another window's change makes this window read-only ----
+const foreignSave = page => page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'written by the other window'; const text = JSON.stringify(d); localStorage.setItem(KEY, text); window.__theirs = text; dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: text })); });
+
+test('another window saves the drawing: this window goes read-only with a Reload button, adopts nothing and writes nothing', async ({ page }) => {
+  await loadGolden(page); await page.evaluate(() => go(3));
+  const itemBefore = await page.evaluate(() => JSON.stringify(D.items));
+  await startItemDrag(page);
+  await foreignSave(page);
+  await expect(page.locator('#foreignWarn')).toBeVisible(); await expect(page.locator('#foreignWarn button[data-foreignreload]')).toBeVisible();
+  expect(await page.evaluate(() => readOnly)).toBe(true);
+  expect(await page.evaluate(() => D.info.client), 'the other window\'s drawing is not adopted').toBe('Test Client');
+  expect(await page.evaluate(() => JSON.stringify(D.items)), 'the move that was in progress is undone, not kept').toBe(itemBefore);
+  await page.evaluate(() => window.__f('pointerup', ...window.__xy));
+  // nothing writes: save, flush (hide), pagehide
+  await page.evaluate(() => { save(); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(await page.evaluate(() => window.__theirs));
+});
+
+test('while read-only every change is refused with one message: edit, typing, Undo, New, Open, photo add and delete, floors, stage, plan import, About Save', async ({ page }) => {
+  await loadGolden(page); page.on('dialog', d => d.accept());
+  await foreignSave(page);
+  const MSG = 'changed in another window';
+  const refused = async (what, fn) => { await page.evaluate(() => { const t = document.querySelector('#toast'); t.hidden = true; t.textContent = ''; }); await page.waitForTimeout(250); await fn(); await expect(page.locator('#toast'), what).toContainText(MSG); };
+  const snap = await page.evaluate(() => JSON.stringify(D));
+  await refused('edit', () => page.evaluate(() => change(() => { D.info.client = 'x'; })));
+  await refused('undo', () => page.evaluate(() => travel(past, future)));
+  await refused('plan import', () => page.evaluate(() => loadDrawing({})));
+  await refused('add floor', () => page.evaluate(() => addFloor(false)));
+  await refused('stage', () => page.evaluate(() => switchStage('suggested')));
+  await refused('add photo', async () => { await aFile(page); await page.evaluate(() => addPhoto('w1', window.__file)); });
+  await page.evaluate(() => go(0));
+  await refused('typing', () => page.evaluate(() => { const i = document.querySelector('#side input[data-info="client"]'); i.disabled = false; i.value = 'typed'; i.dispatchEvent(new Event('input', { bubbles: true })); }));
+  await refused('About Save', async () => { await page.evaluate(() => openAbout(false)); await page.locator('#aboutBox button[data-about="save"]').click(); });
+  await page.evaluate(() => { document.querySelector('#aboutBox').hidden = true; go(9); });
+  await refused('New', () => page.locator('#side button[data-new]').click());
+  await refused('Open', async () => { const d = goldenDrawing(); d.info.client = 'opened in read-only'; await page.locator('#side input[data-open]').setInputFiles(fileOf(d, [])); });
+  expect(await page.evaluate(() => JSON.stringify(D))).toBe(snap);
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(await page.evaluate(() => window.__theirs));
+});
+
+test('while read-only the drawing can still be downloaded, and Reload shows the other window\'s drawing', async ({ page }) => {
+  await loadGolden(page); await page.evaluate(() => go(9));
+  await foreignSave(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]);
+  expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).drawing.info.client).toBe('Test Client');
+  await Promise.all([page.waitForEvent('load'), page.locator('#foreignWarn button[data-foreignreload]').click()]);
+  expect(await page.evaluate(() => [readOnly, D.info.client])).toEqual([false, 'written by the other window']);
+});
+
+test('a change from another window that arrives while this window is busy switches it to read-only when it is free', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { window.__t = busyOn(); });
+  await foreignSave(page);
+  expect(await page.evaluate(() => [readOnly, pendingForeign])).toEqual([false, true]);
+  await expect(page.locator('#foreignWarn')).toBeHidden();
+  await page.evaluate(() => busyOff(window.__t));
+  expect(await page.evaluate(() => [readOnly, pendingForeign])).toEqual([true, false]);
+  await expect(page.locator('#foreignWarn')).toBeVisible();
+  expect(await page.evaluate(() => D.info.client)).toBe('Test Client');
+});
+
+test('removing a floor is refused during a move, and a damaged saved drawing is not opened at start-up', async ({ page }) => {
+  await loadGolden(page); page.on('dialog', d => d.accept());
+  await page.evaluate(() => { addFloor(true); go(3); }); // a copy: the new floor has the items too
+  await startItemDrag(page);
+  await page.evaluate(() => removeFloor());
+  await expect(page.locator('#toast')).toContainText('Finish the move');
+  await page.evaluate(() => window.__f && window.__f('pointerup', ...window.__xy));
+  await page.addInitScript(() => { if (sessionStorage.getItem('plantBad')) localStorage.setItem('vastudraw.app', JSON.stringify({ v: 2, plan: { nodes: 5 }, openings: [], items: [] })); }); // planted before the page starts (the old page saves its own drawing when it closes)
+  await page.evaluate(() => sessionStorage.setItem('plantBad', '1'));
+  await page.reload();
+  await expect(page.locator('#toast')).toContainText('damaged');
+  expect(await page.evaluate(() => P().walls.length)).toBe(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).plan.nodes)).toBe(5); // the saved copy was not touched
+});
+
+test('the refresh of the stored photos waits behind photo writes that were asked for earlier', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  const order = await page.evaluate(async png => {
+    const seen = [], orig = photoStore.refreshNow; let first = true;
+    photoStore.refreshNow = function () { if (first) { first = false; return new Promise(r => setTimeout(r, 300)).then(() => orig.apply(photoStore)); } return orig.apply(photoStore); }; // the read inside the write is slow, once
+    photosTrusted = false;
+    const w = photoStore.apply([{ op: 'put', row: { id: 'q1', floor: 'f1', stage: 'before', at: 'w1', src: png } }]).then(() => seen.push('write'));
+    await new Promise(r => setTimeout(r, 50));
+    const r = photoStore.refresh().then(() => seen.push('refresh'));
+    await Promise.all([w, r]); return seen;
+  }, PNG);
+  expect(order).toEqual(['write', 'refresh']);
 });

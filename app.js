@@ -32,12 +32,12 @@ let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=n
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2500)}
-/* VDRW 1.1.0: what this window last read from or wrote to the saved copy. If the saved copy has since been changed by ANOTHER window (and this window did not take it over,
-   for example because it was busy with photos), this window refuses to overwrite it with its older drawing and says so. */
-let lastSeen=null;
-function save(){try{const text=JSON.stringify(D),now=localStorage.getItem(KEY);
- if(lastSeen!==null&&now!==null&&now!==lastSeen&&now!==text){toast("Another window changed this drawing, so this window did not save over it. Reload this page to see the newer drawing.");return false}
- localStorage.setItem(KEY,text);lastSeen=text;if(stalePhotos==="save"){stalePhotos="";clearOutOfStep();photoStore.refresh().catch(()=>{});toast("Saved. Your photos are in step with the drawing again.")}return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
+/* VDRW 1.1.0: save() is never refused for a conflict. If ANOTHER window changes the saved drawing, this window does not adopt that change and does not
+   write over it: it goes READ-ONLY (see goReadOnly) and stops writing until the page is reloaded. */
+let readOnly=false,pendingForeign=false;
+const RO_MSG="This drawing was changed in another window. Reload to continue.";
+const roBlock=()=>{if(readOnly){toast(RO_MSG);return true}return false};
+function save(){if(readOnly)return false;try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves
@@ -60,7 +60,7 @@ function planChanged(old){
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
-const change=f=>{if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();f();commit(b);draw()};
+const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
 let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoch=0;
@@ -72,14 +72,16 @@ let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoc
    lock stays; the out-of-step warning is set only by a real error. */
 function busyOn(){if(photoBusy)throw new Error("the photo lock is already held");photoBusy=true;const tok=++busyTok;lockFields(true);clearTimeout(busyNote);
  busyNote=setTimeout(()=>{if(photoBusy&&busyTok===tok){const w=document.querySelector("#busyWarn");if(w)w.hidden=false}},window.__busyMs||20000);return tok}
-function busyOff(tok){if(tok!==undefined&&tok!==busyTok)return;photoBusy=false;clearTimeout(busyNote);const w=document.querySelector("#busyWarn");if(w)w.hidden=true;lockFields(false)}
+function busyOff(tok){if(tok!==undefined&&tok!==busyTok)return;photoBusy=false;clearTimeout(busyNote);const w=document.querySelector("#busyWarn");if(w)w.hidden=true;if(!readOnly)lockFields(false);if(pendingForeign)goReadOnly()}
+/* another window changed the drawing: this window keeps what it shows, makes no change and writes nothing, and says so with a Reload button. A move in progress is undone (it was never saved). Downloading stays possible. */
+function goReadOnly(){readOnly=true;pendingForeign=false;if(drag&&!dragStale())D=JSON.parse(drag.before);drag=press=hover=null;pinch=null;fingers.clear();const w=document.querySelector("#foreignWarn");if(w)w.hidden=false;lockFields(true);draw()}
 const BUSY_MSG="One moment: the photos are being changed.";
 function lockFields(on){document.querySelectorAll("#side input,#side select,#side textarea,#aboutBox input,#aboutBox select").forEach(x=>{if(on){if(!x.disabled){x.disabled=true;x.dataset.lockedByBusy="1"}}else if(x.dataset.lockedByBusy){x.disabled=false;delete x.dataset.lockedByBusy}})}
 /* a drag or tap that began on an earlier drawing must never touch the one that is open now: every replacement of the drawing counts up epoch */
 const dragStale=()=>!!(drag&&(drag.epoch!==epoch||drag.D!==D));
 const dragging=()=>!!(drag&&press&&!dragStale());
 function forgetDrag(){drag=press=hover=null;pinch=null;fingers.clear();epoch++}
-function travel(from,to){if(!from.length||travelling)return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}
+function travel(from,to){if(!from.length||travelling)return;if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}
  const target=from[from.length-1];
  if(photoAt.has(target))return travelWithPhotos(from,to,target);
  const cur=snapshot();to.push(cur);from.pop();D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;
@@ -92,8 +94,8 @@ async function travelWithPhotos(from,to,target){
   try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
   try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
   if(from[from.length-1]!==target){/* cannot happen while edits are paused; if it does, undo the photo swap and say so if that fails */
-   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep("putback")}return}
-  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;if(!save())markOutOfStep("save");try{draw()}catch{}
+   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
+  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;if(!save())markOutOfStep();try{draw()}catch{}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
  finally{travelling=false;busyOff(tok)}}
 
@@ -121,17 +123,19 @@ const OUT_OF_STEP="Your photos may be out of step with the drawing. Photo change
 const DOWNLOAD_REFUSED="The download was refused because your photos may be out of step with the drawing. Use \"Open my drawing file\" at the top of the page first (if Before is protected, choose Suggested or press Allow changes before opening a file).";
 const guardErr=m=>Object.assign(new Error("photo guard"),{userMessage:m});
 function showPhotoWarn(){const w=document.querySelector("#photoWarn");if(w)w.hidden=!photosBlocked}
-let stalePhotos="";/* why the warning is up: "save" (the drawing could not be saved after the photos changed: a later good save puts it right) or "putback" (needs a drawing file) */
-function markOutOfStep(why){stalePhotos=why||"putback";photosBlocked=true;photosTrusted=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().setItem(WARN_KEY,"1")}catch{}metaSet(true);toast(OUT_OF_STEP);showPhotoWarn()}
-function clearOutOfStep(){stalePhotos="";photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
+function markOutOfStep(){photosBlocked=true;photosTrusted=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().setItem(WARN_KEY,"1")}catch{}metaSet(true);toast(OUT_OF_STEP);showPhotoWarn()}
+function clearOutOfStep(){photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
 const photoStore={
  queue:Promise.resolve(),
- async refresh(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
+ /* refreshNow reads at once (used inside the queue); refresh() waits its turn behind photo writes that were asked for earlier */
+ async refreshNow(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
+ refresh(){const p=photoStore.queue.then(()=>photoStore.refreshNow(),()=>photoStore.refreshNow());photoStore.queue=p.catch(()=>{});return p},
  /* recover: allowed to run while blocked (opening a whole drawing or starting a new one puts things right) */
  apply(opsOrFn,{recover=false}={}){
   const run=async()=>{
+   if(readOnly)throw guardErr(RO_MSG);
    if(photosBlocked&&!recover)throw guardErr(OUT_OF_STEP);
-   if(!photosTrusted){try{await photoStore.refresh()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}}
+   if(!photosTrusted){try{await photoStore.refreshNow()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}}
    const ops=typeof opsOrFn==="function"?opsOrFn():opsOrFn;/* worked out here, after the re-read and inside the queue, from the list as it is now */
    const d=await db,next=photos.slice();
    for(const o of ops){
@@ -279,7 +283,7 @@ function chrome_(r,c){
  $("#back").disabled=stepNo===0;$("#next").disabled=stepNo===9;$("#undo").disabled=!past.length;$("#redo").disabled=!future.length;
  /* do not rebuild a panel while the user is typing in it */
  if(document.activeElement?.matches("#side input:not([type=checkbox]):not([type=file]),#side textarea,#side select"))return;
- $("#side").innerHTML=panel(r,c)}
+ $("#side").innerHTML=panel(r,c);if(readOnly||photoBusy)lockFields(true)}
 /* step 3: one name list for every room */
 function nameTable(r){return r.length?`<table><tr><th>Room</th><th>Name</th><th>Sq ft</th></tr>${r.map((f,i)=>`<tr><td><b>R${i+1}</b></td><td><select data-room="${i}"><option value="">Not named</option>${f.name&&!ROOMS.includes(f.name)?`<option selected>${esc(f.name)}</option>`:""}${opt(ROOMS,f.name)}<option value="*">Type my own name…</option></select></td><td>${sqft(f.net)}</td></tr>`).join("")}</table>`:""}
 function roomTable(r,c){return r.length?`<table><tr><th>Room</th><th>Sq ft</th>${c?"<th>Zone</th>":""}</tr>${r.map((f,i)=>`<tr><td>${esc(roomName(f,i))}</td><td>${sqft(f.net)}</td>${c?`<td>${dirAt(c,f.centre)}</td>`:""}</tr>`).join("")}</table>`:""}
@@ -382,6 +386,7 @@ const wallDraw=()=>editing?etool==="wall":stepNo===1&&tool==="wall";
 const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
 svg.addEventListener("pointerdown",e=>{
  document.activeElement?.blur();
+ if(readOnly){toast(RO_MSG);return}
  if(photoBusy)return;/* VDRW 1.1.0: no edits while the photos are being swapped */
  if(fingers.size>=2&&!fingers.has(e.pointerId))return;/* a third finger is ignored */
  if(!flat())return;try{svg.setPointerCapture(e.pointerId)}catch{}
@@ -437,7 +442,7 @@ document.addEventListener("click",async e=>{
  else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
  else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
  else if("delfloor" in d)await removeFloor();
- else if(d.scope){if(photoBusy){toast(BUSY_MSG);return}D.scope=d.scope;save();draw()}
+ else if(d.scope){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}D.scope=d.scope;save();draw()}
  else if(d.tool){tool=d.tool;start=ask=sel=null;draw()}
  else if(d.group){group=d.group;placing=sel=null;draw()}
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
@@ -455,16 +460,16 @@ document.addEventListener("click",async e=>{
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
  else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
- else if("confirm" in d){if(photoBusy){toast(BUSY_MSG);return}centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
+ else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
- else if("delphoto" in d){if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
+ else if("delphoto" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d&&photosBlocked)toast(DOWNLOAD_REFUSED);
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d){if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;
+ else if("new" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed. Download first to keep them."))return;
   /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
   const tok=busyOn();let kept=true;
   try{
@@ -473,10 +478,11 @@ document.addEventListener("click",async e=>{
    try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
    kept=save()
   }finally{busyOff(tok)}
-  if(!kept)markOutOfStep("save");/* the photos are gone but the old drawing is still in the saved copy: say so */
+  if(!kept)markOutOfStep();/* the photos are gone but the old drawing is still in the saved copy: say so */
   go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
+ if(readOnly){toast(RO_MSG);return}
  if(photoBusy){toast("One moment: the photos are being changed, so this box is switched off for now.");return}
  if(d.info){D.info[d.info]=t.value;save()}
  else if(d.comment){D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}};save()}
@@ -519,6 +525,7 @@ function stepsRender(d,pics){const keep={D,stepNo,sel,ask,placing,photos};
  try{D=d;photos=pics||[];sel=ask=placing=null;for(let n=0;n<10;n++){stepNo=n;const r=rooms(),c=centre(r);panel(r,c)}return true}catch{return false}
  finally{D=keep.D;photos=keep.photos;stepNo=keep.stepNo;sel=keep.sel;ask=keep.ask;placing=keep.placing}}
 async function openFile(f){
+ if(readOnly)throw Object.assign(new Error("read-only"),{userMessage:RO_MSG});
  if(photoBusy)throw Object.assign(new Error("busy"),{userMessage:BUSY_MSG+" Try again."});
  if(dragging())throw Object.assign(new Error("dragging"),{userMessage:"Finish the move you are making first, then open the file."});
  const tok=busyOn();/* taken before the first wait (reading the file) and held to the very end */
@@ -549,12 +556,13 @@ async function openFileInner(f){
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
  D=next;forgetDrag();centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();if(!saved)markOutOfStep("save");/* photos changed but the saved drawing did not: say so */
+ const saved=save();if(!saved)markOutOfStep();/* photos changed but the saved drawing did not: say so */
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
 document.addEventListener("change",onChange);
 async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
+ if(readOnly&&!("open" in d||"openwarn" in d||"upload" in d)){toast(RO_MSG);return}
  if("upload" in d){if(!f)return;t.value="";
   if(!/\.(draw|json)$/i.test(f.name))return PlanReader.open(f);
   try{await openFile(f)}catch(e){toast(e.userMessage||"This drawing file could not be opened because of an unexpected error. Nothing was changed.")}}
@@ -576,13 +584,13 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing this version can open (it may be damaged, or made by a newer version).")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
-const flush=()=>{if(drag&&press?.moved&&!dragStale()){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
+const flush=()=>{if(readOnly)return;if(drag&&press?.moved&&!dragStale()){try{localStorage.setItem(KEY,drag.before)}catch{}}else save()};
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
-function loadDrawing(data){if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+function loadDrawing(data){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
-try{const s=localStorage.getItem(KEY);lastSeen=s;if(s){const x=JSON.parse(s);if(x.v===2)D=normalize(x)}}catch{toast("The saved drawing could not be opened")}
+try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);if(x.v===2){if(planOk(x.plan)&&Array.isArray(x.openings)&&Array.isArray(x.items))D=normalize(x);else toast("The saved drawing is damaged, so it was not opened. A new drawing is shown; your saved copy has not been touched.")}}}catch{toast("The saved drawing could not be opened")}
 go(0);
 showPhotoWarn();/* if photos were left out of step last time, say so now */
 metaGet().then(on=>{if(on&&!photosBlocked){photosBlocked=true;showPhotoWarn()}});

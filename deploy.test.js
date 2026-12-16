@@ -30,7 +30,7 @@ test('the models are the ones import.js loads', () => {
 // The real thing: build the upload folder with build_upload.py and check THAT folder (python must be on the path, as in CI).
 // --allow-dirty: these tests are about the folder checks, so they also run on a working copy with uncommitted edits (CI is clean and runs the strict build).
 const { spawnSync } = require('child_process'), os = require('os');
-const py = args => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', ...args], { cwd: __dirname, encoding: 'utf8' });
+const py = args => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', ...args], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, VDRW_TEST: '1' } });
 const tmp = n => path.join(os.tmpdir(), 'vdrw-upload-' + process.pid + '-' + n);
 const clean = d => { fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(d + '.vdrw-mark', { force: true }); };
 const walk = (d, base = d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name)).split(path.sep).join('/')]);
@@ -93,7 +93,7 @@ test('a build is refused when git reports an edit (staged or not) or a new file 
   const wt = tmp('wt'), out = tmp('wtout'); clean(wt); clean(out);
   assert.equal(spawnSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).status, 0);
   try {
-    const run = (...a) => spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(__dirname, 'build_upload.py'), '--root', wt, ...a], { encoding: 'utf8' });
+    const run = (...a) => spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(__dirname, 'build_upload.py'), '--root', wt, ...a], { encoding: 'utf8' }); // no VDRW_TEST here: a strict run
     fs.mkdirSync(path.join(out, 'models'), { recursive: true }); fs.writeFileSync(path.join(out, 'models', 'keep.txt'), 'k'); fs.writeFileSync(out + '.vdrw-mark', 'x');
     fs.appendFileSync(path.join(wt, 'robots.txt'), '# unstaged edit\n');
     let r = run(out); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /robots\.txt/);
@@ -108,6 +108,7 @@ test('a build is refused when git reports an edit (staged or not) or a new file 
     fs.appendFileSync(path.join(wt, '.assetsignore'), '# changed\n'); // a file that decides what is built counts as an edit too
     r = run(out); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /\.assetsignore/);
     spawnSync('git', ['checkout', '--', '.assetsignore'], { cwd: wt });
+    for (const f of ['deploy-required.json', 'build_upload.py']) { fs.appendFileSync(path.join(wt, f), ' '); r = run(out); assert.equal(r.status, 1, f); assert.match(r.stdout + r.stderr, new RegExp(f.replace('.', '\\.'))); spawnSync('git', ['checkout', '--', f], { cwd: wt }); }
     fs.writeFileSync(path.join(wt, 'e2e', 'scratch.spec.js'), 'x'); // a new file in a folder that is never served is not a reason to refuse
     r = run(out); assert.doesNotMatch(r.stdout + r.stderr, /scratch\.spec/);
   } finally { spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: __dirname }); clean(wt); clean(out); }
@@ -123,5 +124,35 @@ test('every name in the allowed top-level list is kept by .assetsignore, and a b
   fs.appendFileSync(path.join(dir, 'sample.html'), '<script src="nothere.js"></script>');
   r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /sample\.html points to nothere\.js/);
   fs.writeFileSync(path.join(dir, 'README.md'), 'x'); r = py(['--verify-only', dir]); assert.match(r.stdout, /README\.md: must not be uploaded/);
+  clean(dir);
+});
+test('a stray file inside models/ or vendor/ is refused, and so is a missing one', () => {
+  const dir = tmp('g'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  for (const f of ['models/old-det.onnx.bak', 'vendor/client-notes.md']) {
+    fs.writeFileSync(path.join(dir, f), 'x');
+    const r = py(['--verify-only', dir]); assert.equal(r.status, 1, f); assert.match(r.stdout, new RegExp(f.replace(/[.\/]/g, '\\$&') + ': not an expected file in'));
+    fs.rmSync(path.join(dir, f));
+  }
+  fs.rmSync(path.join(dir, 'vendor', 'LICENSES.txt')); assert.match(py(['--verify-only', dir]).stdout, /vendor\/LICENSES\.txt: a file that must be in the folder is missing/);
+  clean(dir);
+});
+test('--allow-dirty is refused outside the tests, and a build says whether HEAD is a tag', () => {
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--allow-dirty', tmp('h')], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, VDRW_TEST: '' } });
+  assert.equal(r.status === 0, false); assert.match(r.stdout + r.stderr, /for the automatic tests only/);
+  const dir = tmp('i'); clean(dir); const ok = py(['--allow-dirty', dir]); assert.match(ok.stdout, /HEAD is the tag|WARNING: HEAD is not a tagged release/); clean(dir);
+});
+test('the page-reference check reads unquoted, upper-case and srcset references and skips every scheme', () => {
+  const dir = tmp('j'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  fs.appendFileSync(path.join(dir, 'sample.html'), '<A HREF=other.html>x</A><img SRC="gone.png" srcset="a1.png 1x, a2.png 2x"><a href="tel:+000">t</a><a href="HTTPS://example.org/x.js">h</a><script src="//cdn.example/x.js"></script><a href="privacy.html/">p</a>');
+  const r = py(['--verify-only', dir]); assert.equal(r.status, 1);
+  for (const m of [/points to other\.html/, /points to gone\.png/, /points to a1\.png/, /points to a2\.png/, /points to privacy\.html\//]) assert.match(r.stdout, m);
+  for (const m of [/points to tel:/, /HTTPS/i, /\/\/cdn/]) assert.doesNotMatch(r.stdout, m);
+  clean(dir);
+});
+test('matching is case-sensitive (the same on Windows and Linux), and README.md and CHANGELOG.md are not in the built folder', () => {
+  const t = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', "import build_upload as b; print(b.is_ignored('E2E/x.js', ['e2e/']), b.is_ignored('e2e/x.js', ['e2e/']), b.denied('Tool.PY'), b.denied('tool.py'))"], { cwd: __dirname, encoding: 'utf8' });
+  assert.equal(t.stdout.trim(), 'False True False True');
+  const dir = tmp('k'); clean(dir); assert.equal(py(['--allow-dirty', dir]).status, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'README.md')), false); assert.equal(fs.existsSync(path.join(dir, 'CHANGELOG.md')), false);
   clean(dir);
 });

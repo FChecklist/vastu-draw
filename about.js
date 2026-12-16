@@ -37,6 +37,7 @@ function openAbout(first) {
   aboutBox.querySelector("input")?.focus();
 }
 function closeAbout(save_) {
+  if (save_ && readOnly) { toast(RO_MSG); return; }
   if (save_ && photoBusy) { toast("One moment: the photos are being changed. Press Save again in a moment."); return; } /* nothing is claimed as saved while the lock is held */
   if (save_ && save()) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
