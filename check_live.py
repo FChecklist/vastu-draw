@@ -1,12 +1,19 @@
 # Checks the live site against this repo. Read-only: it only reads public files. Run by hand after a deploy (CI cannot see what was uploaded).
 # Run: python check_live.py   (needs internet). Exit 1 if anything is wrong. Every check runs; none stops the others.
 #   1. the live /version.json number equals the VERSION file;
-#   2. every file in deploy-required.json (text reader models, ONNX and PDF engines) is live, with the recorded size and SHA-256, and is not an HTML page;
-#   3. internal paths (/docs/, /e2e/, /package.json, /playwright.config.js, /sync-relay/, /r/) are NOT served as app content (they must answer 404).
+#   2. every file in deploy-required.json (text reader models, ONNX and PDF engines) is live with the recorded size and SHA-256, and is not an HTML page;
+#   3. NAMED files that are in the repository but must NOT be published (package.json, build_upload.py, README.md, one test file, one doc, ...) do not answer 200.
+# What it does NOT prove: that no other file was uploaded (a folder address such as /docs/ answers 404 on Cloudflare Pages even when a file is inside it, so folders are not probed).
+# The upload folder itself is checked, completely, by `python build_upload.py` before the upload.
 import hashlib, json, sys, urllib.error, urllib.request
 
 BASE = "https://vastu-draw.pages.dev"
 HEAD = {"User-Agent": "vastu-draw-release-check/1.0"}
+# real files of this repository that are excluded from the upload (see .assetsignore)
+MUST_NOT_BE_SERVED = ["package.json", "package-lock.json", "playwright.config.js", "build_upload.py", "check_live.py", "check_version.py", "deploy-required.json",
+                      "deploy.test.js", "engine.test.js", "README.md", "CHANGELOG.md", "DEPLOYS.md", "VERSIONING.md", ".assetsignore", ".gitignore", "TEST-REPORT-0.6.1.md",
+                      "docs/technical/FILE_PATH_REGISTER.md", "e2e/helpers.js", "e2e/edit-plan.spec.js", "e2e/fixtures/golden-plan.draw", "project/PROJECT_PLAN.md",
+                      "sync-relay/worker.js", ".github/workflows/test.yml"]
 bad = []
 
 def fetch(path):
@@ -36,12 +43,12 @@ for path, want in required.items():
     elif len(body) != want["size"] or hashlib.sha256(body).hexdigest() != want["sha256"]:
         bad.append(f"{path}: {len(body)} bytes, not the recorded size or content")
 
-for path in ["docs/", "e2e/", "package.json", "playwright.config.js", "sync-relay/", "r/", ".github/", "project/"]:
+for path in MUST_NOT_BE_SERVED:
     status, ctype, body = fetch(path)
-    if status != 404:
-        bad.append(f"/{path} answered {status}; internal paths must answer 404")
+    if status == 200:
+        bad.append(f"/{path} is served (200); it must not be published")
 
 if bad:
     print("FAIL: " + "; ".join(bad))
     sys.exit(1)
-print(f"OK live {local}: version matches, all {len(required)} required files have the recorded size and content, internal paths answer 404")
+print(f"OK live {local}: version matches, all {len(required)} required files have the recorded size and content, {len(MUST_NOT_BE_SERVED)} named internal files are not served (folders are not probed)")

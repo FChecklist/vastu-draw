@@ -91,10 +91,16 @@ def build(dst, allow_dirty=False):
             sys.exit("FAIL: these files are edited or new since the last commit (commit or discard them first): " + ", ".join(dirty[:10]))
     if os.path.exists(dst):
         shutil.rmtree(dst)
-    for f in files:
-        os.makedirs(os.path.dirname(os.path.join(dst, f)) or dst, exist_ok=True)
-        shutil.copyfile(f, os.path.join(dst, f))
     open(mark_of(dst), "w").write("built by build_upload.py\n")
+    try:
+        for n, f in enumerate(files):
+            if n == 1 and os.environ.get("VDRW_TEST") == "1" and os.environ.get("VDRW_FORCE_COPY_FAIL") == "1":
+                raise OSError("forced copy failure (test)")
+            os.makedirs(os.path.dirname(os.path.join(dst, f)) or dst, exist_ok=True)
+            shutil.copyfile(f, os.path.join(dst, f))
+    except BaseException:
+        shutil.rmtree(dst, ignore_errors=True)  # a half-built folder must not be left to be uploaded
+        raise
     return files
 
 def missing_references(folder):
@@ -125,7 +131,7 @@ def missing_references(folder):
     return bad
 
 def verify(folder):
-    bad = []
+    bad = ["forced failure (test)"] if os.environ.get("VDRW_TEST") == "1" and os.environ.get("VDRW_FORCE_BAD") == "1" else []
     for path, want in required().items():
         full, size = os.path.join(folder, path), want["size"]
         if not os.path.isfile(full):

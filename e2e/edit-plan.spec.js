@@ -1779,3 +1779,91 @@ test('the north box and a plan taken from a picture respect read-only and the ph
   await expect(page.locator('#toast')).toContainText('changed in another window');
   expect(await page.evaluate(() => D.north)).toBe(north);
 });
+
+// ---- twenty-first audit of PR 52: two REAL windows (two pages of one browser context share localStorage and the photo database) ----
+const secondWindow = async page => { const y = await page.context().newPage(); await y.goto('/index.html'); return y; };
+const yEdits = y => y.evaluate(() => { change(() => { D.info.client = 'edited in the other window'; }); });
+const yClient = y => y.evaluate(() => JSON.parse(localStorage.getItem(KEY)).info.client);
+
+for (const path of ['Open', 'New', 'removeFloor']) {
+  test(`${path}: when another window saves while the question is open, the stored photos are NOT replaced and this window goes read-only`, async ({ page }) => {
+    await loadGolden(page);
+    await putPhotos(page, [{ id: 'yphoto', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+    if (path === 'removeFloor') await page.evaluate(async () => { addFloor(false); await photoStore.apply(replaceOps([{ id: 'yphoto', floor: D.fid, stage: 'before', at: 'w1', src: 'data:image/png;base64,iVBORw0KGgo=' }]), { recover: true }); save(); });
+    const y = await secondWindow(page);
+    page.once('dialog', async d => { await yEdits(y); await d.accept(); }); // the other window saves while the question is on screen
+    await page.evaluate(() => go(9));
+    if (path === 'Open') await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+    else if (path === 'New') await page.locator('#side button[data-new]').click();
+    else await page.evaluate(() => removeFloor());
+    await expect.poll(() => page.evaluate(() => readOnly)).toBe(true);
+    expect(await dbIds(page), 'the other window\'s photos are still stored').toBe('yphoto');
+    expect(await yClient(y), 'and its drawing is the one on disk').toBe('edited in the other window');
+    await y.close();
+  });
+}
+
+test('Undo across an open: when another window saves while the step is under way, the stored photos are NOT replaced', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
+  await putPhotos(page, [{ id: 'yphoto', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
+  await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
+  await expect.poll(() => page.evaluate(() => D.info.client)).toBe('Test Client');
+  const y = await secondWindow(page);
+  await page.evaluate(() => { const o = photoStore.refreshNow; let n = 0; photoStore.refreshNow = function () { return (n++ === 1 ? new Promise(r => setTimeout(r, 900)) : Promise.resolve()).then(() => o.apply(photoStore)); }; });
+  await page.evaluate(() => { window.__u = new Promise(r => { travel(past, future); setTimeout(r, 1500); }); });
+  await yEdits(y);
+  await page.evaluate(() => window.__u);
+  await expect.poll(() => page.evaluate(() => readOnly)).toBe(true);
+  expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('');
+  await y.close();
+});
+
+const plantInit = page => page.addInitScript(() => { const p = sessionStorage.getItem('plantDoc'); if (p && sessionStorage.getItem('plantedFor') !== p) { sessionStorage.setItem('plantedFor', p); localStorage.setItem('vastudraw.app', p); } });
+const plant = async (page, text) => { await page.evaluate(t => sessionStorage.setItem('plantDoc', t), text); await page.reload(); };
+
+test('the saved-drawing check at start-up is the one used for files: a door of a wrong kind makes the saved drawing "damaged" and it is kept', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html');
+  const odd = goldenDrawing(); odd.openings[0].type = 'gate';
+  await plant(page, JSON.stringify(odd));
+  await expect(page.locator('#toast')).toContainText('damaged');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).openings[0].type)).toBe('gate');
+  await expect(page.locator('#backupWarn')).toBeVisible();
+});
+
+test('a second damaged saved drawing does not overwrite the first kept copy', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html');
+  await plant(page, 'first damaged {');
+  await page.evaluate(() => change(() => { D.info.client = 'one'; }));
+  await plant(page, 'second damaged {');
+  await page.evaluate(() => change(() => { D.info.client = 'two'; }));
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith(KEY + '.damaged-backup')).map(k => localStorage.getItem(k)).sort());
+  expect(kept).toEqual(['first damaged {', 'second damaged {']);
+});
+
+test('the kept copy of a damaged saved drawing can be downloaded and deleted, and New deletes it too', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await plant(page, 'kept text {');
+  await expect(page.locator('#backupWarn')).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#backupWarn button[data-backupdownload]').click()]);
+  expect(require('fs').readFileSync(await dl.path(), 'utf8')).toContain('kept text {');
+  await page.locator('#backupWarn button[data-backupdelete]').click();
+  await expect(page.locator('#backupWarn')).toBeHidden();
+  expect(await page.evaluate(() => [localStorage.getItem(KEY), Object.keys(localStorage).filter(k => k.includes('damaged-backup')).length])).toEqual([null, 0]);
+  // and New
+  await plant(page, 'again damaged {');
+  await page.evaluate(() => change(() => { D.info.client = 'x'; })); // now a backup exists
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('damaged-backup')).length)).toBe(1);
+  await page.evaluate(() => go(9)); await page.locator('#side button[data-new]').click();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('damaged-backup')).length)).toBe(0);
+});
+
+test('hiding the page does not write over what another window saved; a page restored from the back/forward cache notices it', async ({ page }) => {
+  await loadGolden(page);
+  const theirs = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'theirs'; const t = JSON.stringify(d); localStorage.setItem(KEY + '.by', 'another-window'); localStorage.setItem(KEY, t); return t; }); // no storage event arrives (as in a page that was frozen)
+  await page.evaluate(() => { D.info.client = 'mine, unsaved'; Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); dispatchEvent(new Event('visibilitychange')); });
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(theirs);
+  expect(await page.evaluate(() => readOnly)).toBe(false);
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  expect(await page.evaluate(() => readOnly)).toBe(true);
+});

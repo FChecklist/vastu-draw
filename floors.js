@@ -57,18 +57,18 @@ async function removeFloor() {
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
   const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */
   const open = D.fid, next = D.floors[D.floors.length - 1]; /* the floor to remove and the floor to show afterwards, noted now */
-  let kept = true;
+  let kept = true, prev = null;
   if (D.floors.indexOf(next) < 0) { busyOff(tok); return toast("The floors changed, so nothing was removed."); } /* checked BEFORE any photo is deleted */
   try {
     /* the floor's photos are worked out inside the one database step; if it fails the floor stays */
-    try { await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
+    try { prev = await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
     catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
     const at = D.floors.indexOf(next);
     if (at < 0) { markOutOfStep("putback"); return toast("The floors changed while the photos were being removed. Your photos may be out of step: use Open my drawing file."); } /* cannot happen under the lock; if it ever does, say so */
     D.floors.splice(at, 1); openFloor(next);
     past = []; future = []; kept = save();
   } finally { busyOff(tok); }
-  if (!kept) markOutOfStep("save"); /* the photos are gone but the saved drawing still has the floor: say so */
+  if (!kept) await afterRefusedSave(prev || []); /* the photos are gone but the saved drawing still has the floor: say so */
   go(0);
 }
 /* run something as if another floor were open */

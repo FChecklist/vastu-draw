@@ -164,3 +164,11 @@ test('a model with the right size but other content is refused (SHA-256), and a 
   const r = py(['--verify-only', dir]); assert.equal(r.status, 1); assert.match(r.stdout, /dict\.json: the content is not the recorded one/);
   clean(dir);
 });
+test('a folder that fails its own check is removed after a build, and a half-built folder is removed if copying fails', () => {
+  const run = (env, dir) => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--allow-dirty', dir], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, VDRW_TEST: '1', ...env } });
+  const a = tmp('m'); clean(a);
+  let r = run({ VDRW_FORCE_BAD: '1' }, a); assert.equal(r.status, 1); assert.equal(fs.existsSync(a), false, 'the folder that failed its own check was left behind');
+  clean(a);
+  r = run({ VDRW_FORCE_COPY_FAIL: '1' }, a); assert.notEqual(r.status, 0); assert.equal(fs.existsSync(a), false, 'a half-built folder was left behind');
+  clean(a);
+});

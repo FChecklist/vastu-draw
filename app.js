@@ -47,13 +47,24 @@ let navType="";try{navType=(performance.getEntriesByType("navigation")[0]||{}).t
 function isOwnWrite(){let by=null;try{by=localStorage.getItem(KEY+".by")}catch{return false}
  return by===NONCE||(navType==="reload"&&by!==null&&by===prevNonce&&Date.now()-BOOT_AT<3000)}
 /* A saved drawing that cannot be used is kept as it is: nothing is written over it until the user really changes something, and then a copy of it is kept first. */
-let damagedBlob=null,pristineText=null;
+let damagedBlob=null,pristineText=null,knownBy=null;
+try{knownBy=localStorage.getItem(KEY+".by")}catch{}
+/* has ANOTHER window written the saved drawing since this page last wrote or loaded it? (the mark on disk differs from what we know, and it is not ours) */
+function foreignOnDisk(){let by=null;try{by=localStorage.getItem(KEY+".by")}catch{return false}return by!==null&&by!==knownBy&&!isOwnWrite()}
+/* a damaged saved drawing that was kept is stored under KEY.damaged-backup, KEY.damaged-backup.2, ... (an earlier copy is never overwritten) */
+const backupKeys=()=>{const k=[];try{for(let i=0;i<localStorage.length;i++){const n=localStorage.key(i);if(n&&n.startsWith(KEY+".damaged-backup"))k.push(n)}}catch{}return k};
+function showBackupWarn(){const w=document.querySelector("#backupWarn");if(w)w.hidden=!(damagedBlob!==null||backupKeys().length)}
+function deleteBackups(){for(const k of backupKeys())try{localStorage.removeItem(k)}catch{}
+ if(damagedBlob!==null){try{localStorage.removeItem(KEY)}catch{}damagedBlob=null}showBackupWarn()}
+function downloadBackups(){const parts=backupKeys().map(k=>localStorage.getItem(k));if(damagedBlob!==null)parts.push(damagedBlob);
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([parts.join("\n\n")],{type:"text/plain"}));a.download="vastu-draw-unreadable-saved-drawing.txt";a.click()}
 function save(){if(readOnly||pendingForeign)return false;
  try{
   if(damagedBlob!==null){if(JSON.stringify(D)===pristineText)return true;/* nothing really changed: leave the saved copy alone */
-   try{localStorage.setItem(KEY+".damaged-backup",damagedBlob)}catch{toast("A copy of the damaged saved drawing could not be kept, so nothing was saved. Free some space in the browser or download your drawing.");return false}
-   damagedBlob=null}
-  localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,JSON.stringify(D));return true}
+   const free=KEY+".damaged-backup"+(localStorage.getItem(KEY+".damaged-backup")===null?"":"."+Date.now());
+   try{localStorage.setItem(free,damagedBlob)}catch{toast("A copy of the damaged saved drawing could not be kept, so nothing was saved. Free some space in the browser or download your drawing.");return false}
+   damagedBlob=null;showBackupWarn()}
+  localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,JSON.stringify(D));knownBy=NONCE;return true}
  catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
@@ -109,10 +120,10 @@ async function travelWithPhotos(from,to,target){
  travelling=true;const tok=busyOn();const cur=snapshot(),set=photoAt.get(target);let mine;
  try{
   try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
-  try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
+  let prev;try{prev=await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
   if(from[from.length-1]!==target){/* cannot happen while edits are paused; if it does, undo the photo swap and say so if that fails */
    try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
-  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;if(!save())markOutOfStep();try{draw()}catch{}
+  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;if(!save())await afterRefusedSave(prev);try{draw()}catch{}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
  finally{travelling=false;busyOff(tok)}}
 
@@ -144,6 +155,8 @@ function markOutOfStep(){photosBlocked=true;photosTrusted=false;for(const st of 
 function clearOutOfStep(){photosBlocked=false;for(const st of [()=>localStorage,()=>sessionStorage])try{st().removeItem(WARN_KEY)}catch{}metaSet(false);showPhotoWarn()}
 const photoStore={
  queue:Promise.resolve(),
+ /* puts a photo list back in ONE step, with no guards: only used to undo a photo change when the drawing could not be saved because another window saved first */
+ async rawReplace(list){const d=await db;await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));try{const s=t.objectStore("photos");s.clear();list.forEach(p=>s.put(p))}catch(e){try{t.abort()}catch{}no(e)}});photos=list.slice();try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}},
  /* refreshNow reads at once (used inside the queue); refresh() waits its turn behind photo writes that were asked for earlier */
  async refreshNow(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
  refresh(){const p=photoStore.queue.then(()=>photoStore.refreshNow(),()=>photoStore.refreshNow());photoStore.queue=p.catch(()=>{});return p},
@@ -154,7 +167,9 @@ const photoStore={
    if(photosBlocked&&!recover)throw guardErr(OUT_OF_STEP);
    try{await photoStore.refreshNow()}catch{throw guardErr("The stored photos could not be read, so they are not changed. Reload the page.")}/* always the list as it is NOW (another window may have changed it) */
    const ops=typeof opsOrFn==="function"?opsOrFn():opsOrFn;/* worked out here, after the re-read and inside the queue, from the list as it is now */
-   const d=await db,next=photos.slice();
+   const d=await db,before=photos.slice(),next=photos.slice();
+   if(pendingForeign||foreignOnDisk()){/* another window changed the drawing: do not touch the photos (they belong to ITS drawing) */
+    if(!pendingForeign&&!photoBusy)goReadOnly();else pendingForeign=true;throw guardErr("This drawing was changed in another window, so the photos were not changed. Reload to continue.")}
    for(const o of ops){
     if(o.op==="clear")next.length=0;
     else if(o.op==="put"){const i=next.findIndex(p=>p.id===o.row.id);if(i<0)next.push(o.row);else next[i]=o.row}
@@ -163,9 +178,13 @@ const photoStore={
    await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");
     t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));
     try{const s=t.objectStore("photos");for(const o of ops){if(o.op==="clear")s.clear();else if(o.op==="put")s.put(o.row);else s.delete(o.id)}}catch(e){try{t.abort()}catch{}no(e)}});
-   photos=next;try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}/* tell the other windows (IndexedDB sends no event of its own) */};/* memory changes only now, after the transaction completed */
+   photos=next;try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}/* tell the other windows (IndexedDB sends no event of its own) */
+   return before};/* memory changes only now, after the transaction completed */
   const p=photoStore.queue.then(run,run);photoStore.queue=p.catch(()=>{});return p}};
 let loadPhotos=async()=>{try{await photoStore.refresh()}catch{toast("The stored photos could not be read. They are not changed; reload the page.")}};
+/* the drawing could not be saved after the photos changed. If that is because another window saved first, the photos are put back as they were (they belong to that window's drawing);
+   otherwise the "out of step" warning is raised. */
+async function afterRefusedSave(prev){if(pendingForeign||readOnly||foreignOnDisk()){try{await photoStore.rawReplace(prev)}catch{markOutOfStep()}if(!readOnly){if(photoBusy)pendingForeign=true;else goReadOnly()}}else markOutOfStep()}
 const replaceOps=list=>[{op:"clear"},...list.map(row=>({op:"put",row}))];
 /* a failure to use the browser's database is said as it is: it is not a bad file */
 function storageError(e){const q=e&&(e.name==="QuotaExceededError"||/quota/i.test(e.message||""));
@@ -491,12 +510,12 @@ document.addEventListener("click",async e=>{
   /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
   const tok=busyOn();let kept=true;
   try{
-   try{await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
+   let prev;try{prev=await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
    clearOutOfStep();D=fresh();forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
    try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
-   kept=save()
+   deleteBackups();/* "New drawing" also deletes the kept copy of an unreadable saved drawing */
+   kept=save();if(!kept)await afterRefusedSave(prev)
   }finally{busyOff(tok)}
-  if(!kept)markOutOfStep();/* the photos are gone but the old drawing is still in the saved copy: say so */
   go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
@@ -519,7 +538,7 @@ const itemsOk=a=>Array.isArray(a)&&a.every(i=>i&&typeof i==="object"&&typeof i.n
 const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 /* why a drawing cannot be used, in plain words ("" when it can) */
-function drawingProblem(d,pics){
+function drawingProblem(d,pics,noRender){
  if(!plainObj(d)||d.v!==2)return "it is not a drawing file of this kind (it may be damaged, or made by a newer version)";
  if(!planOk(d.plan))return "its walls and corners do not fit together (a wall with the same corner at both ends, or a corner that is missing)";
  if(!openingsOk(d.openings,d.plan))return "a door or window is on a wall that does not exist, is placed outside its wall, or has a size that is not more than 0 and at most 100 feet";
@@ -532,6 +551,7 @@ function drawingProblem(d,pics){
  if(d.photo!=null&&!(typeof d.photo.src==="string"&&RASTER.test(d.photo.src)))return "the traced picture is not a plain picture";
  if(!Array.isArray(d.floors)||!d.floors.every(f=>plainObj(f)&&typeof f.floor==="string"&&f.floor!==""&&planOk(f.plan)&&openingsOk(f.openings,f.plan)&&itemsOk(f.items)))return "a floor has no name, or its drawing is not complete";
  try{E.rooms(d.plan);d.floors.forEach(f=>E.rooms(f.plan))}catch{return "its rooms cannot be worked out"}
+ if(noRender)return "";
  return stepsRender(d,pics)?"":"a screen could not be built from it"}
 const drawingOk=(d,pics)=>!drawingProblem(d,pics);
 const refuse=reason=>Object.assign(new Error(reason),{userMessage:"This is not a Vastu Draw drawing this version can open: "+reason+". Nothing was changed."});
@@ -548,16 +568,19 @@ async function openFile(f){
  if(dragging())throw Object.assign(new Error("dragging"),{userMessage:"Finish the move you are making first, then open the file."});
  const tok=busyOn();/* taken before the first wait (reading the file) and held to the very end */
  try{return await openFileInner(f)}finally{busyOff(tok)}}
+/* a drawing as read from a file or from the saved copy, with the usual start values for fields that older drawings may lack (a wrong kind of value is refused later) */
+function completeDrawing(raw){const next=normalize(raw),blank=fresh();
+ for(const k of ["openings","items","nextNo","leaveOut"])if(next[k]==null)next[k]=blank[k];
+ if(plainObj(next.nextNo))next.nextNo={...blank.nextNo,...next.nextNo};
+ if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};
+ if(next.plan&&typeof next.plan==="object")next.plan.names=next.plan.names||[];
+ return next}
 async function openFileInner(f){
  let x;try{x=JSON.parse(await f.text())}catch{throw refuse("it cannot be read as a drawing file (it may be damaged)")}
  if(!x||typeof x!=="object"||!x.drawing||typeof x.drawing!=="object")throw refuse("it has no drawing in it");
  const incoming=x.photos==null?[]:x.photos;
  if(!Array.isArray(incoming)||!incoming.every(photoOk))throw Object.assign(new Error("bad photo"),{userMessage:"A photo in this file is not a plain picture with a place (png, jpeg, webp, gif or bmp), so this is not a Vastu Draw drawing this version can open. Nothing was changed."});
- const next=normalize(x.drawing),blank=fresh();
- for(const k of ["openings","items","nextNo","leaveOut"])if(next[k]==null)next[k]=blank[k];/* older files may lack these */
- if(plainObj(next.nextNo))next.nextNo={...blank.nextNo,...next.nextNo};
- if(next.info==null)next.info=blank.info;else if(plainObj(next.info))next.info={...blank.info,...next.info};/* missing fields (readings, ...) get their usual start value; a wrong kind of value is refused below */
- next.plan.names=next.plan.names||[];
+ const next=completeDrawing(x.drawing);
  if(!pageLoaded())throw Object.assign(new Error("not loaded"),{userMessage:"The page did not finish loading. Reload it and try again. Nothing was changed."});/* a missing script is not a bad file */
  {const why=drawingProblem(next,incoming);if(why)throw refuse(why)}
  /* opening a drawing replaces everything, so it respects a protected Before and asks first when there is something to lose */
@@ -570,11 +593,11 @@ async function openFileInner(f){
  const before=snapshot();
  /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
     the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
- try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){throw e.userMessage?e:storageError(e)}
+ let prev;try{prev=await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){throw e.userMessage?e:storageError(e)}
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
  D=next;forgetDrag();centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();if(!saved)markOutOfStep();/* photos changed but the saved drawing did not: say so */
+ const saved=save();if(!saved)await afterRefusedSave(prev);/* photos changed but the saved drawing did not: put them back (if another window saved first) or say so */
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
@@ -602,16 +625,20 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing this version can open (it may be damaged, or made by a newer version).")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
-const flush=()=>{if(readOnly||pendingForeign)return;if(drag&&press?.moved&&!dragStale()){if(damagedBlob===null){try{localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,drag.before)}catch{}}}else save()};
+const flush=()=>{if(readOnly||pendingForeign||foreignOnDisk())return;if(drag&&press?.moved&&!dragStale()){if(damagedBlob===null){try{localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,drag.before)}catch{}}}else save()};
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
+/* a page brought back from the back/forward cache missed the storage events: look at the saved copy again */
+addEventListener("pageshow",e=>{if(e.persisted&&!readOnly&&foreignOnDisk()){if(photoBusy)pendingForeign=true;else goReadOnly()}});
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
 function loadDrawing(data){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
 new ResizeObserver(()=>draw()).observe(svg);
-try{const s=localStorage.getItem(KEY);if(s){let x=null;try{x=JSON.parse(s)}catch{}
- if(x&&x.v===2&&planOk(x.plan)&&Array.isArray(x.openings)&&Array.isArray(x.items))D=normalize(x);
- else{damagedBlob=s;pristineText=JSON.stringify(D);toast(x&&x.v!==2&&x.v!==undefined?"The saved drawing was made by a version this page does not understand, so it was not opened. A new drawing is shown; the saved copy is kept and is not overwritten until you change something (and then a copy of it is kept first).":"The saved drawing is damaged, so it was not opened. A new drawing is shown; the saved copy is kept and is not overwritten until you change something (and then a copy of it is kept first).")}}}catch{toast("The saved drawing could not be opened")}
+try{const s=localStorage.getItem(KEY);if(s){let x=null,next=null,why="";try{x=JSON.parse(s)}catch{}
+ if(x&&x.v===2){try{next=completeDrawing(x);why=drawingProblem(next,[],true)}catch{why="unreadable"}}
+ if(x&&x.v===2&&!why)D=next;
+ else{damagedBlob=s;pristineText=JSON.stringify(D);toast(x&&x.v!==2&&x.v!==undefined?"The saved drawing was made by a version this page does not understand, so it was not opened. A new drawing is shown; the saved copy is kept on this device and is not overwritten until you change something (and then another copy is kept first). The yellow bar lets you download or delete it.":"The saved drawing is damaged, so it was not opened. A new drawing is shown; the saved copy is kept on this device and is not overwritten until you change something (and then another copy is kept first). The yellow bar lets you download or delete it.")}}}catch{toast("The saved drawing could not be opened")}
 go(0);
 showPhotoWarn();/* if photos were left out of step last time, say so now */
+showBackupWarn();
 metaGet().then(on=>{if(on&&!photosBlocked){photosBlocked=true;showPhotoWarn()}});
 loadPhotos().then(draw);

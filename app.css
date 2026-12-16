@@ -69,6 +69,7 @@ button.pic svg{width:46px;height:36px;flex:none}
 
 /* VDRW 1.1.0 (CHG-VDRW-20261214-001): Edit plan bar, the "Centre moved" note, and the About this plan sheet */
 #aboutBtn{min-height:30px;padding:3px 10px;font-size:13px;margin-left:8px}
+#backupWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fff6b8;border-bottom:1px solid #c8650a;font-weight:600}#backupWarn[hidden]{display:none}
 #foreignWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fde8e8;border-bottom:1px solid #b3362c;font-weight:600}#foreignWarn[hidden]{display:none}
 #busyWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fdf0e2;border-bottom:1px solid #c8650a;font-weight:600}#busyWarn[hidden]{display:none}
 #photoWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fde8e8;border-bottom:1px solid #b3362c;font-weight:600}#photoWarn[hidden]{display:none}
