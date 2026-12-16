@@ -37,7 +37,10 @@ function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeou
 let readOnly=false,pendingForeign=false;
 const RO_MSG="This drawing was changed in another window. Reload to continue.";
 const roBlock=()=>{if(readOnly){toast(RO_MSG);return true}return false};
-function save(){if(readOnly)return false;try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
+/* every browser tab has its own id (kept in sessionStorage, which survives a reload of the same tab). Each save notes which tab wrote it, so a change made by this tab's
+   earlier page (a reload) is never mistaken for another window's. Limit: a duplicated browser tab starts with a copy of this id and is not told apart. */
+const TAB=(()=>{try{let t=sessionStorage.getItem("vastudraw.tab");if(!t){t=Math.random().toString(36).slice(2);sessionStorage.setItem("vastudraw.tab",t)}return t}catch{return Math.random().toString(36).slice(2)}})();
+function save(){if(readOnly)return false;try{localStorage.setItem(KEY+".by",TAB);localStorage.setItem(KEY,JSON.stringify(D));return true}catch{toast("This browser could not save. Please download your drawing.");return false}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves

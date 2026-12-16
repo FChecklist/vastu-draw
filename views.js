@@ -82,6 +82,7 @@ function useScreen() {
 /* a second window on the same computer follows at once */
 addEventListener("storage", e => {
   if (e.key !== KEY || !e.newValue || readOnly) return;
+  try { if (localStorage.getItem(KEY + ".by") === TAB) return; } catch { /* cannot tell: treat it as another window */ } /* written by this same tab (for example by the page before a reload) */
   /* ANOTHER window saved the drawing (the browser sends this event only to the other windows). This window does not adopt it and does not write over it:
      it goes read-only with a Reload button (when it is busy with photos it remembers and does so as soon as it is free). */
   if (photoBusy) { pendingForeign = true; return; }

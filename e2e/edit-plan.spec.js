@@ -993,8 +993,8 @@ test('after a failed start-up read, adding a photo re-reads first and leaves exa
   await expect.poll(() => page.evaluate(() => photoReads >= 1 && photosTrusted === false)).toBe(true);
   await page.evaluate(() => sessionStorage.removeItem('failRead')); await aFile(page);
   await page.evaluate(() => addPhoto('w1', window.__file));
-  await expect.poll(() => page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1);
-  expect(await dbIds(page)).not.toBe('orig1');
+  await expect.poll(() => dbIds(page)).not.toBe('orig1'); // the new photo is in
+  expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).length)).toBe(1); // and the old one at that place is gone
 });
 
 test('while photo writes are blocked, adding, deleting and removing a floor are refused and say why; a reload still shows the warning', async ({ page }) => {
@@ -1600,7 +1600,7 @@ test('loadDrawing is refused during a drag, and the picture-import warning says 
 });
 
 // ---- nineteenth audit of PR 52: another window's change makes this window read-only ----
-const foreignSave = page => page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'written by the other window'; const text = JSON.stringify(d); localStorage.setItem(KEY, text); window.__theirs = text; dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: text })); });
+const foreignSave = page => page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'written by the other window'; const text = JSON.stringify(d); localStorage.setItem(KEY + '.by', 'another-tab'); localStorage.setItem(KEY, text); window.__theirs = text; dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: text })); });
 
 test('another window saves the drawing: this window goes read-only with a Reload button, adopts nothing and writes nothing', async ({ page }) => {
   await loadGolden(page); await page.evaluate(() => go(3));
@@ -1687,4 +1687,12 @@ test('the refresh of the stored photos waits behind photo writes that were asked
     await Promise.all([w, r]); return seen;
   }, PNG);
   expect(order).toEqual(['write', 'refresh']);
+});
+
+test('a change written by this same tab (for example by the page before a reload) does not make the window read-only; one from another tab does', async ({ page }) => {
+  await loadGolden(page);
+  const text = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(D)); d.info.client = 'earlier page of this tab'; const t = JSON.stringify(d); localStorage.setItem(KEY + '.by', TAB); localStorage.setItem(KEY, t); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: t })); return t; });
+  expect(await page.evaluate(() => readOnly)).toBe(false);
+  await page.evaluate(t => { localStorage.setItem(KEY + '.by', 'another-tab'); dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: t })); }, text);
+  expect(await page.evaluate(() => readOnly)).toBe(true);
 });
