@@ -45,10 +45,12 @@ for path, want in required.items():
 
 for path in MUST_NOT_BE_SERVED:
     status, ctype, body = fetch(path)
-    if status == 200:
+    if status is None:  # fail closed: a probe that could not be made proves nothing
+        bad.append(f"/{path} could not be probed ({ctype})")
+    elif status == 200:
         bad.append(f"/{path} is served (200); it must not be published")
 
 if bad:
     print("FAIL: " + "; ".join(bad))
     sys.exit(1)
-print(f"OK live {local}: version matches, all {len(required)} required files have the recorded size and content, {len(MUST_NOT_BE_SERVED)} named internal files are not served (folders are not probed)")
+print(f"OK live {local}: version matches, all {len(required)} required files have the recorded size and content, and the {len(MUST_NOT_BE_SERVED)} named internal files did not answer 200 (folders are not probed; this does not prove that no other file was uploaded)")

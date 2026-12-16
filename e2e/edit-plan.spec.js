@@ -952,7 +952,7 @@ test('after a failed read at start-up the photos are not trusted: no photo write
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]); // readable again: the file has the photos
   expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.map(p => p.id)).toEqual(['orig1']);
   expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
-  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosSafe()) return;'); // and Sync.photosSafe() itself is tested below
+  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosSafe() || readOnly || pendingForeign || photoBusy) return;'); // and Sync.photosSafe() itself is tested below
 });
 
 test('a file without nextNo.o gets the start value and opens; every step then shows', async ({ page }) => {
@@ -1866,4 +1866,71 @@ test('hiding the page does not write over what another window saved; a page rest
   expect(await page.evaluate(() => readOnly)).toBe(false);
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   expect(await page.evaluate(() => readOnly)).toBe(true);
+});
+
+// ---- twenty-second audit of PR 52: "Delete saved backup" must never delete what another window saved ----
+test('two real windows: after the other window saved, this window\'s Delete saved backup is refused and nothing of the other window is deleted', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html'); page.on('dialog', d => d.accept());
+  await plant(page, 'unreadable text {');
+  await expect(page.locator('#backupWarn')).toBeVisible();
+  const y = await page.context().newPage(); await y.goto('/index.html'); // boots on the same unreadable saved drawing
+  await y.evaluate(() => change(() => { D.info.client = 'saved by the other window'; })); // writes the backup and its own drawing
+  await expect.poll(() => page.evaluate(() => readOnly)).toBe(true);
+  await expect(page.locator('#backupWarn')).toBeHidden();
+  expect(await page.evaluate(() => deleteBackups())).toBe(false);
+  await page.evaluate(() => document.querySelector('#backupWarn button[data-backupdelete]').click()); // even a click on the (hidden) button
+  expect(await y.evaluate(() => [JSON.parse(localStorage.getItem(KEY)).info.client, localStorage.getItem(KEY + '.damaged-backup')])).toEqual(['saved by the other window', 'unreadable text {']);
+  await y.close();
+});
+
+test('Delete saved backup removes the saved drawing only while it is still exactly the unreadable text', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html');
+  await plant(page, 'unreadable text {');
+  await page.evaluate(() => localStorage.setItem(KEY, 'something saved meanwhile')); // changed on disk (no event arrives)
+  expect(await page.evaluate(() => deleteBackups())).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe('something saved meanwhile');
+  await plant(page, 'second unreadable {');
+  expect(await page.evaluate(() => deleteBackups())).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem(KEY))).toBeNull();
+});
+
+test('save() looks at the disk first: if another window wrote since, it does not write, and a failed drawing write leaves no false "who wrote it" mark', async ({ page }) => {
+  await loadGolden(page);
+  const theirs = await page.evaluate(() => { localStorage.setItem(KEY + '.by', 'another-window'); localStorage.setItem(KEY, 'their drawing text'); return 'their drawing text'; }); // no storage event
+  expect(await page.evaluate(() => save())).toBe(false);
+  expect(await page.evaluate(() => [localStorage.getItem(KEY), readOnly])).toEqual([theirs, true]);
+  await loadGolden(page);
+  await page.evaluate(() => { localStorage.setItem(KEY + '.by', 'older-writer'); knownBy = 'older-writer'; }); // the drawing on disk was last written by someone else, and this page knows that
+  const by = 'older-writer';
+  await page.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'vastudraw.app') throw new DOMException('full', 'QuotaExceededError'); return o.apply(this, arguments); }; });
+  expect(await page.evaluate(() => save())).toBe(false);
+  expect(await page.evaluate(() => [localStorage.getItem(KEY + '.by'), foreignOnDisk(), readOnly])).toEqual([by, false, false]);
+});
+
+test('putting the photos back after a refused drawing save: done when they are still the ones this window committed, left alone when another window changed them', async ({ page }) => {
+  await page.goto('/index.html'); await otherPlan(page);
+  const rowA = { id: 'A', floor: 'f1', stage: 'before', at: 'w1', src: PNG }, rowB = { id: 'B', floor: 'f1', stage: 'before', at: 'w2', src: PNG };
+  // 1: this window committed A (before: nothing); a foreign save is pending: the photos go back to nothing
+  await page.evaluate(async a => { const prev = await photoStore.apply([{ op: 'put', row: a }]); const committed = photos.map(p => p.id).sort().join(); pendingForeign = true; await afterRefusedSave(prev, committed); }, rowA);
+  expect(await dbIds(page)).toBe('');
+  expect(await page.evaluate(() => readOnly)).toBe(true);
+  // 2: another window added B meanwhile: nothing is overwritten
+  await page.reload(); await otherPlan(page);
+  await page.evaluate(async ([a, b]) => { const prev = await photoStore.apply([{ op: 'put', row: a }]); const committed = photos.map(p => p.id).sort().join(); await store('readwrite', s => s.put(b)); pendingForeign = true; await afterRefusedSave(prev, committed); }, [rowA, rowB]);
+  expect(await dbIds(page)).toBe('A,B');
+  await expect(page.locator('#toast')).toContainText('left as they are');
+});
+
+test('a saved drawing that Open refuses (a screen cannot be built from it) is also treated as damaged at start-up: kept, and backed up before the first write', async ({ page }) => {
+  await plantInit(page); await page.goto('/index.html');
+  const odd = goldenDrawing(); odd.printed = 5; // passes the shape checks; only building the screens fails
+  page.on('dialog', d => d.accept()); await page.evaluate(() => go(9));
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(odd, []));
+  await expect(page.locator('#toast')).toContainText('not a Vastu Draw drawing'); // Open refuses it
+  await plant(page, JSON.stringify(odd));
+  await expect(page.locator('#toast')).toContainText('could not be shown');
+  expect(await page.evaluate(() => P().walls.length)).toBe(0);
+  await expect(page.locator('#backupWarn')).toBeVisible();
+  await page.evaluate(() => change(() => { D.info.client = 'first real change'; }));
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY + '.damaged-backup')).printed)).toBe(5);
 });

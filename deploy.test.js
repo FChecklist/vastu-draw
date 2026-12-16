@@ -172,3 +172,14 @@ test('a folder that fails its own check is removed after a build, and a half-bui
   r = run({ VDRW_FORCE_COPY_FAIL: '1' }, a); assert.notEqual(r.status, 0); assert.equal(fs.existsSync(a), false, 'a half-built folder was left behind');
   clean(a);
 });
+test('--for-deploy refuses test switches and an untagged HEAD', () => {
+  const dir = tmp('n'); clean(dir);
+  const withEnv = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--for-deploy', dir], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, VDRW_TEST: '1' } });
+  assert.equal(withEnv.status === 0, false); assert.match(withEnv.stdout + withEnv.stderr, /refuses test switches/);
+  const clean_env = { ...process.env }; for (const k of Object.keys(clean_env)) if (k.startsWith('VDRW_')) delete clean_env[k];
+  const untagged = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--for-deploy', dir], { cwd: __dirname, encoding: 'utf8', env: clean_env });
+  const tagged = spawnSync('git', ['describe', '--exact-match', '--tags', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).status === 0;
+  if (!tagged) { assert.equal(untagged.status === 0, false); assert.match(untagged.stdout + untagged.stderr, /needs HEAD to be a tagged release/); }
+  assert.equal(fs.existsSync(dir), false);
+  clean(dir);
+});

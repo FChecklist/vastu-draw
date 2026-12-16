@@ -90,7 +90,7 @@ const Sync = (() => {
         if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
       } else { s.base = null; s.rev = head.rev; }
     }
-    if (!photosSafe()) return; /* photos may be out of step: do not send the drawing now */
+    if (!photosSafe() || readOnly || pendingForeign || photoBusy) return; /* photos may be out of step: do not send the drawing now */
     const mine = toWire();
     if (!s.base || !Merge.same(mine, s.base)) {
       const res = await call(`/drawing?base=${s.rev}`, { method: "PUT", body: await seal(mine) });
@@ -99,7 +99,7 @@ const Sync = (() => {
     }
     /* photos: one the other side had before and no longer has was deleted; a new one is copied across */
     await loadPhotos();
-    if (!photosSafe()) return; /* photos could not be read, or may be out of step: never treat the list in memory as the truth, so nothing is deleted on the other side */
+    if (!photosSafe() || readOnly || pendingForeign || photoBusy) return; /* photos could not be read, or may be out of step: never treat the list in memory as the truth, so nothing is deleted on the other side */
     const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
     let changed = false;
     for (const id of there) if (!here.has(id)) {
@@ -111,7 +111,7 @@ const Sync = (() => {
       await photoStore.apply([{ op: "put", row: photo }]); here.add(id); changed = true;
     }
     for (const p of photos) if (!there.has(p.id)) {
-      if (known.has(p.id)) { await photoStore.apply([{ op: "delete", id: p.id }]); here.delete(p.id); changed = true; continue; }
+      if (known.has(p.id) && there.size > 0) { /* never delete local photos because the relay list is empty */ await photoStore.apply([{ op: "delete", id: p.id }]); here.delete(p.id); changed = true; continue; }
       await call(`/p-${p.id}`, { method: "PUT", body: await seal(p) }); there.add(p.id);
     }
     if (on !== s) return;
