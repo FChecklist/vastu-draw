@@ -19,7 +19,7 @@ async function openChakra(page) {
   await expect(page.locator('#board circle').first()).toBeAttached();
 }
 
-for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }], ['1366 x 768 laptop', { width: 1366, height: 768 }]]) {
+for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }], ['390 x 844 phone', { width: 390, height: 844 }], ['1366 x 768 laptop', { width: 1366, height: 768 }]]) {
   test.describe(`Astro layer at ${name}`, () => {
     test.use({ viewport });
 
@@ -33,7 +33,7 @@ for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }]
       expect(await page.evaluate(() => D.astro === true)).toBe(false);
       expect(await page.locator('#board [data-astro]').count()).toBe(0);
       await expect(page.locator('#side button[data-astro-on]')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.locator('#side button[data-astro-on]')).toContainText('Show the Astro layer ring');
+      await expect(page.locator('#side button[data-astro-on]')).toContainText('Astro layer ring');
     });
 
     test('on shows 12 sign arcs, the owner caption, and the setting survives a reload', async ({ page }) => {
@@ -77,6 +77,8 @@ for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }]
       await page.locator('#side button[data-astro-on]').click();
       const arcs = () => page.evaluate(() => [...document.querySelectorAll('#board path[data-astro]')].map(p => p.getAttribute('d')).join('#'));
       const labels = () => page.evaluate(() => [...document.querySelectorAll('#board text[data-astro-label]')].map(t => t.textContent).join('|'));
+      // wait until the ring is drawn before the baseline is read (the page redraws after the switch)
+      await expect(page.locator('#board path[data-astro]')).toHaveCount(12);
       const a0 = await arcs(), l0 = await labels();
       await page.evaluate(() => setNorth(45));
       expect(await arcs()).toBe(a0);
@@ -118,12 +120,33 @@ for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }]
       await page.evaluate(() => { Storage.prototype.setItem = window.__orig; });
     });
 
-    test('the report (print) carries the layer and its caption when the layer is on', async ({ page }) => {
+    test('switching the layer off removes the ring and the tap line, and saves the switch as off', async ({ page }) => {
+      await openChakra(page);
+      await page.locator('#side button[data-astro-on]').click();
+      await page.locator('#board path[data-astro="3"]').first().dispatchEvent('click');
+      await expect(page.locator('#astroLine')).toBeAttached();
+      await page.locator('#side button[data-astro-on]').click();
+      expect(await page.locator('#board [data-astro]').count()).toBe(0);
+      await expect(page.locator('#astroLine')).toHaveCount(0);
+      expect(await page.evaluate(() => D.astro)).toBe(false);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).astro)).toBe(false);
+    });
+
+    test('the report (print) carries the caption, the ring and a legible sign legend (no small labels)', async ({ page }) => {
       await openChakra(page);
       await page.locator('#side button[data-astro-on]').click();
       await page.evaluate(() => report());
       await expect(page.locator('#sheet')).toContainText(CAPTION);
-      expect(await page.locator('#sheet svg path[data-astro]').count()).toBeGreaterThanOrEqual(12);
+      expect(await page.locator('#sheet svg path[data-astro]').count()).toBe(12);
+      // the ring carries no text in the report: its labels would be scaled down with the sheet
+      expect(await page.locator('#sheet svg text[data-astro-label]').count()).toBe(0);
+      // the legend lists the 12 signs, each cell at 12 px or more as laid out on this screen
+      const legend = await page.evaluate(() => ({
+        rows: document.querySelectorAll('#sheet table.astro-legend tr').length - 1,
+        px: Math.min(...[...document.querySelectorAll('#sheet table.astro-legend td')].map(td => parseFloat(getComputedStyle(td).fontSize))),
+      }));
+      expect(legend.rows).toBe(12);
+      expect(legend.px).toBeGreaterThanOrEqual(12);
     });
   });
 }

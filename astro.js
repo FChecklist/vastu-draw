@@ -55,8 +55,8 @@
   }
 
   /* Geometry of the ring, in multiples of R (the radius of the 16-zone chakra): the ring sits just outside the 16-zone circle,
-     from 1.03 R to 1.25 R. The drawing is 2.6 R across when the layer is on (2.1 R when it is off, as before). */
-  const RING_IN = 1.03, RING_OUT = 1.25, HALF = 1.3;
+     from 1.03 R to 1.30 R (a band of about 32 px on a 360 px phone, above the 24 px tap target). The drawing is 2.72 R across when the layer is on (2.1 R when it is off, as before). */
+  const RING_IN = 1.03, RING_OUT = 1.30, HALF = 1.36;
   const LABEL_PX = 12;      /* smallest legible label on a 360 px phone */
   const SYMBOL_PX = 14;     /* a crowded sign is shown as its symbol at this size */
   const INK = '#4b3a73', LINE = '#6b4f9e';
@@ -65,7 +65,7 @@
   const f = n => String(Math.round(n * 1000) / 1000);
   /* the ring as SVG text. pxPerUser = screen pixels per drawing unit, so a label is set in pixels and keeps its size on any screen.
      A sign whose name does not fit along its arc is drawn as its symbol; its name is then on the tap line. Each sign is a tap target. */
-  function ring(c, R, pxPerUser) {
+  function ring(c, R, pxPerUser, labels = true) {
     const ri = RING_IN * R, ro = RING_OUT * R, mid = (ri + ro) / 2, u = 1 / pxPerUser;
     let s = '';
     SIGNS.forEach(sg => {
@@ -78,10 +78,12 @@
     s += `<circle cx="${c.x}" cy="${c.y}" r="${f(ro)}" fill="none" stroke="${LINE}" stroke-width="${f(u)}"/>`;
     for (let k = 0; k < PADA_COUNT; k++) {
       const a = at(c, ri, k * PADA_DEG), b = at(c, ro, k * PADA_DEG);
-      s += `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}" stroke="${LINE}" stroke-width="${f(u)}"/>`;
+      /* pointer-events none: a tick lies on a boundary, so a tap there must still reach the sign arc */
+      s += `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}" stroke="${LINE}" stroke-width="${f(u)}" pointer-events="none"/>`;
     }
     /* a name along its arc (text runs with the ring, kept upright) when it fits; else the symbol. Labels ignore the pointer, so a tap reaches the arc under them. */
     const arcPx = arcLen => arcLen * pxPerUser;
+    if (!labels) return s;   /* the report draws no labels on the ring: its legend lists the signs at a legible size */
     SIGNS.forEach(sg => {
       const m = sg.start + sg.span / 2, p = at(c, mid, m), rot = m > 90 && m < 270 ? m + 180 : m;
       const arc = mid * sg.span * Math.PI / 180;               /* the arc's length in drawing units at the label's radius */

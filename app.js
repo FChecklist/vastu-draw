@@ -289,7 +289,7 @@ function planSvg(r,k,o={}){
  return s}
 const dot=(c,k)=>`<circle cx="${c.x}" cy="${c.y}" r="${6*k}" fill="#c8650a" stroke="#fff" stroke-width="${2*k}"/>`;
 /* the chakra stands still with north at the top; the drawing turns under it */
-function chakraSvg(v,size){
+function chakraSvg(v,size,astroLabels=true){
  const c=v.c,R=Math.max(...v.pts.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size;
  const on=(rad,deg)=>({x:c.x+rad*Math.sin(deg*Math.PI/180),y:c.y-rad*Math.cos(deg*Math.PI/180)});
  let s=`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="#fffaf2"/>`;
@@ -301,11 +301,13 @@ function chakraSvg(v,size){
     drawing are exactly as in 1.1.1. With it on the box is wider so the ring fits; layer 1 keeps its own numbers and colours. The ring
     is in compass directions (north at the top), like the 16 labels: the plan turns under it and the ring does not. */
  const astro=D.astro===true,half=astro?Astro.HALF*R:R*1.05,wide=astro?Astro.HALF*2*R:R*2.1;
- return{box:`${c.x-half} ${c.y-half} ${wide} ${wide}`,body:s+(astro?Astro.ring(c,R,size/wide):"")+dot(c,k)}}
+ return{box:`${c.x-half} ${c.y-half} ${wide} ${wide}`,body:s+(astro?Astro.ring(c,R,size/wide,astroLabels):"")+dot(c,k)}}
 /* VDRW 1.2.0: the Astro layer switch and its one-line result, shown on step 6 (North) with the chakra. The caption is the owner's wording. */
-function astroPanel(){
+/* VDRW 1.2.0: the sign legend under the ring in the report. The ring has no text in the report (the scaled sheet would make it smaller
+   than 12 px), so each sign is listed here at 13 px, with its symbol, zone, padas and degrees. */
+function astroLegend(){return`<table class="astro-legend" style="font-size:13px"><tr><th>Sign</th><th>Zone</th><th>Padas</th><th>Degrees (compass)</th></tr>${Astro.SIGNS.map(s=>`<tr><td>${s.symbol} ${esc(s.name)}</td><td>${esc(s.zone)}</td><td>${s.padas.join(", ")}</td><td>${s.start} to ${s.end}</td></tr>`).join("")}</table>`}function astroPanel(){
  const on=D.astro===true,line=astroPick===null?"Tap a sign on the outer ring to see its zone, padas and degrees.":Astro.describe(Astro.SIGNS[astroPick]);
- return`<button data-astro-on aria-pressed="${on}">${on?"Hide the Astro layer ring":"Show the Astro layer ring"}</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`<p id="astroLine" aria-live="polite">${esc(line)}</p>`:"")}
+ return`<button data-astro-on aria-pressed="${on}">Astro layer ring</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`<p id="astroLine" aria-live="polite">${esc(line)}</p>`:"")}
 /* each zone against the average of the 16. Upper line: half way from the average to the largest zone.
    Lower line: half way from the average to the smallest zone. */
 const LEVEL={higher:"#c8650a",balanced:"#4f8a4c",lower:"#2f6f9f"};
@@ -421,14 +423,14 @@ function stepPanel(r,c){const i=D.info;
 function report(){
  const r=rooms(),c=centre(r),i=D.info;if(!c){toast("Close the outer walls first");return}
  const keep=sel;sel=null;
- const whole=floorView(),ch=chakraSvg(whole,800),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
+ const whole=floorView(),ch=chakraSvg(whole,800,false),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
   box=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m],k=box[2]/800,
   plain=planSvg(r,k,{wallNo:true,lengths:true,corners:true});
  sel=keep;
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
- <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
+ <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
  <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
