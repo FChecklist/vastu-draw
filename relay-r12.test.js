@@ -196,3 +196,20 @@ test('R12 m-1: the binding is made with the room id of the URL; a ticket alone (
     assert.deepEqual(bindings.map(b => b.room), [C], 'the binding holds the room id of the URL, nothing else');
   });
 });
+
+// ---- R11 (conditional major): ctx.id.name can be undefined inside the object; the registry must still never run as a room ----
+test('R11: with ctx.id.name undefined, the registry alarm frees nothing it should keep, and a room timer never touches the ticket table', async () => {
+  await withSim(KEY, async s => {
+    const invisible = new rs.Sim(mod, KEY, { nameVisible: false });
+    s.restore();
+    try {
+      const e = entry(invisible);
+      assert.equal((await worker().default.fetch(req(`/r/${A}/drawing?base=0`, { method: 'PUT', headers: { 'x-ticket': await code(7) }, body: SMALL }), e)).status, 200);
+      assert.equal(invisible.object(A).ctx.id.name, undefined, 'the name is not visible');
+      invisible.store(rs.REGISTRY).alarm = invisible.now;            // the registry's reconcile timer is due
+      await invisible.runDueAlarms();
+      assert.deepEqual(Object.keys(invisible.store(rs.REGISTRY).data.get('tickets') || {}), ['7'], 'the binding survives the registry timer');
+      assert.ok(invisible.store(A).data.has('index'), 'the room keeps its data');
+    } finally { invisible.restore(); }
+  });
+});

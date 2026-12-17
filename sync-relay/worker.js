@@ -203,6 +203,7 @@ export class Room {
     const op = url.pathname.split("/")[2];
     const room = url.searchParams.get("room") || "";
     if (request.method !== "POST") return json({ error: "not allowed" }, 405);
+    if ((await this.ctx.storage.get("kind")) !== "registry") await this.ctx.storage.put("kind", "registry");   // this object is the registry (see alarm)
     if (op === "reconcile") {
       try { await this.reconcile(); return json({ ok: true }); } catch { return json({ error: "reconcile failed" }, 503); }
     }
@@ -438,11 +439,15 @@ export class Room {
     } catch { return json({ error: "not erased" }, 503); }
   }
 
-  alarm() {
-    if (this.roomName() === REGISTRY) return this.serial(() => this.reconcileTimer());   // the registry's own timer: it re-checks its rooms, and never erases itself
+  // Which object this is is written in its own storage (audit R11): the registry writes kind "registry" on its first operation.
+  // ctx.id.name is NOT used: in production it can be undefined inside the object, and then the registry would run the room timer.
+  async alarm() {
+    let kind;
+    try { kind = await this.ctx.storage.get("kind"); }
+    catch { await this.armAt(Date.now() + backoff(1)); return; }   // unknown role: never guess; try again later
+    if (kind === "registry") return this.serial(() => this.reconcileTimer());   // the registry's own timer: it re-checks its rooms, and never erases itself
     return this.serial(() => this.onTimer());
   }
-  roomName() { return this.ctx.id && this.ctx.id.name; }
   // The registry's timer: reconcile, then re-arm. A failed reconcile is kept for the next run, with backoff.
   async reconcileTimer() {
     let ok = false;
@@ -472,12 +477,17 @@ export class Room {
   async expireOrKeep() {
     const index = await this.ctx.storage.get("index");
     if (index && index.deadline > Date.now()) { await this.sweepOrphans(index); return index.deadline; }   // a live room: orphans of a failed save go now
-    let room = (index && index.room) || "";
-    if (!room) { const i = await this.ctx.storage.get("intent"); room = (i && i.room) || this.roomName() || ""; }
+    // The room id is kept in the room's own state until its ticket is released (index, intent, or "meta" once the index is gone).
+    // It is never taken from the object's name (audit R11).
+    const meta = (await this.ctx.storage.get("meta")) || {};
+    let room = (index && index.room) || meta.room || "";
+    if (!room) { const i = await this.ctx.storage.get("intent"); room = (i && i.room) || ""; }
+    if (room && meta.room !== room) { meta.room = room; await this.ctx.storage.put("meta", meta); }
     if (index) await this.ctx.storage.delete("index");     // the room expires: nothing names its data any more
     await this.sweepOrphans(null);                          // every key goes, the intent record too (R9 F-6, R7 M-2)
     if ((await roomKeys(this.ctx.storage)).length > 0) throw new Error("keys remain after cleanup");
-    if ((await this.registryCall("release", room)) !== 200) throw new Error("registry release failed");
+    // a room with no id left in its state holds nothing (no index, no intent): the registry's reconcile frees its ticket
+    if (room && (await this.registryCall("release", room)) !== 200) throw new Error("registry release failed");
     return null;
   }
   webSocketMessage() { /* devices only listen */ }

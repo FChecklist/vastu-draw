@@ -104,7 +104,7 @@ Cloudflare dashboard > Security > WAF > Rate limiting rules, for the Worker's ho
 - **Ticket checks.** The check character catches a typo only. The tag is compared in constant time.
 
 ## Tests
-`node --test` (from the repository root) runs the relay suites: `relay-v2.test.js`, `relay-hardening.test.js`, `relay-wipe.test.js`, `relay-r11.test.js` (the fault findings of audit R11), `relay-r12.test.js` (the findings of audit R12), and `relay-fault-harness.test.js` (every storage and registry call of three scenarios, five fault modes, unsliced; about three minutes). The fault harness and its simulator are in `sync-relay/tools/relay-sim.mjs`.
+`node --test` (from the repository root) runs the relay suites: `relay-v2.test.js`, `relay-hardening.test.js`, `relay-wipe.test.js`, `relay-r11.test.js` (the fault findings of audit R11), `relay-r12.test.js` (the findings of audit R12), and `relay-fault-harness.test.js` (every storage and registry call of three scenarios, five fault modes, unsliced, each run twice: with `ctx.id.name` visible and undefined; each run has a 10 s watchdog that names the call it was waiting in). The fault harness and its simulator are in `sync-relay/tools/relay-sim.mjs`. The Worker never reads `ctx.id.name`: a room keeps its id in its own state, and the registry marks itself in its storage.
 
 ## Not built
 - Salt rotation and per-IP limits: there is no IP data, so none applies.

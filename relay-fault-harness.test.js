@@ -31,10 +31,10 @@ async function setup() {
   return { mod, tk };
 }
 const sims = [];
-async function newSim() {
+async function newSim(nameVisible = true) {
   const { mod: m } = await setup();
   const { Sim } = await import(pathToFileURL(T('sync-relay/tools/relay-sim.mjs')).href);
-  const s = new Sim(m, TICKET_KEY);
+  const s = new Sim(m, TICKET_KEY, { nameVisible });
   sims.push(s);
   return s;
 }
@@ -92,12 +92,15 @@ function scenarios() {
 }
 
 // Runs the steps under one plan, then settles and checks. Returns the list of violations (empty = all invariants hold).
-async function runOne(steps, plan) {
-  const { newModel, runSteps, checkLive, settle, quiesce, checkExpired } = await simModule();
-  const s = await newSim();
+// One run, with a watchdog: a run that has not ended after WATCHDOG_MS is reported with the call it was waiting in (audit R11).
+const WATCHDOG_MS = 10000;
+const describeCall = e => (e ? `${e.where} ${e.key || ''} (object ${String(e.id || '').slice(0, 4)})` : 'no call yet');
+async function runOne(steps, plan, nameVisible = true) {
+  const { newModel, runSteps, checkLive, settle, quiesce, checkExpired, within, PROBE_MS } = await simModule();
+  const s = await newSim(nameVisible);
   const model = newModel();
   const out = [];
-  try {
+  const body = (async () => {
     if (plan) s.plans.set(plan.at, plan.mode);
     await runSteps(s, steps, model);
     out.push(...model.violations);
@@ -109,16 +112,21 @@ async function runOne(steps, plan) {
     // I5, continued: every ticket can admit a new room again
     for (const n of new Set(steps.filter(x => x.ticket).map(x => x.ticket))) {
       const room = hex(0xf00 + n);
-      const res = await s.client(room, new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'x-ticket': await codeFor(n) }, body: SMALL }));
-      if (res.status !== 200) out.push(`I5 ticket ${n} cannot admit a new room after expiry (answered ${res.status})`);
+      const r = await within(s.client(room, new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'x-ticket': await codeFor(n) }, body: SMALL })), PROBE_MS);
+      if (r.timedOut || !r.ok || r.value.status !== 200) out.push(`I5 ticket ${n} cannot admit a new room after expiry (${r.timedOut ? 'no answer' : r.ok ? r.value.status : r.error.message})`);
     }
     if (s.alarmErrors.length) out.push(`an alarm rejected: ${s.alarmErrors.map(e => e.error.message).join('; ')}`);
-  } finally {
-    s.restore();
-    s.stores.clear();
-    s.instances.clear();
+    return out;
+  })();
+  let watchdog;
+  const expired = new Promise(resolve => { watchdog = setTimeout(() => resolve('WATCHDOG'), WATCHDOG_MS); });
+  const result = await Promise.race([body, expired]);
+  clearTimeout(watchdog);
+  s.restore();
+  if (result === 'WATCHDOG') {
+    return [`WATCHDOG: the run did not end within ${WATCHDOG_MS / 1000} s; it was waiting in call #${s.calls}: ${describeCall(s.log[s.calls - 1])}`];
   }
-  return out;
+  return result;
 }
 
 async function countCalls(steps) {
@@ -133,8 +141,9 @@ async function withCodes(steps) {
   return steps;
 }
 
-for (const [name, raw] of Object.entries(scenarios())) {
-  test(`fault sweep, every call and every mode, unsliced: ${name}`, async () => {
+// Every scenario runs twice: with ctx.id.name visible, and with it undefined (as it can be in production; audit R11).
+for (const nameVisible of [true, false]) for (const [name, raw] of Object.entries(scenarios())) {
+  test(`fault sweep, every call and every mode, unsliced: ${name} [ctx.id.name ${nameVisible ? 'visible' : 'undefined'}]`, async () => {
     const steps = await withCodes(raw);
     const { MODES } = await simModule();
     const n = await countCalls(steps);
@@ -144,12 +153,12 @@ for (const [name, raw] of Object.entries(scenarios())) {
     for (const mode of MODES) {
       for (let at = 1; at <= n; at++) {
         runs++;
-        const v = await runOne(steps, { at, mode });
+        const v = await runOne(steps, { at, mode }, nameVisible);
         if (v.length) failures.push(`${mode} at call ${at}: ${v.slice(0, 3).join(' | ')}`);
       }
     }
     // the clean run must hold too
-    const clean = await runOne(steps, null);
+    const clean = await runOne(steps, null, nameVisible);
     assert.deepEqual(clean, [], 'the clean run holds every invariant');
     assert.deepEqual(failures.slice(0, 12), [], `${failures.length} of ${runs} faulted runs broke an invariant (first 12 shown)`);
   });

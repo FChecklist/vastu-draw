@@ -14,7 +14,8 @@ export const MIN = 60 * 1000, DAY = 24 * 3600 * 1000, KEEP = 7 * DAY;
 export const REGISTRY = "__registry__";
 export const T0 = 1_800_000_000_000;
 export const MODES = ["throw", "applyThrow", "hang", "crash", "crashApplied"];
-export const STEP_MS = 40;             // a step that has not answered after this long (real time) is taken as hung
+export const STEP_MS = 150;            // a step that has not answered after this long (real time) is taken as hung (generous: test files run in parallel)
+export const PROBE_MS = 5000;         // the reads and probes made after a run (real time)
 const clone = v => (v === undefined ? undefined : structuredClone(v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -24,10 +25,10 @@ export function faultError(mode, where) {
   return e;
 }
 // Resolves to {ok, value} or {ok:false, error} or {timedOut:true}, never waits longer than STEP_MS.
-export async function within(promise) {
+export async function within(promise, ms = STEP_MS) {
   return Promise.race([
     promise.then(value => ({ ok: true, value }), error => ({ ok: false, error })),
-    sleep(STEP_MS).then(() => ({ timedOut: true })),
+    sleep(ms).then(() => ({ timedOut: true })),
   ]);
 }
 
@@ -43,7 +44,9 @@ export class Sim {
     this.deleteSizes = [];
     this.log = [];                  // one entry per call: { n, where, key, id }
     this.alarmErrors = [];
-    this.envBase = { TICKET_KEY: ticketKey, CALL_MS: 10, ...env };
+    const { nameVisible = true, ...rest } = env;
+    this.nameVisible = nameVisible;   // false: ctx.id.name is undefined inside the objects, as it can be in production (audit R11)
+    this.envBase = { TICKET_KEY: ticketKey, CALL_MS: 10, ...rest };
     this.realNow = Date.now;
     Date.now = () => this.now;
   }
@@ -69,7 +72,7 @@ export class Sim {
     let rec = this.instances.get(id);
     if (!rec) {
       const inst = { dead: false };
-      const ctx = { id: { name: id }, storage: this.storageFor(id, inst), getWebSockets: () => [], acceptWebSocket() {} };
+      const ctx = { id: this.nameVisible ? { name: id } : { toString: () => id }, storage: this.storageFor(id, inst), getWebSockets: () => [], acceptWebSocket() {} };
       rec = { inst, room: new this.mod.Room(ctx, this.envFor(id, inst)) };
       this.instances.set(id, rec);
     }
@@ -234,7 +237,10 @@ export async function checkLive(sim, model) {
   for (const [key, e] of model.keys) {
     if (sim.now - e.ackAt > KEEP) continue;             // older than 7 days: its erase may be due, not checked here
     const [room, name] = key.split("/");
-    const res = await sim.client(room, new Request(`https://relay.test/r/${room}/${name}`));
+    const r = await within(sim.client(room, new Request(`https://relay.test/r/${room}/${name}`)), PROBE_MS);
+    if (r.timedOut) { sim.killAll(); out.push(`I4 ${key}: the read did not answer`); continue; }
+    if (!r.ok) { out.push(`I4 ${key}: the read threw ${r.error.message}`); continue; }
+    const res = r.value;
     const got = res.status === 404 ? null : res.status === 200 ? new Uint8Array(await res.arrayBuffer()) : undefined;
     if (got === undefined) { out.push(`I4 ${key}: GET answered ${res.status}`); continue; }
     const allowed = [e.ack, ...e.maybe];
