@@ -2,7 +2,20 @@
 
 ## Unreleased
 
-- Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. Not an app release: VERSION stays 1.1.1.
+- Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. This relay work is recorded here only; it is not an app release entry.
+
+## 1.2.0 - 2026-12-17
+
+Minor: the Astro layer (layer 2), a ring outside the 16-zone chakra. Off by default. Layer 1 (the 16 zones, the centre and North) keeps its numbers and colours. The drawing format is still 2; an old drawing opens as before (the switch is absent, so it is off).
+
+- Astro layer: owner's Astro Vastu table (source not published). The table is 12 signs over 32 padas (8 per side, 11.25 degrees each, compass degrees clockwise, N1 at 315). It is in `astro.js` (one data module) and is shown only when switched on.
+- Step 6 (North, the chakra) has an "Astro layer ring" on/off button (aria-pressed shows the state). The ring sits outside the 16-zone circle, in compass directions (north at the top, like the 16 labels): the plan turns under it, and the ring does not turn with North. A sign's name is shown along its arc at 12 px or more when it fits, else its symbol; tap a sign to see its zone, padas and degrees on one line. Tapping changes nothing in the drawing and is not saved.
+- Report and printing: the ring has no text (it is scaled with the sheet); a sign legend under it lists the 12 signs at 13 px with zone, padas and degrees.
+- The switch is a saved setting: it goes through the one save rule (transactNow). If the save is refused, the switch goes back and the message says nothing was changed.
+- The layer is in the report and in printing when it is on, with the owner's caption.
+- Not included (parked for an owner decision): the 108-nakshatra-pada ring, and the 345 to 15 "Cancer at North" convention.
+- Tests: astro.test.js (table, boundaries, 400 random angles, rotation), e2e/astro-layer.spec.js (360, 390 and 1366 px), structure.test.js (the switch writes only inside the transaction rule).
+- Privacy and terms pages: the version stamp only (no wording change).
 
 ## 1.1.1 - 2026-12-17
 

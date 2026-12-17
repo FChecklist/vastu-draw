@@ -1,5 +1,6 @@
 /* Several floors in one drawing, and "what to check": this floor, chosen rooms, or the whole building.
-   Uses the globals of app.js; every function here is called only after app.js has loaded. */
+   Uses the globals of app.js; every function here is called only after app.js has loaded.
+   Project VDRW. Version 1.2.0. Change CHG-VDRW-20261217-001, 17 Dec 2026: the Astro caption in a per-floor report page only. */
 const LEVELS = ["Basement", "Ground", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 /* what belongs to one floor; the open floor lives in D itself, the others in D.floors */
 const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other"];
@@ -189,9 +190,9 @@ function scopeBar(v) {
 /* one page of the report for a room, rooms together, or the building */
 function reportPage(v, heading) {
   if (!v.c) return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.why || "Not closed yet.")}</p>`;
-  const chakra = chakraSvg(v, 800), chart = chartSvg(v.faces, v.c, v.sk), area = Math.round(v.c.area / v.pf / v.pf);
+  const chakra = chakraSvg(v, 800, false), chart = chartSvg(v.faces, v.c, v.sk), area = Math.round(v.c.area / v.pf / v.pf);
   if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step 5, on every floor used) and North (step 6) confirmed.</p>`;
-  return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>
+  return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}
     <h4>Doors</h4>${doorTable(v)}<h4>Items</h4>${itemTable(v)}<h4>Area by direction</h4><svg viewBox="0 0 750 360">${chart.body}</svg>${zoneTable(chart, v.pf)}`;
 }
 function extraPages() {

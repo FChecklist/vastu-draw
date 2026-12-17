@@ -1,4 +1,4 @@
-# Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001.
+# Project VDRW. Version 1.2.0. Change CHG-VDRW-20261214-001 (1.2.0 added astro.js to the allow list, CHG-VDRW-20261217-001).
 # Purpose: BUILD the folder that is uploaded to Cloudflare Pages, and CHECK that exact folder.
 #   python build_upload.py                  builds dist-upload/ from the files git tracks, minus what .assetsignore lists, then checks it
 #   python build_upload.py --verify-only F  checks any folder F (for example the one about to be uploaded) without building
@@ -27,7 +27,7 @@ DENY_NAMES = ["README.md", "CHANGELOG.md", "package.json", "package-lock.json", 
               "DEPLOYS.md", "VERSIONING.md", "READING-RULES.md", "deploy-required.json"]
 DENY_GLOBS = ["*.py", "*.test.js", "TEST-REPORT-*.md", "pw.local.config.js"]
 ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "404.html", "app.css", "phone.css", "laptop.css",
-                   "about.js", "app.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
+                   "about.js", "app.js", "astro.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
                    "ocr.js", "phone.js", "photos.js", "pictures.js", "reader.js", "sync.js", "views.js",
                    "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]

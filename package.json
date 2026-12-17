@@ -3,6 +3,7 @@
   "private": true,
   "description": "Browser tests for Vastu Draw (run in CI, not in the app)",
   "scripts": {
+    "test": "node --test",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
