@@ -31,6 +31,8 @@ function fakeCtx() {
       delete: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k); },
       deleteAll: async () => { data.clear(); },
       setAlarm: async time => { state.alarm = time; },
+      getAlarm: async () => state.alarm,
+      deleteAlarm: async () => { state.alarm = null; },
     },
     getWebSockets: () => [],
     acceptWebSocket() {},
@@ -255,13 +257,14 @@ function failRegistry(env, { match, status, times }) {
   };
 }
 
-test('a room is not erased while its slot cannot be given back: the alarm stops, the data stays, and a retry erases it and frees the slot', async () => {
+test('a room is not erased while its slot cannot be given back: nothing is erased, the timer comes back later, and a retry erases it and frees the slot', async () => {
   const worker = await loadWorker(); const env = makeEnv(worker);
   const room = env.ROOMS.get(roomName(1));
   assert.equal((await putTo(worker, env, roomName(1))).status, 200);
   failRegistry(env, { match: '/registry/release', status: 500, times: 1 });
-  await assert.rejects(room.alarm());                              // the release failed: the alarm fails and erases nothing
+  await room.alarm();                                              // the release failed: nothing is erased, and the timer is set again
   assert.ok(await room.ctx.storage.get('index'), 'the saved data is still there');
+  assert.ok(room.ctx.state.alarm > Date.now(), 'the timer comes back later');
   await room.alarm();                                              // the retry gives the slot back and erases the room
   assert.equal(await room.ctx.storage.get('index'), undefined);
   for (let i = 2; i <= 21; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200, `room ${i} gets a slot`);
@@ -294,4 +297,91 @@ test('a registry that cannot answer is reported as busy (429), not as a full rel
   assert.equal((await res.json()).error, 'busy');
   assert.equal(await env.ROOMS.get(roomName(3)).ctx.storage.get('index'), undefined);
   assert.equal((await putTo(worker, env, roomName(3))).status, 200, 'the next try gets the slot');
+});
+
+// Round 27 (audit B5, relay R-1 to R-4). Each test names the failure it covers.
+const putBytes = (worker, env, room, bytes, base = 0) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=${base}`, { method: 'PUT', body: new Uint8Array(bytes) }), env);
+const getText = async (worker, env, room) => { const res = await worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing`), env); return { status: res.status, text: res.status === 200 ? await res.text() : null }; };
+// Makes the next storage write whose key matches `match` fail (once), with the same error the platform gives.
+function failStorageWrite(room, match) {
+  const put = room.ctx.storage.put;
+  let armed = true;
+  room.ctx.storage.put = async (key, value) => { if (armed && key.includes(match)) { armed = false; throw new Error('storage write failed'); } return put(key, value); };
+}
+
+test('R-1: a storage error while a new copy is written leaves the old copy as it was, and the failed save reports an error', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(5));
+  assert.equal((await putBytes(worker, env, roomName(5), [65, 66])).status, 200);     // "AB"
+  failStorageWrite(room, '@');                                                         // the next copy's parts fail to store
+  const res = await putBytes(worker, env, roomName(5), [67, 68], 1).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the failed save is reported');
+  assert.deepEqual(await getText(worker, env, roomName(5)), { status: 200, text: 'AB' }, 'the old copy is still served, never "undefined"');
+});
+
+test('R-1: a stored copy with a missing part is answered 500 "damaged", never 200 with the text "undefined"', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(6));
+  assert.equal((await putBytes(worker, env, roomName(6), [65, 66])).status, 200);
+  room.ctx.data.delete('drawing@1#0');                                                 // a part is lost from storage
+  const got = await getText(worker, env, roomName(6));
+  assert.equal(got.status, 500);
+  assert.equal(got.text, null);
+});
+
+test('R-1: a delete whose index write fails keeps the saved drawing', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(7));
+  assert.equal((await putBytes(worker, env, roomName(7), [65, 66])).status, 200);
+  const put = room.ctx.storage.put;
+  room.ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return put(key, value); };
+  const res = await worker.default.fetch(new Request(`https://relay.test/r/${roomName(7)}/drawing`, { method: 'DELETE' }), env).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the failed delete is reported');
+  room.ctx.storage.put = put;
+  assert.deepEqual(await getText(worker, env, roomName(7)), { status: 200, text: 'AB' });
+});
+
+test('R-2: a first save whose index write AND slot give-back both fail: the room is remembered and its slot is given back by the timer', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(0));
+  const put = room.ctx.storage.put;
+  let indexFails = 1;
+  room.ctx.storage.put = async (key, value) => { if (key === 'index' && indexFails-- > 0) throw new Error('disk full'); return put(key, value); };
+  failRegistry(env, { match: '/registry/release', status: 500, times: 1 });
+  await putBytes(worker, env, roomName(0), [65]).catch(() => {});
+  assert.equal(await room.ctx.storage.get('pendingRelease'), roomName(0), 'the room is remembered');
+  assert.ok(room.ctx.state.alarm > Date.now(), 'the timer will try again');
+  await room.alarm();                                                  // the timer gives the slot back; nothing is saved here, so nothing else is erased
+  for (let i = 1; i <= 20; i++) assert.equal((await putBytes(worker, env, roomName(i), [65])).status, 200, `room ${i} gets a slot`);
+});
+
+test('R-3: a timer that cannot be set refuses the save before anything is stored, and gives the slot back', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(8));
+  room.ctx.storage.setAlarm = async () => { throw new Error('timer unavailable'); };
+  const res = await putBytes(worker, env, roomName(8), [65]).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the save is reported as failed');
+  assert.equal(await room.ctx.storage.get('index'), undefined, 'nothing stored');
+  assert.deepEqual(await getText(worker, env, roomName(8)), { status: 404, text: null });
+  for (let i = 9; i <= 28; i++) assert.equal((await putBytes(worker, env, roomName(i), [65])).status, 200, `room ${i} gets a slot`);
+});
+
+test('R-4: a room whose slot cannot be given back keeps retrying (the wait grows to one hour), and is marked stuck after many failures', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(9));
+  assert.equal((await putBytes(worker, env, roomName(9), [65])).status, 200);
+  failRegistry(env, { match: '/registry/release', status: 500, times: 24 });
+  let last = 0;
+  for (let n = 1; n <= 24; n++) {
+    await room.alarm();                                                 // never throws: the timer is set again
+    const next = room.ctx.state.alarm;
+    assert.ok(next > Date.now(), `attempt ${n} sets a timer in the future`);
+    if (n <= 5) assert.ok(next > last, `the wait grows (attempt ${n})`);   // 2, 4, 8, 16, 32 minutes
+    else assert.ok(next >= last, `attempt ${n} does not retry sooner than before`);
+    last = next;
+  }
+  assert.ok(await room.ctx.storage.get('index'), 'the data is kept while the slot is held');
+  assert.equal((await room.ctx.storage.get('stuck')).attempts, 24, 'the stuck note says how many tries failed');
+  await room.alarm();                                                   // the registry answers again (the 25th try)
+  assert.equal(await room.ctx.storage.get('index'), undefined, 'the room is erased once its slot is given back');
 });

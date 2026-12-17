@@ -1,6 +1,6 @@
 /* Relay between a user's own phone and laptop. It stores only data already encrypted on the device,
    under a room name derived from the pairing code. A room is erased after 7 days without use.
-   Version 1.1.0 (relay hardening from the audits G, H, M and N, 13 Dec 2026; room cap and slot fixes from audit B2, 17 Dec 2026). Not deployed: the owner holds the deploy. */
+   Version 1.1.0 (relay hardening from the audits G, H, M and N, 13 Dec 2026; room cap and slot fixes from audit B2, 17 Dec 2026; storage-error, double-failure and erase-retry fixes from audit B5, 17 Dec 2026). Not deployed: the owner holds the deploy. */
 const PART = 1_000_000;            // one stored part is at most 1 MB
 const MAX_BLOB = 6_000_000;        // one saved item is at most 6 MB
 const MAX_ROOM = 50_000_000;       // a room holds at most 50 MB in total (was 150 MB): limits how much one room can take
@@ -10,6 +10,11 @@ const MAX_SOCKETS = 8;             // a room accepts at most 8 live connections
 const MAX_QUEUE = 8;               // a room holds at most 8 requests waiting their turn; more get 429
 const BODY_MS = 15000;             // a save body must finish arriving within 15 seconds; a stalled upload is cut off (408)
 const KEEP = 7 * 24 * 3600 * 1000; // a room is erased 7 days after its last save or delete
+const STUCK_AFTER = 24;            // after this many failed erases a "stuck" note is stored (the timer keeps trying)
+// R-1: the key of one stored part. A save writes its parts under a new generation, so the old copy is never touched until the index points at the new one.
+const partKey = (name, entry, i) => (entry.gen ? `${name}@${entry.gen}#${i}` : `${name}#${i}`);
+// R-4: how long to wait before the next erase try: 1 minute, doubling, at most one hour.
+const backoff = n => Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(n, 6));
 const ROOM_CAP = 20;               // owner decision (Dec 2026): the relay holds at most 20 rooms in total, across all users
 const REGISTRY = "__registry__";   // the one Durable Object that counts the rooms; its name can never match a room path (rooms are 32 hex characters)
 // Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
@@ -77,7 +82,7 @@ export class Room {
   }
   async index() { return (await this.ctx.storage.get("index")) || { rev: 0, names: {} }; }
   tell(from) { for (const ws of this.ctx.getWebSockets()) if (ws.deserializeAttachment() !== from) { try { ws.send("changed"); } catch { /* gone */ } } }
-  async drop(name, entry) { if (entry) await this.ctx.storage.delete(Array.from({ length: entry.parts }, (_, i) => `${name}#${i}`)); }
+  async drop(name, entry) { if (entry) await this.ctx.storage.delete(Array.from({ length: entry.parts }, (_, i) => partKey(name, entry, i))); }
 
   // The room registry: a list of room names kept by the REGISTRY object. Only the Worker calls it (the public
   // route never lets a path starting /registry reach a Durable Object). A room must be reserved before its first save.
@@ -134,20 +139,22 @@ export class Room {
   }
 
   async handle(request, url, name, from) {
-    const index = await this.index();
+    const index = JSON.parse(JSON.stringify(await this.index()));   // a copy: nothing is changed in storage until the change is committed
     if (request.method === "GET" && !name) return json({ rev: index.rev, photos: Object.keys(index.names).filter(n => n !== "drawing").map(n => n.slice(2)) });
     const entry = index.names[name];
     if (request.method === "GET") {
       if (!entry) return json({ error: "not found" }, 404);
       const parts = [];
-      for (let i = 0; i < entry.parts; i++) parts.push(await this.ctx.storage.get(`${name}#${i}`));
+      for (let i = 0; i < entry.parts; i++) parts.push(await this.ctx.storage.get(partKey(name, entry, i)));
+      // R-1: a missing part is never joined as the text "undefined"; the answer says the stored copy is damaged
+      if (parts.some(p => p === undefined)) return json({ error: "stored copy is damaged" }, 500);
       return new Response(new Blob(parts), { headers: { ...CORS, "content-type": "application/octet-stream" } });
     }
     if (request.method === "DELETE") {
       if (!entry) return json({ ok: true });               // deleting what is not there changes nothing and does not restart the 7 days
-      await this.drop(name, entry); delete index.names[name];
-      await this.ctx.storage.put("index", index);
-      await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the change is stored
+      delete index.names[name];
+      await this.commitIndex(index);                       // the change is stored first (and starts the 7 days), then the old parts go
+      await this.dropQuietly(name, entry);
       this.tell(from);
       return json({ ok: true });
     }
@@ -169,31 +176,67 @@ export class Room {
       if (got === "busy") return json({ error: "busy" }, 429);   // the registry could not answer: not the same as a full relay
       reserved = room; index.room = room;
     }
-    /* all or nothing: until the index is stored, a failure gives the slot back (the room has no saved data yet) */
-    let committed = false;
+    /* R-1: the new parts go under a new generation. The old copy stays readable until the index points at the new one, so a
+       failed save leaves the old copy as it was. */
+    const gen = (index.gen || 0) + 1, parts = Math.ceil(body.length / PART), wrote = [];
     try {
-      await this.drop(name, entry);
-      const parts = Math.ceil(body.length / PART);
-      for (let i = 0; i < parts; i++) await this.ctx.storage.put(`${name}#${i}`, body.slice(i * PART, (i + 1) * PART));
-      index.names[name] = { parts, size: body.length };
+      for (let i = 0; i < parts; i++) {
+        const key = partKey(name, { gen }, i);
+        await this.ctx.storage.put(key, body.slice(i * PART, (i + 1) * PART));
+        wrote.push(key);
+      }
+      const old = index.names[name];
+      index.gen = gen; index.names[name] = { parts, size: body.length, gen };
       if (name === "drawing") index.rev++;
-      await this.ctx.storage.put("index", index);
-      committed = true;
-      await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the save is stored (accepted saves only)
+      await this.commitIndex(index);                       // the commit point: alarm (7 days) and index, or neither
+      if (old) await this.dropQuietly(name, old);          // the old parts are no longer used
     } catch (e) {
-      if (reserved && !committed) await this.releaseRoom(reserved);   // a failed release is raised as well: the slot is not silently lost
+      /* all or nothing: the new parts are removed, the slot goes back, and the old copy is what it was */
+      await this.deleteQuietly(wrote);
+      if (reserved) await this.giveBack(reserved);
       throw e;
     }
     this.tell(from);
     return json({ rev: index.rev });
   }
-  // The 7-day erase. It is queued with the saves. The slot is given back first: if that fails, nothing is erased and the
-  // thrown error makes the platform run the alarm again.
+  // R-3: the index and the 7-day timer change together. If either write fails, the other is put back, so the stored copy and its timer always agree.
+  async commitIndex(index) {
+    const prev = await this.ctx.storage.getAlarm();
+    try {
+      await this.ctx.storage.setAlarm(Date.now() + KEEP);
+      await this.ctx.storage.put("index", index);
+    } catch (e) {
+      try { if (prev) await this.ctx.storage.setAlarm(prev); else await this.ctx.storage.deleteAlarm(); } catch { /* the timer stays as set: the next save or delete sets it again */ }
+      throw e;
+    }
+  }
+  async dropQuietly(name, entry) { try { await this.drop(name, entry); } catch { /* the parts are no longer used: a leftover is only storage */ } }
+  async deleteQuietly(keys) { try { if (keys.length) await this.ctx.storage.delete(keys); } catch { /* best effort: nothing refers to these keys */ } }
+  // R-2: the slot could not be given back after a failed first save. The room is remembered, and the timer tries again soon.
+  async giveBack(room) {
+    try { await this.releaseRoom(room); return; } catch { /* kept for the timer below */ }
+    try { await this.ctx.storage.put("pendingRelease", room); await this.ctx.storage.setAlarm(Date.now() + backoff(1)); } catch { /* nothing more can be done now */ }
+  }
+  // The 7-day erase, queued with the saves. A room's slot is given back first. If that fails nothing is erased, and the timer comes back
+  // with a longer wait each time (at most once an hour). After STUCK_AFTER failures a "stuck" note is stored for the owner to see.
   alarm() { return this.serial(() => this.eraseRoom()); }
   async eraseRoom() {
     const index = await this.ctx.storage.get("index");
-    if (index && index.room) await this.releaseRoom(index.room);
-    await this.ctx.storage.deleteAll();
+    const pending = await this.ctx.storage.get("pendingRelease");
+    const room = index && index.room ? index.room : pending;
+    if (!room) return this.ctx.storage.deleteAll();
+    try {
+      await this.releaseRoom(room);
+    } catch (e) {
+      const n = ((await this.ctx.storage.get("eraseAttempts")) || 0) + 1;
+      await this.ctx.storage.put("eraseAttempts", n);
+      if (n >= STUCK_AFTER) await this.ctx.storage.put("stuck", { room, attempts: n, at: Date.now() });
+      await this.ctx.storage.setAlarm(Date.now() + backoff(n));   // unlimited: the timer keeps coming back, never giving up
+      return;
+    }
+    // Only a room with a saved copy is erased. A remembered slot with nothing saved is only given back.
+    if (index && index.room) return this.ctx.storage.deleteAll();
+    await this.ctx.storage.delete(["pendingRelease", "eraseAttempts", "stuck"]);
   }
   webSocketMessage() { /* devices only listen */ }
   webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } }

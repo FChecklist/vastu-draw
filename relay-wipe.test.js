@@ -39,6 +39,8 @@ function fakeCtx() {
       delete: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k); },
       deleteAll: async () => { data.clear(); },
       setAlarm: async time => { state.alarm = time; },
+      getAlarm: async () => state.alarm,
+      deleteAlarm: async () => { state.alarm = null; },
     },
     getWebSockets: () => [],
     acceptWebSocket() {},
