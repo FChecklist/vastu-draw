@@ -15,6 +15,8 @@ const hex = n => n.toString(16).padStart(32, '0');
 const A = hex(0xa1), B = hex(0xb2), C = hex(0xc3), D = hex(0xd4), E = hex(0xe5);
 const SMALL = new Uint8Array([65, 66]);
 const TWO = new Uint8Array(1_200_000).fill(7);          // two stored parts
+// a test that does not finish in a minute fails (an old worker can wait forever: a hang is a failure, not a stall)
+const TEST_OPTS = { timeout: 60_000 };
 
 let mod, tk, rs, REG;
 async function load() {
@@ -80,7 +82,7 @@ function stallOnce(s, pred) {
 }
 
 // ---- R7 M-1 and R9 F-2: a lost reply on the commit is read back ----
-test("R7 M-1: a lost reply on a first save's index commit is read back as success (one part and two parts)", async () => {
+test("R7 M-1: a lost reply on a first save's index commit is read back as success (one part and two parts)", TEST_OPTS, async () => {
   for (const bytes of [SMALL, TWO]) {
     const n = await firstCall(s => save(s, A, 'drawing', bytes, 1), e => e.where === 'put' && e.key === 'index' && e.id === A);
     await withSim(async s => {
@@ -96,7 +98,7 @@ test("R7 M-1: a lost reply on a first save's index commit is read back as succes
     });
   }
 });
-test('R9 F-2: an update whose commit was applied but reported failed is acknowledged; one whose commit did not apply keeps the old copy', async () => {
+test('R9 F-2: an update whose commit was applied but reported failed is acknowledged; one whose commit did not apply keeps the old copy', TEST_OPTS, async () => {
   const updateCommit = await firstCall(async s => { await save(s, A, 'drawing', SMALL, 1); await save(s, A, 'drawing', TWO); },
     nthMatch(2, e => e.where === 'put' && e.key === 'index' && e.id === A));
   await withSim(async s => {
@@ -118,7 +120,7 @@ test('R9 F-2: an update whose commit was applied but reported failed is acknowle
 });
 
 // ---- R7 M-2 and R9 F-6: an applied-but-failed write leaves no orphan ----
-test('R7 M-2 / R9 F-6: a lost reply on a part write, or three faults in a row, leave no orphan; the ticket is freed', async () => {
+test('R7 M-2 / R9 F-6: a lost reply on a part write, or three faults in a row, leave no orphan; the ticket is freed', TEST_OPTS, async () => {
   const part0 = await firstCall(s => save(s, A, 'drawing', TWO, 1), e => e.where === 'put' && e.key.endsWith('#0') && e.id === A);
   await withSim(async s => {
     s.plans.set(part0, 'applyThrow');
@@ -142,7 +144,7 @@ test('R7 M-2 / R9 F-6: a lost reply on a part write, or three faults in a row, l
 });
 
 // ---- R7 M-3 and R9 F-3: the expiry timer re-arms itself; the registry re-arms a room that lost its timer ----
-test('R7 M-3: faults in the expiry run (its read of the index, then of its bookkeeping) still re-arm the timer; the room is erased later', async () => {
+test('R7 M-3: faults in the expiry run (its read of the index, then of its bookkeeping) still re-arm the timer; the room is erased later', TEST_OPTS, async () => {
   await withSim(async s => {
     assert.equal((await save(s, B, 'drawing', SMALL, 2)).status, 200);
     s.now += 8 * DAY;
@@ -157,7 +159,7 @@ test('R7 M-3: faults in the expiry run (its read of the index, then of its bookk
     assert.deepEqual(rs.checkExpired(s), [], 'erased, and its ticket freed');
   });
 });
-test('R9 F-3: a room whose timer was lost is re-armed by the registry reconcile and erased on time', async () => {
+test('R9 F-3: a room whose timer was lost is re-armed by the registry reconcile and erased on time', TEST_OPTS, async () => {
   await withSim(async s => {
     assert.equal((await save(s, B, 'drawing', SMALL, 2)).status, 200);
     s.store(B).alarm = null;                                    // the timer is lost
@@ -169,7 +171,7 @@ test('R9 F-3: a room whose timer was lost is re-armed by the registry reconcile 
     assert.deepEqual(rs.checkExpired(s), []);
   });
 });
-test('R7 m-2: a failed timer run is counted; the next successful run clears the count', async () => {
+test('R7 m-2: a failed timer run is counted; the next successful run clears the count', TEST_OPTS, async () => {
   await withSim(async s => {
     assert.equal((await save(s, B, 'drawing', SMALL, 2)).status, 200);
     s.now += 8 * DAY;
@@ -186,7 +188,7 @@ test('R7 m-2: a failed timer run is counted; the next successful run clears the 
 });
 
 // ---- R7 M-4 and R9 F-1: a late commit re-checks the binding for this room; a slow first save keeps its ticket ----
-test('R7 M-4: a first save stalled before its first write, whose ticket is released meanwhile, is refused at its commit; nothing is stored', async () => {
+test('R7 M-4: a first save stalled before its first write, whose ticket is released meanwhile, is refused at its commit; nothing is stored', TEST_OPTS, async () => {
   await withSim(async s => {
     const stall = stallOnce(s, (w, k, id) => w === 'put' && id === C && k.endsWith('#0'));
     const pending = save(s, C, 'drawing', TWO, 3);
@@ -201,7 +203,7 @@ test('R7 M-4: a first save stalled before its first write, whose ticket is relea
     assert.equal(bound(s, C), false);
   });
 });
-test('R9 F-1: a first save that stalls for longer than any grace keeps its ticket until it commits; a second room cannot take it', async () => {
+test('R9 F-1: a first save that stalls for longer than any grace keeps its ticket until it commits; a second room cannot take it', TEST_OPTS, async () => {
   await withSim(async s => {
     const stall = stallOnce(s, (w, k, id) => w === 'put' && id === D && k.endsWith('#0'));
     const pending = save(s, D, 'drawing', TWO, 6);
@@ -221,7 +223,7 @@ test('R9 F-1: a first save that stalls for longer than any grace keeps its ticke
 });
 
 // ---- R9 F-4: one silent room does not block the registry ----
-test('R9 F-4: a room whose status never answers does not block the registry: the reconcile returns and a new room is admitted', async () => {
+test('R9 F-4: a room whose status never answers does not block the registry: the reconcile returns and a new room is admitted', TEST_OPTS, async () => {
   await withSim(async s => {
     assert.equal((await save(s, A, 'drawing', SMALL, 1)).status, 200);
     s.gate = async (w, k) => { if (w === 'fetch' && k === A) return new Promise(() => {}); };   // A's status hangs
@@ -236,7 +238,7 @@ test('R9 F-4: a room whose status never answers does not block the registry: the
 });
 
 // ---- R9 F-5: a bind applied with a lost reply: the room answers busy; the empty room is freed; the ticket admits it again ----
-test('R9 F-5: a bind applied with a lost reply answers 503, is freed by the reconcile, and the same ticket then admits the room', async () => {
+test('R9 F-5: a bind applied with a lost reply answers 503, is freed by the reconcile, and the same ticket then admits the room', TEST_OPTS, async () => {
   const bindCall = await firstCall(s => save(s, E, 'drawing', SMALL, 7), e => e.where === 'fetch' && e.key === REG && e.id === E);
   await withSim(async s => {
     s.plans.set(bindCall, 'applyThrow');
@@ -251,7 +253,7 @@ test('R9 F-5: a bind applied with a lost reply answers 503, is freed by the reco
 });
 
 // ---- R9 F-7: release and status have a timeout; a hung release does not block the room ----
-test('R9 F-7: a release that never answers does not block the room: the failed save answers at once and the room still reads', async () => {
+test('R9 F-7: a release that never answers does not block the room: the failed save answers at once and the room still reads', TEST_OPTS, async () => {
   const put0 = await firstCall(s => save(s, A, 'drawing', TWO, 1), e => e.where === 'put' && e.key.endsWith('#0') && e.id === A);
   await withSim(async s => {
     const reg = s.object(REG), real = reg.fetch.bind(reg);
@@ -266,7 +268,7 @@ test('R9 F-7: a release that never answers does not block the room: the failed s
 });
 
 // ---- R9 F-9..F-12 and R10 M-2: this build reads and stores no address; an update needs no ticket ----
-test('R9 F-9..F-12 / R10 M-2: no address is read or stored; updates need no ticket', async () => {
+test('R9 F-9..F-12 / R10 M-2: no address is read or stored; updates need no ticket', TEST_OPTS, async () => {
   await withSim(async s => {
     assert.equal((await save(s, A, 'drawing', SMALL, 1)).status, 200);
     for (let i = 0; i < 6; i++) {
