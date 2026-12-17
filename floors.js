@@ -31,11 +31,12 @@ function switchFloor(fid) {
   const next = D.floors.find(f => f.fid === fid);
   if (!next) return;
   /* round 26: one transact: if the save fails, the floors, the drawing and the Undo lists go back as they were */
-  transact("Switching floor", async () => {
+  transactNow("Switching floor", () => {
     D.floors = D.floors.filter(f => f !== next).concat(floorData());
     openFloor(next);
     past = []; future = []; showPhoto = true;
-  }).then(() => go(stepNo));
+  });
+  go(stepNo);
 }
 function addFloor(copy) {
   if (readOnly) return toast(RO_MSG);
@@ -49,15 +50,13 @@ function addFloor(copy) {
   const next = { ...Object.fromEntries(FLOORKEYS.map(k => [k, from[k]])), fid: "f" + Date.now().toString(36), floor: name, confirmed: false };
   next.picks ||= []; next.marks ||= {}; next.stage ||= "before"; next.other ||= {};
   /* round 26: one transact: a floor that cannot be saved is not added, and nothing else changes */
-  transact("Adding this floor", async () => {
+  if (!transactNow("Adding this floor", () => {
     D.floors.push(floorData());
     openFloor(next);
     past = []; future = [];
-  }).then(ok => {
-    if (!ok) return;
-    go(copy ? stepNo : 1);
-    toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
-  });
+  })) return;
+  go(copy ? stepNo : 1);
+  toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
   if (readOnly) return toast(RO_MSG);

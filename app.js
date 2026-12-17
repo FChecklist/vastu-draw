@@ -116,6 +116,12 @@ async function putBackPhotos(s){const now=photos.map(p=>p.id).sort().join();if(n
  if(ok===false)return "left";
  markOutOfStep();/* the photos could not be put back: photo changes are switched off and the user is told */return "lost"}
 function refusedMessage(label){return readOnly?RO_MSG:label+" could not be saved, so nothing was changed."}
+/* the same rule for a change that has no photo step: it runs and is saved at once, so the caller sees the result straight away */
+function transactNow(label,change){
+ const s=takeState();let failed=null;
+ try{change()}catch(e){failed=e.userMessage||label+" could not be made. Nothing was changed."}
+ if(!failed&&save())return true;
+ putBackDrawing(s);toast(failed||refusedMessage(label));draw();return false}
 async function transact(label,change){
  const s=takeState();let failed=null;
  try{await change()}catch(e){failed=e.userMessage||label+" could not be made. Nothing was changed."}
