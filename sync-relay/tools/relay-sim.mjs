@@ -42,6 +42,7 @@ export class Sim {
     this.stores = new Map();        // object id -> { data: Map, alarm }
     this.instances = new Map();     // object id -> { inst, room }
     this.deleteSizes = [];
+    this.refusals = new Map();      // object id -> how many of its next setAlarm calls the platform refuses (audit A13)
     this.log = [];                  // one entry per call: { n, where, key, id }
     this.alarmErrors = [];
     const { nameVisible = true, ...rest } = env;
@@ -130,7 +131,11 @@ export class Sim {
         });
       },
       list: () => run("list", "", () => new Map(st.data)),                 // keys and values by reference: only the keys are read
-      setAlarm: t => run("setAlarm", "", () => { st.alarm = t; }),
+      setAlarm: t => run("setAlarm", "", () => {
+        const left = sim.refusals.get(id) || 0;
+        if (left > 0) { sim.refusals.set(id, left - 1); throw new Error("setAlarm refused by the platform"); }
+        st.alarm = t;
+      }),
       getAlarm: () => run("getAlarm", "", () => st.alarm),
       deleteAlarm: () => run("deleteAlarm", "", () => { st.alarm = null; }),
     };

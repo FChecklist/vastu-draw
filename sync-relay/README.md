@@ -16,7 +16,7 @@ Version 2.1.0 (17 Dec 2026). **Not deployed.** The app 1.1.0 ships with sync swi
 - When the room is erased (7 days after its last save or delete) its binding is freed, and the owner may hand the ticket out again. The owner can also free a ticket at once (see "Owner revoke").
 
 ## Keys and secrets (never in the repo)
-- `TICKET_KEY`: a Worker secret, **at least 32 bytes** (UTF-8). A shorter key is refused: the ticket's HMAC input is public, so a short key could be guessed from one ticket. Without a valid `TICKET_KEY` no room is admitted (503 `relay not configured`); existing rooms keep working.
+- `TICKET_KEY`: a Worker secret, **at least 32 bytes** (UTF-8) and random: the relay checks the length, not the randomness (generate it with the command in step 3). A shorter key is refused: the ticket's HMAC input is public, so a short key could be guessed from one ticket. Without a valid `TICKET_KEY` no room is admitted (503 `relay not configured`); existing rooms keep working.
 - `ADMIN_KEY`: optional, a Worker secret, at least 32 bytes. Needed only for the owner revoke.
 - Durable Object binding `ROOMS` (class `Room`) in `sync-relay/wrangler.toml`. The Worker is `workers_dev = true` (its `workers.dev` address); there is no custom route.
 
@@ -24,14 +24,16 @@ Version 2.1.0 (17 Dec 2026). **Not deployed.** The app 1.1.0 ships with sync swi
 | Case | Answer |
 |---|---|
 | GET of a room that does not exist (`/r/<id>`, or `/r/<id>/drawing`) | 404 `not found` |
-| New room, no valid ticket (a PUT of any body, checked before the body is read) | 401 `ask the owner for a sync ticket` |
+| New room, no valid ticket (checked before the body is read; a PUT that declares more than 6 MB is 413 first) | 401 `ask the owner for a sync ticket` |
 | New room with a valid ticket, empty body | 400 `empty body` |
 | Ticket already bound to another room | 409 `this ticket is already used by another room` |
 | Room already has another ticket | 409 `this room already has a ticket` |
 | Registry does not answer within 5 s, or is overloaded | 503 `relay busy, try later` (nothing stored) |
 | No valid `TICKET_KEY` (missing or shorter than 32 bytes), new room | 503 `relay not configured` |
 | DELETE without `?base=` | 400 `base required` |
-| DELETE or PUT with an old revision (`?base=` not the current `rev`) | 409 with the current `rev` |
+| DELETE, or a drawing PUT, with an old revision (`?base=` not the current `rev`) | 409 with the current `rev` |
+| The erase timer cannot be set for the save's new deadline (the platform refuses it) | 503 `not saved, try again`; the previous copy and its erase day stand |
+| A request or timer run that does not finish in 20 s (a stalled storage call) | 503 `relay busy, try later`; the room serves the next request |
 | Owner revoke without the right `X-Admin-Key` | 401 `not allowed` (503 `admin not configured` if `ADMIN_KEY` is missing or short) |
 | Unexpected error | 500 `internal` (with no-store, nosniff and the CORS rule) |
 
@@ -102,9 +104,10 @@ Cloudflare dashboard > Security > WAF > Rate limiting rules, for the Worker's ho
 - **Revisions (audit R12, m-7).** Every DELETE moves the drawing revision, including a photo delete. A drawing save made from the older revision is then refused with 409 and must reload first. This is intended for the current app protocol.
 - **Platform logs (audit R12, m-10).** The relay code stores and logs no IP address. Cloudflare's own request logs are outside the code and keep what Cloudflare keeps.
 - **Ticket checks.** The check character catches a typo only. The tag is compared in constant time.
+- **The 7-day erase (audit RELAY-A13).** The erase timer is set to a save's new deadline before the save is acknowledged; if the platform refuses it, the commit is rolled back and the save answered 503. A room past its deadline is erased on its next request, or by the registry's reconcile, even when its timer is gone. The registry sets its own timer again on each request while a ticket is bound. A platform that refuses timers for a long time and is never contacted is the one case where data can stay past 7 days; it is then erased at the next contact.
 
 ## Tests
-`node --test` (from the repository root) runs the relay suites: `relay-v2.test.js`, `relay-hardening.test.js`, `relay-wipe.test.js`, `relay-r11.test.js` (the fault findings of audit R11), `relay-r12.test.js` (the findings of audit R12), and `relay-fault-harness.test.js` (every storage and registry call of three scenarios, five fault modes, unsliced, each run twice: with `ctx.id.name` visible and undefined; each run has a 10 s watchdog that names the call it was waiting in). The fault harness and its simulator are in `sync-relay/tools/relay-sim.mjs`. The Worker never reads `ctx.id.name`: a room keeps its id in its own state, and the registry marks itself in its storage.
+`node --test` (from the repository root) runs the relay suites: `relay-v2.test.js`, `relay-hardening.test.js`, `relay-wipe.test.js`, `relay-r11.test.js` (the fault findings of audit R11), `relay-r12.test.js` (the findings of audit R12), `relay-a13.test.js` (audit RELAY-A13: refused timers, stalled calls), and `relay-fault-harness.test.js` (every storage and registry call of three scenarios, five fault modes, unsliced, each run twice: with `ctx.id.name` visible and undefined; each run has a 10 s watchdog that names the call it was waiting in). The fault harness and its simulator are in `sync-relay/tools/relay-sim.mjs`. The Worker never reads `ctx.id.name`: a room keeps its id in its own state, and the registry marks itself in its storage.
 
 ## Not built
 - Salt rotation and per-IP limits: there is no IP data, so none applies.

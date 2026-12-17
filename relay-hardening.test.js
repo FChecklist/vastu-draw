@@ -147,7 +147,8 @@ test('a chunked body over 6 MB with no declared length is refused with 413 once 
 test('a task that throws does not block the next request in the room', async () => {
   const worker = await loadWorker();
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
-  await assert.rejects(room.run(() => { throw new Error('boom'); }));
+  const failed = await room.run(() => { throw new Error('boom'); });
+  assert.equal(failed.status, 503, 'a task that throws is answered busy (audit A13 m-A)');
   assert.equal(await room.run(() => 1), 1, 'the next request still runs');
 });
 
