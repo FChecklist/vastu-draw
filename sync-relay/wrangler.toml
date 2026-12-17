@@ -11,3 +11,6 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[triggers]
+crons = ["17 * * * *"]   # the hourly sweep: erases rooms past their 7 days even when their timers are refused (audit RELAY-A14 F-3)

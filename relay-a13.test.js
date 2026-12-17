@@ -100,18 +100,58 @@ test('A13 m-C: the registry timer stops when no ticket is bound (no wake-up ever
   });
 });
 
-// ---- m-A: a storage call that never answers does not block the room: the request is answered busy, and the next request runs ----
-test('A13 m-A: a stalled storage call is answered busy in time, and the room still answers the next request', TEST_OPTS, async () => {
-  const stalledPut = await withSim(async s => { await save(s, A, 1); return s.findCall(e => e.where === 'put' && e.key === 'intent' && e.id === A); });
-  assert.ok(stalledPut > 0);
+// Holds the next call that matches pred until unblock() (the call is stopped before it applies). reached resolves when it is held.
+function stallOnce(s, pred) {
+  let mark, go;
+  const reached = new Promise(r => { mark = r; });
+  const blocked = new Promise(r => { go = r; });
+  let hit = false;
+  const prev = s.gate;
+  s.gate = async (w, k, id) => {
+    if (prev) await prev(w, k, id);
+    if (!hit && pred(w, k, id)) { hit = true; mark(); await blocked; }
+  };
+  return { reached, unblock: () => go() };
+}
+const X = new Uint8Array([88]), Y = new Uint8Array([89]), Z = new Uint8Array([90]);
+const bytesOf = async (s, room) => { const r = await s.object(room).fetch(req(`/r/${room}/drawing`)); return r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : r.status; };
+
+// ---- m-A: a stalled storage call is answered busy in time; the next request waits for it, and nothing it does afterwards is stored ----
+test('A13 m-A: a stalled storage call is answered busy in time; a request behind it is answered busy too; once released it stores nothing', TEST_OPTS, async () => {
   await withSim(async s => {
-    s.plans.set(stalledPut, 'hang');
+    const stall = stallOnce(s, (w, k, id) => w === 'put' && k === 'intent' && id === A);
+    const pending = save(s, A, 1, SMALL);
+    await stall.reached;
     const t0 = performance.now();
-    const res = await save(s, A, 1);
+    const res = await pending;
     assert.equal(res.status, 503, 'answered busy');
     assert.ok(performance.now() - t0 < 5000, 'answered within the task timeout');
-    const got = await s.object(A).fetch(req(`/r/${A}/drawing`));
-    assert.equal(got.status, 404, 'the room answers the next request');
+    const behind = await s.object(A).fetch(req(`/r/${A}/drawing`));
+    assert.equal(behind.status, 503, 'a request behind the stalled one is answered busy, not run');
+    stall.unblock();
+    await new Promise(r => setTimeout(r, 100));
+    assert.equal(index(s, A), undefined, 'the abandoned save stores nothing after its answer');
+    assert.equal((await s.object(A).fetch(req(`/r/${A}/drawing`))).status, 404, 'the room answers the next request');
+  }, { TASK_MS: 50 });
+});
+
+// ---- B14 M-1: a save answered 503 by the budget never writes afterwards; the final state is the save acknowledged 200 ----
+test('B14 M-1: a save answered 503 by the budget, then a later save: the stalled save resumes and writes nothing; the final state is the acknowledged save', TEST_OPTS, async () => {
+  await withSim(async s => {
+    assert.equal((await save(s, A, 1, SMALL, 0)).status, 200, 'rev 1');
+    const stall = stallOnce(s, (w, k, id) => w === 'put' && k === 'intent' && id === A);
+    const stalled = save(s, A, 1, X, 1);                              // rev 2 would be X
+    await stall.reached;
+    assert.equal((await stalled).status, 503, 'the stalled save is answered busy');
+    const during = await save(s, A, 1, Y, 1);                        // a later save while the first is still stalled
+    assert.notEqual(during.status, 200, 'it is not run over the stalled save (it is answered busy)');
+    stall.unblock();
+    await new Promise(r => setTimeout(r, 100));                       // the stalled save resumes here
+    const after = await save(s, A, 1, Z, 1);
+    assert.equal(after.status, 200, 'the later save is acknowledged');
+    const finalCopy = await bytesOf(s, A);
+    assert.deepEqual(Buffer.from(finalCopy), Buffer.from(Z), 'the final state is the acknowledged save, not the abandoned one');
+    assert.equal(index(s, A).rev, 2, 'one commit after rev 1');
   }, { TASK_MS: 50 });
 });
 

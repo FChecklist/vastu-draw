@@ -112,7 +112,9 @@ async function runOne(steps, plan, nameVisible = true) {
     // I5, continued: every ticket can admit a new room again
     for (const n of new Set(steps.filter(x => x.ticket).map(x => x.ticket))) {
       const room = hex(0xf00 + n);
-      const r = await within(s.client(room, new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'x-ticket': await codeFor(n) }, body: SMALL })), PROBE_MS);
+      const probe = async () => within(s.client(room, new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'x-ticket': await codeFor(n) }, body: SMALL })), PROBE_MS);
+      let r = await probe();
+      if (r.timedOut) { s.killAll(); r = await probe(); }   // a stalled object is restarted by the platform
       if (r.timedOut || !r.ok || r.value.status !== 200) out.push(`I5 ticket ${n} cannot admit a new room after expiry (${r.timedOut ? 'no answer' : r.ok ? r.value.status : r.error.message})`);
     }
     if (s.alarmErrors.length) out.push(`an alarm rejected: ${s.alarmErrors.map(e => e.error.message).join('; ')}`);

@@ -26,14 +26,17 @@ Version 2.1.0 (17 Dec 2026). **Not deployed.** The app 1.1.0 ships with sync swi
 | GET of a room that does not exist (`/r/<id>`, or `/r/<id>/drawing`) | 404 `not found` |
 | New room, no valid ticket (checked before the body is read; a PUT that declares more than 6 MB is 413 first) | 401 `ask the owner for a sync ticket` |
 | New room with a valid ticket, empty body | 400 `empty body` |
-| Ticket already bound to another room | 409 `this ticket is already used by another room` |
-| Room already has another ticket | 409 `this room already has a ticket` |
+| Ticket already bound to another room (also when this room holds another ticket) | 409 `this ticket is already used by another room` |
 | Registry does not answer within 5 s, or is overloaded | 503 `relay busy, try later` (nothing stored) |
 | No valid `TICKET_KEY` (missing or shorter than 32 bytes), new room | 503 `relay not configured` |
 | DELETE without `?base=` | 400 `base required` |
 | DELETE, or a drawing PUT, with an old revision (`?base=` not the current `rev`) | 409 with the current `rev` |
 | The erase timer cannot be set for the save's new deadline (the platform refuses it) | 503 `not saved, try again`; the previous copy and its erase day stand |
-| A request or timer run that does not finish in 20 s (a stalled storage call) | 503 `relay busy, try later`; the room serves the next request |
+| A request that does not finish in 20 s (a stalled storage call) | 503 `relay busy, try later`. The stalled request writes nothing after that answer. Requests to that room wait until the stalled one has finished |
+| More than 8 requests waiting for one room | 429 `busy` |
+| A body that arrives too slowly (15 s) | 408 `upload too slow` |
+| Method other than GET, PUT, DELETE (or OPTIONS) | 405 `not allowed` |
+| `live` channel without a WebSocket upgrade | 426 `websocket only` |
 | Owner revoke without the right `X-Admin-Key` | 401 `not allowed` (503 `admin not configured` if `ADMIN_KEY` is missing or short) |
 | Unexpected error | 500 `internal` (with no-store, nosniff and the CORS rule) |
 
@@ -42,7 +45,7 @@ Every answer carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff
 ## Deploy (owner step, only when the owner says go)
 Run these from the repository root, with Node 22.12 or later and Wrangler signed in to the owner's Cloudflare account.
 
-1. Deploy the Worker first, without the key (the Durable Object class `Room` is created by the migration in `wrangler.toml`):
+1. Deploy the Worker first (this also sets the hourly sweep trigger), without the key (the Durable Object class `Room` is created by the migration in `wrangler.toml`):
    ```bash
    cd sync-relay
    npx wrangler deploy
@@ -93,6 +96,7 @@ Run these from the repository root, with Node 22.12 or later and Wrangler signed
 ### Owner revoke (one slot)
 Frees one ticket at once: the room is erased first, then its binding is freed. Needs the `ADMIN_KEY` secret (`npx wrangler secret put ADMIN_KEY`):
 ```bash
+ADMIN='<the value of ADMIN_KEY>'   # the owner's value; never in the repo
 curl -i -X POST -H "X-Admin-Key: $ADMIN" "$W/admin/ticket/<n>"    # 200 {"ok":true,"freed":true}; 401 without the right key
 ```
 
@@ -104,6 +108,8 @@ Cloudflare dashboard > Security > WAF > Rate limiting rules, for the Worker's ho
 - **Revisions (audit R12, m-7).** Every DELETE moves the drawing revision, including a photo delete. A drawing save made from the older revision is then refused with 409 and must reload first. This is intended for the current app protocol.
 - **Platform logs (audit R12, m-10).** The relay code stores and logs no IP address. Cloudflare's own request logs are outside the code and keep what Cloudflare keeps.
 - **Ticket checks.** The check character catches a typo only. The tag is compared in constant time.
+- **The hourly sweep (audit RELAY-A14).** A cron trigger (`[triggers]` in `wrangler.toml`, every hour at minute 17) asks the registry to reconcile. That erases rooms past their 7 days even when their own timers were refused, and frees their tickets. A failed sweep is logged and retried on the next run.
+- **Writes after an answer (audit RELAY-A14).** Every write of a request or timer run is fenced: once a request has been answered 503, nothing it does afterwards can write. Requests to a room run one after another, and a request waits for the one before it to finish, so a stalled storage call holds its room until it returns (the platform's own limits end it).
 - **The 7-day erase (audit RELAY-A13).** The erase timer is set to a save's new deadline before the save is acknowledged; if the platform refuses it, the commit is rolled back and the save answered 503. A room past its deadline is erased on its next request, or by the registry's reconcile, even when its timer is gone. The registry sets its own timer again on each request while a ticket is bound. A platform that refuses timers for a long time and is never contacted is the one case where data can stay past 7 days; it is then erased at the next contact.
 
 ## Tests

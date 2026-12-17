@@ -242,7 +242,8 @@ export async function checkLive(sim, model) {
   for (const [key, e] of model.keys) {
     if (sim.now - e.ackAt > KEEP) continue;             // older than 7 days: its erase may be due, not checked here
     const [room, name] = key.split("/");
-    const r = await within(sim.client(room, new Request(`https://relay.test/r/${room}/${name}`)), PROBE_MS);
+    let r = await within(sim.client(room, new Request(`https://relay.test/r/${room}/${name}`)), PROBE_MS);
+    if (r.timedOut) { sim.killAll(); r = await within(sim.client(room, new Request(`https://relay.test/r/${room}/${name}`)), PROBE_MS); }   // a stalled object is restarted by the platform (its queue is lost with it)
     if (r.timedOut) { sim.killAll(); out.push(`I4 ${key}: the read did not answer`); continue; }
     if (!r.ok) { out.push(`I4 ${key}: the read threw ${r.error.message}`); continue; }
     const res = r.value;

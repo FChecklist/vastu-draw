@@ -87,6 +87,16 @@ export async function readCapped(request, cap, ms = BODY_MS) {
 }
 
 export default {
+  /* The backstop that does not depend on the platform's per-object timers (audit RELAY-A14 F-3). A cron trigger (wrangler.toml)
+     asks the registry to reconcile: the registry asks each bound room's status, which erases a room past its deadline through the
+     room's queue; a room that holds nothing is then freed. If the sweep fails it is logged, and the next run tries again. */
+  async scheduled(event, env) {
+    if (!env.ROOMS) return;
+    try {
+      const res = await env.ROOMS.get(env.ROOMS.idFromName(REGISTRY)).fetch(new Request("https://registry.internal/registry/reconcile", { method: "POST" }));
+      if (!res.ok) console.error(`relay sweep failed (${res.status}); the next scheduled run tries again`);
+    } catch (e) { console.error(`relay sweep failed (${e && e.message}); the next scheduled run tries again`); }
+  },
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
     try {
@@ -155,12 +165,33 @@ export class Room {
     this.env = env;                   // the Worker's bindings: used to reach the registry
     this.queue = Promise.resolve();   // every request to this room waits its turn here
     this.waiting = 0;                 // how many requests are queued or running now
+    this.current = null;             // the operation that holds the room now: its fence (see fence)
+    // Every write of the room goes through here. A write is refused once its operation has been answered busy (audit B14 M-1):
+    // an abandoned operation can then never write afterwards.
+    this.w = {
+      put: (k, v) => { this.fence(); return this.ctx.storage.put(k, v); },
+      delete: keys => { this.fence(); return this.ctx.storage.delete(keys); },
+      setAlarm: t => { this.fence(); return this.ctx.storage.setAlarm(t); },
+    };
   }
+  // A write of an operation that was answered busy is refused: nothing it does after its answer can change the room.
+  fence() { if (this.current && !this.current.open) throw new Error("abandoned: the request was answered busy"); }
   // One request at a time per room. Without this, two saves could both read the same index before either writes.
   run(task) {
     if (this.waiting >= MAX_QUEUE) return Promise.resolve(json({ error: "busy" }, 429));
-    // a task that does not finish in time (a stalled storage call) is answered busy; the queue moves on (audit A13 m-A)
-    return this.serial(() => withTimeout(Promise.resolve().then(task), this.taskMs()).catch(() => json({ error: "relay busy, try later" }, 503)));
+    return new Promise(resolve => {
+      const op = { open: true };
+      // The client is answered busy after the budget, and the operation is fenced: it can write nothing after that answer.
+      // The queue still waits for the operation itself, so a later request never overlaps it (audit B14 M-1).
+      const budget = setTimeout(() => { op.open = false; resolve(json({ error: "relay busy, try later" }, 503)); }, this.taskMs());
+      this.serial(async () => {
+        if (!op.open) return;                       // answered busy while it waited in the queue: it does not start
+        this.current = op;
+        try { const res = await task(); if (op.open) resolve(res); }
+        catch { if (op.open) resolve(json({ error: "relay busy, try later" }, 503)); }
+        finally { clearTimeout(budget); }
+      });
+    });
   }
   taskMs() { return (this.env && Number(this.env.TASK_MS)) || TASK_MS; }
   // Runs a task after the ones already queued, one at a time. The timer also goes through here, so it never runs in the middle of a save.
@@ -185,19 +216,20 @@ export class Room {
     else if (index && cur == null) await this.armAt(Math.max(index.deadline, now));
     return { index: !!index, keys: all.length, orphans };
   }
-  async statusAnswer() {
-    try { return json(await this.status()); } catch { return json({ error: "unavailable" }, 503); }
+  // Queued like a save: a status that would erase or re-arm a room never overlaps a save in flight (audit B14 N-2).
+  statusAnswer() {
+    return this.run(async () => { try { return json(await this.status()); } catch { return json({ error: "unavailable" }, 503); } });
   }
 
   // Timer and clean-up helpers. Every storage call that can run after a failure sits inside a try (see the callers).
   async sweepOrphans(index) {
     const keep = namedKeys(index);
     const orphans = (await roomKeys(this.ctx.storage)).filter(k => !keep.has(k));
-    await deleteChunked(this.ctx.storage, orphans);
+    await deleteChunked(this.w, orphans);
   }
   // Sets the room's timer. Tries three times; if the platform refuses every time, the registry's reconcile re-arms the room (status()).
   async armAt(at) {
-    for (let i = 0; i < 3; i++) { try { await this.ctx.storage.setAlarm(at); return true; } catch { /* try again */ } }
+    for (let i = 0; i < 3; i++) { try { await this.w.setAlarm(at); return true; } catch { /* try again */ } }
     return false;
   }
   armCleanup() { return this.armAt(Date.now() + backoff(1)); }
@@ -207,7 +239,7 @@ export class Room {
     const op = url.pathname.split("/")[2];
     const room = url.searchParams.get("room") || "";
     if (request.method !== "POST") return json({ error: "not allowed" }, 405);
-    if ((await this.ctx.storage.get("kind")) !== "registry") await this.ctx.storage.put("kind", "registry");   // this object is the registry (see alarm)
+    if ((await this.ctx.storage.get("kind")) !== "registry") await this.w.put("kind", "registry");   // this object is the registry (see alarm)
     await this.ensureRegistryTimer();
     if (op === "reconcile") {
       try { await this.reconcile(); return json({ ok: true }); } catch { return json({ error: "reconcile failed" }, 503); }
@@ -223,7 +255,7 @@ export class Room {
       if (tickets[n] && tickets[n].room !== room) return json({ ok: false, error: "ticket already used by another room" }, 409);
       if (tickets[n] && tickets[n].room === room) return json({ ok: true });   // idempotent: a retry, or the same room asks again
       tickets[n] = { room, at: Date.now() };
-      await this.ctx.storage.put("tickets", tickets);
+      await this.w.put("tickets", tickets);
       await this.armReconcile();
       return json({ ok: true });
     }
@@ -234,7 +266,7 @@ export class Room {
     if (op === "release") {                                                     // a room that holds nothing gives its ticket back
       let changed = false;
       for (const k of Object.keys(tickets)) if (tickets[k].room === room) { delete tickets[k]; changed = true; }
-      if (changed) await this.ctx.storage.put("tickets", tickets);
+      if (changed) await this.w.put("tickets", tickets);
       return json({ ok: true });
     }
     return json({ error: "not found" }, 404);
@@ -247,7 +279,7 @@ export class Room {
     if (!b) return json({ ok: true, freed: false });
     if ((await this.callRoom(b.room, "/internal/erase")) !== 200) return json({ error: "room not erased, try again" }, 503);
     const fresh = (await this.ctx.storage.get("tickets")) || {};
-    if (fresh[n] && fresh[n].room === b.room) { delete fresh[n]; await this.ctx.storage.put("tickets", fresh); }
+    if (fresh[n] && fresh[n].room === b.room) { delete fresh[n]; await this.w.put("tickets", fresh); }
     return json({ ok: true, freed: true });
   }
   // A call to a room, bounded by CALL_MS. Returns the HTTP status, or 0 when there was no answer.
@@ -265,7 +297,7 @@ export class Room {
       if (Object.keys(tickets).length) await this.armAt(Date.now() + RECONCILE);
     } catch { /* the next registry request tries again */ }
   }
-  async armReconcile() { try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + RECONCILE); } catch { /* the next bind tries again */ } }
+  async armReconcile() { try { if ((await this.ctx.storage.getAlarm()) == null) await this.w.setAlarm(Date.now() + RECONCILE); } catch { /* the next bind tries again */ } }
   // Every call into the registry: at most CALL_MS. Returns the HTTP status, or 0 when there was no answer.
   async registryCall(op, room, ticket) {
     try {
@@ -296,7 +328,7 @@ export class Room {
       if (st.index || st.keys > 0) return;               // counted, or holding anything: the room's own timer decides
       delete tickets[n]; changed = true;
     });
-    if (changed) await this.ctx.storage.put("tickets", tickets);
+    if (changed) await this.w.put("tickets", tickets);
   }
   async roomStatus(room) {
     try {
@@ -409,11 +441,11 @@ export class Room {
     try {
       if (plan.keys.length) {
         attempted.push(...plan.keys);
-        await this.ctx.storage.put("intent", { txn, room: plan.room, keys: plan.keys });
+        await this.w.put("intent", { txn, room: plan.room, keys: plan.keys });
       }
-      for (const [key, value] of plan.writes) await this.ctx.storage.put(key, value);
+      for (const [key, value] of plan.writes) await this.w.put(key, value);
       if (plan.bound && !(await this.verify(plan.room, plan.bound))) throw new Error("ticket no longer bound to this room");   // R7 M-4, R9 F-1
-      await this.ctx.storage.put("index", next);                                                          // the commit point
+      await this.w.put("index", next);                                                          // the commit point
     } catch {
       const outcome = await this.unsave(txn, attempted, plan);
       if (outcome !== "committed") return json({ error: outcome === "unknown" ? "relay busy, try later" : "not saved, try again" }, 503);
@@ -430,13 +462,13 @@ export class Room {
      and the room's state records it, so the next contact with the room or the registry sets the timer; the answer is "busy". */
   async rollBack(next, plan) {
     try {
-      if (plan.prev) await this.ctx.storage.put("index", plan.prev);
-      else await this.ctx.storage.delete("index");
+      if (plan.prev) await this.w.put("index", plan.prev);
+      else await this.w.delete("index");
     } catch {
       try {
         const meta = (await this.ctx.storage.get("meta")) || {};
         meta.room = next.room; meta.due = next.deadline;
-        await this.ctx.storage.put("meta", meta);
+        await this.w.put("meta", meta);
       } catch { /* the next contact still finds the deadline in the index */ }
       return json({ error: "relay busy, try later" }, 503);
     }
@@ -454,7 +486,7 @@ export class Room {
     const keep = namedKeys(stored || null);
     const doomed = attempted.filter(k => !keep.has(k));
     if (attempted.length) doomed.push("intent");
-    try { await deleteChunked(this.ctx.storage, doomed); }
+    try { await deleteChunked(this.w, doomed); }
     catch { await this.armCleanup(); return "failed"; }                     // what is left is an orphan; the timer removes it
     if (plan.bound && !stored) {
       try { if ((await roomKeys(this.ctx.storage)).length === 0) await this.registryCall("release", plan.room); }
@@ -466,7 +498,7 @@ export class Room {
   // Erases the room now (the owner's revoke). Its binding is freed by the registry once this answers 200.
   async eraseNow() {
     try {
-      if (await this.ctx.storage.get("index")) await this.ctx.storage.delete("index");
+      if (await this.ctx.storage.get("index")) await this.w.delete("index");
       await this.sweepOrphans(null);
       if ((await roomKeys(this.ctx.storage)).length > 0) return json({ error: "not erased" }, 503);
       return json({ ok: true });
@@ -479,7 +511,7 @@ export class Room {
     let kind;
     try { kind = await this.ctx.storage.get("kind"); }
     catch { await this.armAt(Date.now() + backoff(1)); return; }   // unknown role: never guess; try again later
-    const bounded = task => this.serial(() => withTimeout(task(), this.taskMs()).catch(() => this.armAt(Date.now() + backoff(1))));
+    const bounded = task => this.serial(() => { this.current = { open: true }; return task().catch(() => this.armAt(Date.now() + backoff(1))); });
     if (kind === "registry") return bounded(() => this.reconcileTimer());   // the registry's own timer: it re-checks its rooms, and never erases itself
     return bounded(() => this.onTimer());
   }
@@ -503,12 +535,12 @@ export class Room {
         const meta = (await this.ctx.storage.get("meta")) || {};
         n = (meta.attempts || 0) + 1; meta.attempts = n;
         if (n >= STUCK_AFTER) meta.stuck = { attempts: n, at: Date.now(), message: String((e && e.message) || e) };
-        await this.ctx.storage.put("meta", meta);
+        await this.w.put("meta", meta);
       } catch { /* the count is lost for this run; the next failed run counts again */ }
       await this.armAt(Date.now() + backoff(n));
       return;
     }
-    try { await this.ctx.storage.delete("meta"); } catch { /* the count is reset by the next successful run */ }   // success: attempts and the stuck note reset (R7 m-2)
+    try { await this.w.delete("meta"); } catch { /* the count is reset by the next successful run */ }   // success: attempts and the stuck note reset (R7 m-2)
     if (next != null) await this.armAt(next);
   }
   // One timer run. Returns the next deadline while the room is live, or null once the room is gone. Throws on failure (re-armed by onTimer).
@@ -527,8 +559,8 @@ export class Room {
     const meta = (await this.ctx.storage.get("meta")) || {};
     let room = (index && index.room) || meta.room || "";
     if (!room) { const i = await this.ctx.storage.get("intent"); room = (i && i.room) || ""; }
-    if (room && meta.room !== room) { meta.room = room; await this.ctx.storage.put("meta", meta); }
-    if (index) await this.ctx.storage.delete("index");
+    if (room && meta.room !== room) { meta.room = room; await this.w.put("meta", meta); }
+    if (index) await this.w.delete("index");
     await this.sweepOrphans(null);
     if ((await roomKeys(this.ctx.storage)).length > 0) throw new Error("keys remain after cleanup");
     return room;
