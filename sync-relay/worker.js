@@ -10,6 +10,8 @@ const MAX_SOCKETS = 8;             // a room accepts at most 8 live connections
 const MAX_QUEUE = 8;               // a room holds at most 8 requests waiting their turn; more get 429
 const BODY_MS = 15000;             // a save body must finish arriving within 15 seconds; a stalled upload is cut off (408)
 const KEEP = 7 * 24 * 3600 * 1000; // a room is erased 7 days after its last save or delete
+const ROOM_CAP = 20;               // owner decision (Dec 2026): the relay holds at most 20 rooms in total, across all users
+const REGISTRY = "__registry__";   // the one Durable Object that counts the rooms; its name can never match a room path (rooms are 32 hex characters)
 // Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "content-type": "application/json" } });
@@ -54,8 +56,9 @@ export default {
 };
 
 export class Room {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
+    this.env = env;                   // the Worker's bindings: used to reach the room registry
     this.queue = Promise.resolve();   // every request to this room waits its turn here
     this.waiting = 0;                 // how many requests are queued or running now
   }
@@ -72,8 +75,36 @@ export class Room {
   tell(from) { for (const ws of this.ctx.getWebSockets()) if (ws.deserializeAttachment() !== from) { try { ws.send("changed"); } catch { /* gone */ } } }
   async drop(name, entry) { if (entry) await this.ctx.storage.delete(Array.from({ length: entry.parts }, (_, i) => `${name}#${i}`)); }
 
+  // The room registry: a list of room names kept by the REGISTRY object. Only the Worker calls it (the public
+  // route never lets a path starting /registry reach a Durable Object). A room must be reserved before its first save.
+  async registry(request, url) {
+    const op = url.pathname.split("/")[2];
+    const room = url.searchParams.get("room") || "";
+    if (request.method !== "POST") return json({ error: "not allowed" }, 405);
+    if (!/^[a-f0-9]{32}$/.test(room)) return json({ error: "not found" }, 404);
+    const list = (await this.ctx.storage.get("rooms")) || [];
+    if (op === "reserve") {
+      if (list.includes(room)) return json({ ok: true });              // already counted: a save to it is fine
+      if (list.length >= ROOM_CAP) return json({ ok: false, error: "room limit" }, 403);
+      list.push(room); await this.ctx.storage.put("rooms", list);
+      return json({ ok: true });
+    }
+    if (op === "release") {                                             // called when a room is erased, so its slot frees up
+      await this.ctx.storage.put("rooms", list.filter(r => r !== room));
+      return json({ ok: true });
+    }
+    return json({ error: "not found" }, 404);
+  }
+  // Ask the registry for a slot. Returns true when the room is counted (new or already there).
+  async reserveRoom(room) {
+    const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
+    const res = await reg.fetch(new Request(`https://registry.internal/registry/reserve?room=${room}`, { method: "POST" }));
+    return res.ok;
+  }
+
   async fetch(request) {
     const url = new URL(request.url), name = url.pathname.split("/")[3] || "";
+    if (url.pathname.startsWith("/registry/")) return this.run(() => this.registry(request, url));
     const from = tagOf(url);
     if (name === "live") {
       if (request.method !== "GET") return json({ error: "not allowed" }, 405);    // the live channel is opened with GET only
@@ -117,6 +148,12 @@ export class Room {
     if (!body.length || body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
     /* the drawing is only replaced by someone who has seen the latest one (checked inside the room's queue) */
     if (name === "drawing" && +url.searchParams.get("base") !== index.rev) return json({ rev: index.rev }, 409);
+    /* the first accepted save takes one of the 20 room slots; a full relay refuses it before anything is stored */
+    if (!index.room) {
+      const room = url.pathname.split("/")[2];
+      if (!(await this.reserveRoom(room))) return json({ error: "room limit" }, 403);
+      index.room = room;
+    }
     await this.drop(name, entry);
     const parts = Math.ceil(body.length / PART);
     for (let i = 0; i < parts; i++) await this.ctx.storage.put(`${name}#${i}`, body.slice(i * PART, (i + 1) * PART));
@@ -127,7 +164,15 @@ export class Room {
     this.tell(from);
     return json({ rev: index.rev });
   }
-  async alarm() { await this.ctx.storage.deleteAll(); }
+  async alarm() {
+    // Free the room's slot first, then erase. If the release fails the alarm retries and the data is still there.
+    const index = await this.ctx.storage.get("index");
+    if (index && index.room && this.env && this.env.ROOMS) {
+      const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
+      await reg.fetch(new Request(`https://registry.internal/registry/release?room=${index.room}`, { method: "POST" }));
+    }
+    await this.ctx.storage.deleteAll();
+  }
   webSocketMessage() { /* devices only listen */ }
   webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } }
 }

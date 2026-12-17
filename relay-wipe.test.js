@@ -48,16 +48,17 @@ function fakeCtx() {
 // The environment the Worker expects: one Room object per room name, kept for the whole test.
 function makeEnv(worker) {
   const rooms = new Map();
-  return {
+  const env = {
     ROOMS: {
       idFromName: name => name,
       get: id => {
-        if (!rooms.has(id)) rooms.set(id, new worker.Room(fakeCtx()));
+        if (!rooms.has(id)) rooms.set(id, new worker.Room(fakeCtx(), env));   // rooms and the registry share one env
         return rooms.get(id);
       },
     },
     room: id => rooms.get(id),
   };
+  return env;
 }
 
 // Send one request to the drawing of the test room through the Worker's fetch().

@@ -39,16 +39,17 @@ function fakeCtx() {
 
 function makeEnv(worker) {
   const rooms = new Map();
-  return {
+  const env = {
     ROOMS: {
       idFromName: name => name,
       get: id => {
-        if (!rooms.has(id)) rooms.set(id, new worker.Room(fakeCtx()));
+        if (!rooms.has(id)) rooms.set(id, new worker.Room(fakeCtx(), env));   // rooms and the registry share one env
         return rooms.get(id);
       },
     },
     room: id => rooms.get(id),
   };
+  return env;
 }
 
 async function send(worker, env, method, query = '', body, name = 'drawing') {
@@ -124,7 +125,7 @@ test('a declared length over 6 MB is refused with 413 before the body is read (p
   const worker = await loadWorker();
   // The real body is small. Without the precheck this save would be stored, so this test fails if the precheck is removed.
   const req = fakeRequest('PUT', '?base=0', MAX_BLOB + 1, [new Uint8Array([1, 2, 3])]);
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const out = await room.fetch(req);
   assert.equal(out.status, 413, 'refused from the declared length');
   assert.equal(room.ctx.state.alarm, null, 'the refused save does not start the timer');
@@ -132,7 +133,7 @@ test('a declared length over 6 MB is refused with 413 before the body is read (p
 
 test('a chunked body over 6 MB with no declared length is refused with 413 once the count passes the cap', async () => {
   const worker = await loadWorker();
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const piece = new Uint8Array(1_000_000);
   const req = fakeRequest('PUT', '?base=0', undefined, Array.from({ length: 7 }, () => piece));  // 7 MB in total
   const out = await room.fetch(req);
@@ -141,14 +142,14 @@ test('a chunked body over 6 MB with no declared length is refused with 413 once 
 
 test('a task that throws does not block the next request in the room', async () => {
   const worker = await loadWorker();
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   await assert.rejects(room.run(() => { throw new Error('boom'); }));
   assert.equal(await room.run(() => 1), 1, 'the next request still runs');
 });
 
 test('a room holds at most 8 waiting requests; the ninth gets 429', async () => {
   const worker = await loadWorker();
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   let release;
   const gate = new Promise(r => { release = r; });
   const held = Array.from({ length: 8 }, () => room.run(() => gate));
@@ -189,7 +190,7 @@ test('a stalled upload is cut off: readCapped returns "timeout" instead of holdi
 
 test('a PUT whose body stalls answers 408 and stores nothing', async () => {
   const worker = await loadWorker();
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const stalled = new ReadableStream({ start() { /* never sends anything */ } });
   const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: stalled };
   const res = await room.fetch(req);
@@ -199,7 +200,7 @@ test('a PUT whose body stalls answers 408 and stores nothing', async () => {
 
 test('the live channel refuses a method other than GET with 405', async () => {
   const worker = await loadWorker();
-  const room = new worker.Room(fakeCtx());
+  const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const req = { url: `https://relay.test/r/${ROOM}/live`, method: 'POST', headers: new Headers({ upgrade: 'websocket' }) };
   assert.equal((await room.fetch(req)).status, 405);
 });
@@ -217,8 +218,25 @@ test('the 7-day timer is set only after the index is stored (a failed index writ
   const ctx = fakeCtx();
   const realPut = ctx.storage.put;
   ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return realPut(key, value); };
-  const room = new worker.Room(ctx);
+  const room = new worker.Room(ctx, makeEnv(worker));
   const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.close(); } }) };
   await assert.rejects(room.fetch(req));
   assert.equal(ctx.state.alarm, null, 'the timer is not started when the save did not complete');
+});
+
+// Owner decision (Dec 2026): the relay holds at most 20 rooms in total. The 21st new room is refused with 403,
+// rooms already counted keep working, and a room that is erased frees its slot for a new room.
+test('the relay holds at most 20 rooms: the 21st new room is refused, and an erased room frees its slot', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv(worker);
+  const roomOf = i => String(i).padStart(32, '0');   // 32 hex characters, distinct per i
+  const put = room => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
+  for (let i = 0; i < 20; i++) assert.equal((await put(roomOf(i))).status, 200, `room ${i} should be accepted`);
+  const refused = await put(roomOf(20));
+  assert.equal(refused.status, 403);
+  assert.equal((await refused.json()).error, 'room limit');
+  const again = await worker.default.fetch(new Request(`https://relay.test/r/${roomOf(3)}/p-photo1`, { method: 'PUT', body: new Uint8Array([2]) }), env);
+  assert.equal(again.status, 200, 'a room already counted still saves');
+  await env.room(roomOf(0)).alarm();                  // erase room 0: its slot is released
+  assert.equal((await put(roomOf(20))).status, 200, 'the freed slot takes the new room');
 });
