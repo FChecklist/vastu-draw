@@ -30,9 +30,12 @@ function switchFloor(fid) {
   if (typeof dragging === "function" && dragging()) return toast("Finish the move you are making first.");
   const next = D.floors.find(f => f.fid === fid);
   if (!next) return;
-  D.floors = D.floors.filter(f => f !== next).concat(floorData());
-  openFloor(next);
-  past = []; future = []; showPhoto = true; save(); go(stepNo);
+  /* round 26: one transact: if the save fails, the floors, the drawing and the Undo lists go back as they were */
+  transact("Switching floor", async () => {
+    D.floors = D.floors.filter(f => f !== next).concat(floorData());
+    openFloor(next);
+    past = []; future = []; showPhoto = true;
+  }).then(() => go(stepNo));
 }
 function addFloor(copy) {
   if (readOnly) return toast(RO_MSG);
@@ -45,10 +48,16 @@ function addFloor(copy) {
   const from = copy ? JSON.parse(JSON.stringify(floorData())) : fresh();
   const next = { ...Object.fromEntries(FLOORKEYS.map(k => [k, from[k]])), fid: "f" + Date.now().toString(36), floor: name, confirmed: false };
   next.picks ||= []; next.marks ||= {}; next.stage ||= "before"; next.other ||= {};
-  D.floors.push(floorData());
-  openFloor(next);
-  past = []; future = []; save(); go(copy ? stepNo : 1);
-  toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
+  /* round 26: one transact: a floor that cannot be saved is not added, and nothing else changes */
+  transact("Adding this floor", async () => {
+    D.floors.push(floorData());
+    openFloor(next);
+    past = []; future = [];
+  }).then(ok => {
+    if (!ok) return;
+    go(copy ? stepNo : 1);
+    toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
+  });
 }
 async function removeFloor() {
   if (readOnly) return toast(RO_MSG);
@@ -57,22 +66,17 @@ async function removeFloor() {
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
   const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */
   const open = D.fid, next = D.floors[D.floors.length - 1]; /* the floor to remove and the floor to show afterwards, noted now */
-  let kept = true, prev = null, committed = "";
   if (D.floors.indexOf(next) < 0) { busyOff(tok); return toast("The floors changed, so nothing was removed."); } /* checked BEFORE any photo is deleted */
   try {
-    /* the floor's photos are worked out inside the one database step; if it fails the floor stays */
-    try { prev = await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); }); }
-    catch (e) { return toast(e.userMessage || "The photos could not be removed, so the floor was not deleted."); }
-    const at = D.floors.indexOf(next);
-    if (at < 0) { markOutOfStep("putback"); return toast("The floors changed while the photos were being removed. Your photos may be out of step: use Open my drawing file."); } /* cannot happen under the lock; if it ever does, say so */
-    committed = photos.map(p => p.id).sort().join();
-    /* round 25: keep everything this removal changes, so a failed save puts the floor back in memory as well as on disk */
-    const kept0 = { text: snapshot(), past, future, photoAt };
-    D.floors.splice(at, 1); openFloor(next);
-    past = []; future = []; kept = save();
-    if (!kept) { D = JSON.parse(kept0.text); past = kept0.past; future = kept0.future; photoAt = kept0.photoAt; }
+    /* round 26: the photos of the floor, the floor itself and the saved drawing are ONE transact: if the save fails, all of it goes back */
+    await transact("Removing this floor", async () => {
+      await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); });
+      const at = D.floors.indexOf(next);
+      if (at < 0) throw Object.assign(new Error("moved"), { userMessage: "The floors changed while the photos were being removed, so nothing was removed." });
+      D.floors.splice(at, 1); openFloor(next);
+      past = []; future = [];
+    });
   } finally { busyOff(tok); }
-  if (!kept) { toast("The floor could not be removed, because the drawing could not be saved. Its photos are being put back."); await afterRefusedSave(prev || [], committed); } /* the photos go back with the floor: the saved drawing still has it */
   go(0);
 }
 /* run something as if another floor were open */

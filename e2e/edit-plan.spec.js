@@ -1112,7 +1112,7 @@ test('a drawing save that fails after the photos were committed puts the previou
   // New
   await failSave(page);
   await page.locator('#side button[data-new]').click();
-  await expect(page.locator('#toast')).toContainText('not started');
+  await expect(page.locator('#toast')).toContainText('could not be saved');
   expect(await dbIds(page)).toBe('orig1');
   expect(await page.evaluate(() => photosBlocked)).toBe(false);
   await fixSave(page);
@@ -1914,18 +1914,22 @@ test('save() looks at the disk first: if another window wrote since, it does not
   expect(await page.evaluate(() => [localStorage.getItem(KEY + '.by'), foreignOnDisk(), readOnly])).toEqual([by, false, false]);
 });
 
-test('putting the photos back after a refused drawing save: done when they are still the ones this window committed, left alone when another window changed them', async ({ page }) => {
+test('putting the photos back after a refused drawing save (transact): done when they are still the ones this window committed, left alone when another window changed them', async ({ page }) => {
+  // VDRW 1.1.0 round 26: the photo step and the drawing save are one transact; the photo set is put back only if it is still what this window wrote
   await page.goto('/index.html'); await otherPlan(page);
   const rowA = { id: 'A', floor: 'f1', stage: 'before', at: 'w1', src: PNG }, rowB = { id: 'B', floor: 'f1', stage: 'before', at: 'w2', src: PNG };
-  // 1: this window committed A (before: nothing); a foreign save is pending: the photos go back to nothing
-  await page.evaluate(async a => { const prev = await photoStore.apply([{ op: 'put', row: a }]); const committed = photos.map(p => p.id).sort().join(); pendingForeign = true; await afterRefusedSave(prev, committed); }, rowA);
+  const failKey = () => page.evaluate(() => { const o = Storage.prototype.setItem; window.__o = o; Storage.prototype.setItem = function (k, v) { if (k === KEY) throw new DOMException('full', 'QuotaExceededError'); return o.apply(this, arguments); }; });
+  // 1: this window committed A; the drawing cannot be saved: the photos go back to nothing
+  await failKey();
+  await page.evaluate(async a => { await transact('Test', async () => { await photoStore.apply([{ op: 'put', row: a }]); D.info.client = 'Changed'; }); }, rowA);
   expect(await dbIds(page)).toBe('');
-  expect(await page.evaluate(() => readOnly)).toBe(true);
-  // 2: another window added B meanwhile: nothing is overwritten
-  await page.reload(); await otherPlan(page);
-  await page.evaluate(async ([a, b]) => { const prev = await photoStore.apply([{ op: 'put', row: a }]); const committed = photos.map(p => p.id).sort().join(); await store('readwrite', s => s.put(b)); pendingForeign = true; await afterRefusedSave(prev, committed); }, [rowA, rowB]);
+  await page.evaluate(() => { Storage.prototype.setItem = window.__o; });
+  // 2: another window added B meanwhile: nothing is overwritten and the user is told
+  await failKey();
+  await page.evaluate(async ([a, b]) => { await transact('Test', async () => { await photoStore.apply([{ op: 'put', row: a }]); await store('readwrite', s => s.put(b)); D.info.client = 'Changed again'; }); }, [rowA, rowB]);
   expect(await dbIds(page)).toBe('A,B');
   await expect(page.locator('#toast')).toContainText('left as they are');
+  await page.evaluate(() => { Storage.prototype.setItem = window.__o; });
 });
 
 test('a saved drawing that Open refuses (a screen cannot be built from it) is also treated as damaged at start-up: kept, and backed up before the first write', async ({ page }) => {

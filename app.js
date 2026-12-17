@@ -99,7 +99,29 @@ function planChanged(old){
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
-function commit(before){if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}save()}
+function commit(before){const s=takeState(before);/* round 26: a failed save puts the drawing, its Undo list and photo sets back as they were before this edit */
+ if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}
+ if(save())return true;
+ putBackDrawing(s);toast(refusedMessage("This change"));return false}
+/* VDRW 1.1.0 round 26: ONE rule for every change to the drawing and its photos (transact).
+   Before a change, a copy is kept of the drawing, the Undo and Redo lists, the photo sets kept for Undo and the photos in memory.
+   The change runs, then the drawing is saved. If the change fails, or the save is refused (full device, another window, read-only),
+   EVERYTHING goes back exactly as it was, the stored photos included, and one plain message says so. */
+function takeState(text){return {text:text??snapshot(),past:past.slice(),future:future.slice(),photoAt:new Map(photoAt),photos:photos.slice()}}
+function putBackDrawing(s){D=JSON.parse(s.text);past=s.past.slice();future=s.future.slice();photoAt=new Map(s.photoAt);forgetDrag();start=ask=sel=placing=null;centreNotice=false}
+/* returns "" when the photos are as they were, "left" when another window changed them (they are left alone), and "lost" when they could not be put back */
+async function putBackPhotos(s){const now=photos.map(p=>p.id).sort().join();if(now===s.photos.map(p=>p.id).sort().join())return "";
+ let ok=null;try{ok=await photoStore.rawReplace(s.photos.slice(),now)}catch{ok=null}
+ if(ok===true)return "";
+ if(ok===false)return "left";
+ markOutOfStep();/* the photos could not be put back: photo changes are switched off and the user is told */return "lost"}
+function refusedMessage(label){return readOnly?RO_MSG:label+" could not be saved, so nothing was changed."}
+async function transact(label,change){
+ const s=takeState();let failed=null;
+ try{await change()}catch(e){failed=e.userMessage||label+" could not be made. Nothing was changed."}
+ if(!failed&&save())return true;
+ putBackDrawing(s);const photosNow=await putBackPhotos(s);
+ toast(photosNow==="left"?"The photos were changed in another window meanwhile, so they were left as they are.":failed||refusedMessage(label));draw();return false}
 const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();f();commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
@@ -126,18 +148,22 @@ function forgetDrag(){drag=press=hover=null;pinch=null;fingers.clear();epoch++}
 function travel(from,to){if(!from.length||travelling)return;if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}
  const target=from[from.length-1];
  if(photoAt.has(target))return travelWithPhotos(from,to,target);
+ const s=takeState();/* round 26: a failed save puts everything back, as transact does */
  const cur=snapshot();to.push(cur);from.pop();D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;
- save();draw()}
+ if(!save()){putBackDrawing(s);toast(refusedMessage("This undo or redo"))}draw()}
 /* Undo or Redo across an "open a drawing": the photos are swapped in ONE database step, and the drawing changes only after that step finished.
    So if it fails, nothing has changed anywhere and there is nothing to put back. Edits are paused for the moment it takes. */
 async function travelWithPhotos(from,to,target){
- travelling=true;const tok=busyOn();const cur=snapshot(),set=photoAt.get(target);let mine;
+ travelling=true;const tok=busyOn();const cur=snapshot(),set=photoAt.get(target);
  try{
-  try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now; if it cannot be read, nothing changes */
-  let prev,committed;try{prev=await photoStore.apply(replaceOps(set));committed=photos.map(p=>p.id).sort().join()}catch(e){throw e.userMessage?e:storageError(e)}
-  if(from[from.length-1]!==target){/* cannot happen while edits are paused; if it does, undo the photo swap and say so if that fails */
-   try{await photoStore.apply(replaceOps(mine))}catch{markOutOfStep()}return}
-  from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;if(!save())await afterRefusedSave(prev,committed);try{draw()}catch{}
+  /* the photos and the drawing change together: if the save fails, both go back (transact) */
+  const ok=await transact("This undo or redo",async()=>{
+   let mine;try{mine=await photoStore.refresh()}catch(e){throw storageError(e)}/* the set really stored now */
+   try{await photoStore.apply(replaceOps(set))}catch(e){throw e.userMessage?e:storageError(e)}
+   if(from[from.length-1]!==target)throw Object.assign(new Error("moved"),{userMessage:"Nothing was undone: the drawing changed meanwhile."});
+   from.pop();to.push(cur);photoAt.set(cur,mine);D=JSON.parse(target);forgetDrag();start=ask=sel=placing=null;centreNotice=false;
+  });
+  if(ok){try{draw()}catch{}}
  }catch(e){draw();toast(e.userMessage||"Undo did not work. Nothing was changed.")}
  finally{travelling=false;busyOff(tok)}}
 
@@ -198,13 +224,6 @@ const photoStore={
 let loadPhotos=async()=>{try{await photoStore.refresh()}catch{toast("The stored photos could not be read. They are not changed; reload the page.")}};
 /* the drawing could not be saved after the photos changed. If that is because another window saved first, the photos are put back as they were (they belong to that window's drawing);
    otherwise the "out of step" warning is raised. */
-/* VDRW 1.1.0 round 24: the photo step already happened, so when the drawing is NOT saved (for any reason, such as a full device) the previous photo set is put back.
-   It is put back only if the photos are still the ones this window just wrote. If that cannot be done, photo changes are switched off and the user is told. */
-async function afterRefusedSave(prev,committed){const foreign=pendingForeign||readOnly||foreignOnDisk();let back=null;
- try{back=await photoStore.rawReplace(prev,committed)}catch{back=null}
- if(back===false&&foreign)toast("The photos were changed in another window meanwhile, so they were left as they are.");
- else if(!back)markOutOfStep();
- if(!readOnly&&foreign){if(photoBusy)pendingForeign=true;else goReadOnly()}}
 const replaceOps=list=>[{op:"clear"},...list.map(row=>({op:"put",row}))];
 /* a failure to use the browser's database is said as it is: it is not a bad file */
 function storageError(e){const q=e&&(e.name==="QuotaExceededError"||/quota/i.test(e.message||""));
@@ -527,13 +546,15 @@ document.addEventListener("click",async e=>{
  else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
-  /* the stored photos are cleared FIRST, in one step; only if that worked is the drawing replaced (if not, the old drawing stays and nothing is saved) */
-  const tok=busyOn();let kept=true;
+  /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
+  const tok=busyOn();
   try{
-   let prev,committed="";try{prev=await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
-   clearOutOfStep();D=fresh();forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
-   try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
-   kept=save();if(!kept){toast("The drawing could not be saved, so the new drawing was not started.");await afterRefusedSave(prev,committed)}else deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */
+   const started=await transact("The new drawing",async()=>{
+    await photoStore.apply([{op:"clear"}],{recover:true});
+    D=fresh();forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
+    try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
+   });
+   if(started){clearOutOfStep();deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */}
   }finally{busyOff(tok)}
   go(0)}});
 /* typing is kept at once */
@@ -609,18 +630,15 @@ async function openFileInner(f){
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||stored0.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(stored0.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(stored0.length?" with its photos":"")+". Download it first if you want a copy."))return;
- const before=snapshot();const oldPhotoAt=photoAt,oldPast=past,oldFuture=future;
- /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
-    the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
- let prev,committed;try{prev=await photoStore.apply(replaceOps(incoming),{recover:true});committed=photos.map(p=>p.id).sort().join()}catch(e){throw e.userMessage?e:storageError(e)}
+ const before=snapshot();
+ /* round 26: the photos, the drawing and its Undo list change together (transact): if the save fails, all of it goes back */
+ const opened=await transact("This file",async()=>{
+  try{await photoStore.apply(replaceOps(incoming),{recover:true})}catch(e){throw e.userMessage?e:storageError(e)}
+  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
+  D=next;forgetDrag();centreNotice=false;past=[before];future=[];
+ });
+ if(!opened)return;
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
- photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
- D=next;forgetDrag();centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();
- if(!saved){/* nothing was opened: the drawing, its undo list and the photo map go back as they were, the photos are put back, and no success is shown */
-  D=JSON.parse(before);photoAt=oldPhotoAt;past=oldPast;future=oldFuture;forgetDrag();
-  toast("The drawing could not be saved, so the file was not opened.");
-  await afterRefusedSave(prev,committed);try{draw()}catch{}return}
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);
@@ -648,13 +666,15 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if(("open" in d||"openwarn" in d)&&f){try{await openFile(f)}catch(e){toast(e.userMessage||"This file is not a Vastu Draw drawing this version can open (it may be damaged, or made by a newer version).")}}}
 /* VDRW 1.1.0: save when the page is hidden or closed, so the last change is not lost on a phone */
 /* a drag in progress is not saved half done: the plan as it was before the drag is kept */
-const flush=()=>{if(readOnly||pendingForeign||foreignOnDisk())return;if(drag&&press?.moved&&!dragStale()){if(damagedBlob===null){try{localStorage.setItem(KEY+".by",NONCE);localStorage.setItem(KEY,drag.before)}catch{}}}else save()};
+const flush=()=>{if(readOnly||pendingForeign||foreignOnDisk())return;
+ /* round 26: a drag in progress saves the plan as it was before the drag, through save() (same guard, same failure handling); the drag itself is kept */
+ if(drag&&press?.moved&&!dragStale()){const cur=D;try{D=JSON.parse(drag.before);save()}finally{D=cur}}else save()};
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});addEventListener("pagehide",flush);
 /* a page brought back from the back/forward cache missed the storage events: look at the saved copy again */
 addEventListener("pageshow",e=>{if(e.persisted&&!readOnly&&foreignOnDisk()){if(photoBusy)pendingForeign=true;else goReadOnly()}});
 addEventListener("keydown",e=>{if(e.key==="Escape"){if(drag){if(!dragStale())D=JSON.parse(drag.before);drag=press=null}/* VDRW 1.1.0: Esc cancels a drag */start=hover=placing=null;draw()}});
 /* an uploaded plan fills the open floor; the other floors stay */
-function loadDrawing(data){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;commit(before);centreNotice=false;/* VDRW 1.1.0: opening a plan is not an edit of the old one */go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}
+function loadDrawing(data){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(dragging()){toast("Finish the move you are making first.");return}if(wallsLocked())return;/* VDRW 1.1.0: a plan read from a picture does not replace a protected Before */const before=snapshot();Object.assign(data,{fid:D.fid,floors:D.floors,buildingBy:D.buildingBy,roomPages:D.roomPages});if(D.floors.length)data.north=D.north;D=data;forgetDrag();showPhoto=true;/* VDRW 1.1.0: opening a plan is not an edit of the old one */if(commit(before)){centreNotice=false;go(1);toast("Plan loaded. Trace the walls, then check sizes in step 3.")}}
 new ResizeObserver(()=>draw()).observe(svg);
 try{const s=localStorage.getItem(KEY);if(s){let x=null,next=null,why="";try{x=JSON.parse(s)}catch{}
  if(x&&x.v===2){try{next=completeDrawing(x);why=drawingProblem(next,[],true)}catch{why="unreadable"}}

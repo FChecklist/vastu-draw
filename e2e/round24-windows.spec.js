@@ -82,7 +82,7 @@ test('M2: a New drawing that cannot be saved keeps the photos', async ({ page })
   page.on('dialog', d => d.accept());
   await page.evaluate(() => go(9));
   await page.locator('#side button[data-new]').click();
-  await expect(page.locator('#toast')).toContainText('not started');
+  await expect(page.locator('#toast')).toContainText('could not be saved');
   expect(await photoIds(page)).toBe('keep2');
   await page.evaluate(() => { window.__noSave = false; });
 });
