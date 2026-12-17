@@ -1,5 +1,5 @@
 const ipOf = room => { const n = parseInt(String(room).slice(-4), 16) || 0; return `10.1.${n >> 8}.${n & 255}`; };   // a distinct client address per room, as Cloudflare would give
-// Project VDRW. Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026). The relay's fault-injection sweep and invariants.
+// Project VDRW. Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026); R10 ticket tests; R11: the fault sweeps moved to relay-fault-harness.test.js.
 // run: node --test (CI runs this with the other unit tests; no Cloudflare account or network needed)
 // The harness simulates the storage of each Durable Object (keys, a timer, a call counter), a platform-like storage limit of 128 keys per
 // call, injected faults at any call position, double faults, crashes (the in-memory state of the objects is lost, the storage is kept),
@@ -23,7 +23,7 @@ async function ticketHeader(room, n = ticketNo(room)) { const t = await loadTick
 
 let worker;
 async function loadWorker() {
-  if (!worker) worker = await import(pathToFileURL(path.join(__dirname, 'sync-relay', 'worker.js')).href);
+  if (!worker) worker = await import(pathToFileURL(process.env.RELAY_WORKER || path.join(__dirname, 'sync-relay', 'worker.js')).href);   // RELAY_WORKER: run the same tests against another worker (R11 comparison)
   return worker;
 }
 
@@ -107,24 +107,6 @@ async function runSteps(w, steps) {
   }
 }
 
-// What must always be true once the faults are gone and the relay has settled.
-function checkLive(w, label) {
-  const counted = registryRooms(w);
-  assert.ok(counted.length <= ROOM_LIMIT, `${label}: at most ${ROOM_LIMIT} rooms are counted (got ${counted.length})`);
-  for (const id of roomsWithIndex(w)) {
-    const idx = roomIndex(w, id);
-    const named = new Set();
-    for (const [name, e] of Object.entries(idx.names || {})) for (let i = 0; i < e.parts; i++) named.add(`${name}@${e.gen}#${i}`);
-    const orphans = keysOf(w, id).filter(k => k !== 'index' && !named.has(k));
-    assert.deepEqual(orphans, [], `${label}: room ${id.slice(0, 2)} has no orphan keys`);
-    assert.ok(counted.includes(id), `${label}: a room with data is counted`);
-  }
-}
-// After one reconcile (a short wait, then the due timers), the live invariants must hold.
-async function settle(w) {
-  await w.env.ROOMS.get('__registry__').fetch(new Request('https://registry.internal/registry/reconcile', { method: 'POST' })).catch(() => {});
-  w.now += 2 * MIN; await w.runDueAlarms();
-}
 // Let time pass past every deadline, the grace time and the retries; then every room must be empty and every slot free.
 async function quiesce(w, label) {
   w.faultAt.clear(); w.crashAt.clear(); w.outage = false;
@@ -142,76 +124,15 @@ async function quiesce(w, label) {
   assert.deepEqual(registryRooms(w), [], `${label}: every slot is free again (no permanent loss)`);
 }
 
-// The scenario whose every storage call is swept.
-const SCENARIO = [
-  w => putTo(w, ROOM_A, 'drawing', [65, 66], 0),                                  // AB
-  w => putTo(w, ROOM_A, 'drawing', [67, 68], 1),                                  // CD (a new generation)
-  w => putTo(w, ROOM_B, 'p-photo1', [1, 2, 3]),                                   // a second room, one photo
-  w => delFrom(w, ROOM_A, 'drawing'),                                             // A's drawing deleted
-  w => { w.now += 8 * DAY; return w.runDueAlarms(); },                            // A and B expire (their timers run)
-];
-async function countCalls() {
-  await loadWorker();
-  const w = makeWorld();
-  try { await runSteps(w, SCENARIO); return w.calls; } finally { w.restore(); }
-}
+// R11: the fault sweeps (the whole scenario, every call, five modes) moved to relay-fault-harness.test.js.
 
-test('a fault at every storage call of the scenario: no orphan, no lost slot, nothing stored wrongly once the relay settles', async () => {
-  await loadWorker();
-  const n = await countCalls();
-  assert.ok(n > 40, 'the scenario makes many storage calls');
-  for (let k = 1; k <= n; k++) {
-    const w = makeWorld();
-    try {
-      w.faultAt.add(k);
-      await runSteps(w, SCENARIO.slice(0, 4));
-      w.faultAt.clear();
-      await settle(w);
-      checkLive(w, `fault at ${k}`);
-      await quiesce(w, `fault at ${k}`);
-    } finally { w.restore(); }
-  }
-});
-
-test('two faults in a row, at every call position: the same invariants hold', async () => {
-  await loadWorker();
-  const n = await countCalls();
-  for (let k = 1; k < n; k++) {
-    const w = makeWorld();
-    try {
-      w.faultAt.add(k); w.faultAt.add(k + 1);
-      await runSteps(w, SCENARIO.slice(0, 4));
-      w.faultAt.clear();
-      await settle(w);
-      checkLive(w, `double fault at ${k}`);
-      await quiesce(w, `double fault at ${k}`);
-    } finally { w.restore(); }
-  }
-});
-
-test('a crash (in-memory state lost) at every call position: storage alone is enough to recover', async () => {
-  await loadWorker();
-  const n = await countCalls();
-  for (let k = 1; k <= n; k++) {
-    const w = makeWorld();
-    try {
-      w.crashAt.add(k);
-      await runSteps(w, SCENARIO.slice(0, 4));
-      w.crashAt.clear();
-      w.crash();
-      await settle(w);
-      checkLive(w, `crash at ${k}`);
-      await quiesce(w, `crash at ${k}`);
-    } finally { w.restore(); }
-  }
-});
-
-test('a persistent outage at the index write, then recovery: the slot is freed, nothing is left behind', async () => {
+test('a persistent outage at the first save: answered busy (503), nothing stored, nothing left behind', async () => {
   await loadWorker();
   const w = makeWorld();
   try {
     w.outage = true;
-    await putTo(w, ROOM_A, 'drawing', [65]).catch(() => {});
+    const busy = await putTo(w, ROOM_A, 'drawing', [65]);
+    assert.equal(busy.status, 503, 'the save is answered busy (503), it does not throw');
     assert.equal(roomIndex(w, ROOM_A), undefined, 'nothing is stored during the outage');
     await w.runDueAlarms(); w.now += 30 * MIN;                 // the timers keep trying during the outage
     await runSteps(w, [() => w.env.ROOMS.get('__registry__').fetch(new Request('https://registry.internal/registry/reconcile', { method: 'POST' }))]);
