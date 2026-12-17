@@ -182,9 +182,13 @@ test('--for-deploy refuses test switches and an untagged HEAD', () => {
   /* round 29: not tag-dependent. A build is refused without a tag, or, when HEAD is tagged, it must carry the tag of this VERSION. */
   const text = untagged.stdout + untagged.stderr;
   /* 1.1.1: depends on nothing in the working copy: a refused build says FAIL and why; a build that passes must have a tag */
-  if (untagged.status !== 0) assert.match(text, /FAIL:/, 'a refused build says why');
-  else assert.ok(tagged, 'a build passed without a tag');
-  assert.equal(fs.existsSync(dir), false);
+  if (untagged.status !== 0) {
+    assert.match(text, /FAIL:/, 'a refused build says why');
+    assert.equal(fs.existsSync(dir), false, 'a refused build left a folder behind');
+  } else {
+    /* CI 2026-12-18: on a tag push (HEAD is the tag) the build passes by design, so the folder exists; the test removes it instead of failing */
+    assert.ok(tagged, 'a build passed without a tag');
+  }
   clean(dir);
 });
 
