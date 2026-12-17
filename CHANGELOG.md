@@ -54,7 +54,7 @@ Phase 1 of the single-screen design. The ten steps stay.
   - Refused saves and unknown methods no longer start the 7-day timer. This matches the privacy text: a room is erased 7 days after its last save or delete.
   - A room holds at most 8 waiting requests (429 beyond that). A room is capped at 50 MB, and the device tag at 64 characters.
   - A missing RELAY binding or ROOMS binding answers 503 "relay not bound", not an uncaught 500.
-  - Relay answers say do not store. Total number of rooms is still unbounded in code; a Cloudflare rate-limit rule on /r/* is an owner step.
+  - Relay answers say do not store. The relay holds at most 20 rooms in total (room cap, owner decision, Dec 2026; a full relay answers 403 to a new room). A per-IP rate limit on /r/* is approved; the Cloudflare rule itself is an owner step.
 
 ## 1.0.7 - 2026-12-12
 
