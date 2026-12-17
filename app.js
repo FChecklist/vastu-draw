@@ -107,10 +107,12 @@ function commit(before){const s=takeState(before);/* round 26: a failed save put
    Before a change, a copy is kept of the drawing, the Undo and Redo lists, the photo sets kept for Undo and the photos in memory.
    The change runs, then the drawing is saved. If the change fails, or the save is refused (full device, another window, read-only),
    EVERYTHING goes back exactly as it was, the stored photos included, and one plain message says so. */
+/* round 27: a photo is the same photo only if its id AND its picture are the same (a picture changed under the same id is a different photo) */
+function photoKey(p){const src=String(p.src||"");let h=2166136261;for(let i=0;i<src.length;i++){h^=src.charCodeAt(i);h=Math.imul(h,16777619)}return p.id+"#"+src.length+":"+(h>>>0).toString(16)}
 function takeState(text){return {text:text??snapshot(),past:past.slice(),future:future.slice(),photoAt:new Map(photoAt),photos:photos.slice()}}
 function putBackDrawing(s){D=JSON.parse(s.text);past=s.past.slice();future=s.future.slice();photoAt=new Map(s.photoAt);forgetDrag();start=ask=sel=placing=null;centreNotice=false}
 /* returns "" when the photos are as they were, "left" when another window changed them (they are left alone), and "lost" when they could not be put back */
-async function putBackPhotos(s){const now=photos.map(p=>p.id).sort().join();if(now===s.photos.map(p=>p.id).sort().join())return "";
+async function putBackPhotos(s){const now=photos.map(photoKey).sort().join();if(now===s.photos.map(photoKey).sort().join())return "";
  let ok=null;try{ok=await photoStore.rawReplace(s.photos.slice(),now)}catch{ok=null}
  if(ok===true)return "";
  if(ok===false)return "left";
@@ -127,8 +129,8 @@ async function transact(label,change){
  try{await change()}catch(e){failed=e.userMessage||label+" could not be made. Nothing was changed."}
  if(!failed&&save())return true;
  putBackDrawing(s);const photosNow=await putBackPhotos(s);
- toast(photosNow==="left"?"The photos were changed in another window meanwhile, so they were left as they are.":failed||refusedMessage(label));draw();return false}
-const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();f();commit(b);draw()};
+ toast(photosNow==="left"?"The change could not be saved, and the photos were changed in another window meanwhile, so they were left as they are.":photosNow==="lost"?refusedMessage(label)+" "+OUT_OF_STEP:failed||refusedMessage(label));draw();return false}
+const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();try{f()}catch{D=JSON.parse(b);toast("That change could not be made. Nothing was changed.");draw();return}commit(b);draw()};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
 let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoch=0;
@@ -202,7 +204,7 @@ function clearOutOfStep(){photosBlocked=false;for(const st of [()=>localStorage,
 const photoStore={
  queue:Promise.resolve(),
  /* puts a photo list back in ONE step, with no guards: only used to undo a photo change when the drawing could not be saved because another window saved first */
- async rawReplace(list,expectIds){const d=await db;let kept=true;await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));try{const s=t.objectStore("photos"),r=s.getAll();r.onsuccess=()=>{if(expectIds!==undefined&&r.result.map(p=>p.id).sort().join()!==expectIds){kept=false;return}/* the photos are not the ones this window committed: leave them alone */s.clear();list.forEach(p=>s.put(p))}}catch(e){try{t.abort()}catch{}no(e)}});if(kept){photos=list.slice();try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}}return kept},
+ async rawReplace(list,expectIds){const d=await db;let kept=true;await new Promise((ok,no)=>{const t=d.transaction("photos","readwrite");t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error("aborted"));try{const s=t.objectStore("photos"),r=s.getAll();r.onsuccess=()=>{if(expectIds!==undefined&&r.result.map(photoKey).sort().join()!==expectIds){kept=false;return}/* the photos are not the ones this window committed: leave them alone */s.clear();list.forEach(p=>s.put(p))}}catch(e){try{t.abort()}catch{}no(e)}});if(kept){photos=list.slice();try{localStorage.setItem("vastudraw.photosRev",NONCE+":"+Date.now())}catch{}}return kept},
  /* refreshNow reads at once (used inside the queue); refresh() waits its turn behind photo writes that were asked for earlier */
  async refreshNow(){try{const list=await store("readonly",s=>s.getAll());photos=list;photosTrusted=true;return list}catch(e){photosTrusted=false;throw e}finally{photoReads++}},
  refresh(){const p=photoStore.queue.then(()=>photoStore.refreshNow(),()=>photoStore.refreshNow());photoStore.queue=p.catch(()=>{});return p},
@@ -512,7 +514,7 @@ function fit(){
  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
 /* the tool bar can change the board's height, so draw first and then fit */
 function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
-const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360;document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});save();draw()};
+const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}transactNow("This change",()=>{D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360});document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});draw()};
 
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button");if(!t)return;const d=t.dataset,it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
@@ -523,7 +525,7 @@ document.addEventListener("click",async e=>{
  else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
  else if(d.addfloor!==undefined)addFloor(d.addfloor==="copy");
  else if("delfloor" in d)await removeFloor();
- else if(d.scope){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}D.scope=d.scope;save();draw()}
+ else if(d.scope){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}transactNow("This change",()=>{D.scope=d.scope});draw()}
  else if(d.tool){tool=d.tool;start=ask=sel=null;draw()}
  else if(d.group){group=d.group;placing=sel=null;draw()}
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
@@ -553,7 +555,7 @@ document.addEventListener("click",async e=>{
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm("Start a new drawing? The drawing and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
   /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
-  const tok=busyOn();
+  const tok=busyOn(); const wasSyncing=!!(typeof Sync!=="undefined"&&Sync.code); /* round 27: Sync.stop() is not undone by a refused save, so the user is told to start it again */
   try{
    const started=await transact("The new drawing",async()=>{
     await photoStore.apply([{op:"clear"}],{recover:true});
@@ -561,16 +563,17 @@ document.addEventListener("click",async e=>{
     try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
    });
    if(started){clearOutOfStep();deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */}
+   else if(wasSyncing)toast(($("#toast").textContent||"")+" Sync was paused for this change: start it again from its panel.");
   }finally{busyOff(tok)}
   go(0)}});
 /* typing is kept at once */
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(readOnly){toast(RO_MSG);return}
  if(photoBusy){toast("One moment: the photos are being changed, so this box is switched off for now.");return}
- if(d.info){D.info[d.info]=t.value;save()}
- else if(d.comment){D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}};save()}
+ if(d.info){transactNow("This change",()=>{D.info[d.info]=t.value})}
+ else if(d.comment){transactNow("This change",()=>{D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}}})}
  else if(d.read!==undefined)takeReading(d.read,t.value);
- else if("declination" in d){D.info.declination=t.value;save();showCompass()}
+ else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}
  else if("north" in d&&t.value!=="")setNorth(t.value)});
 /* VDRW 1.1.0: a file is checked completely before anything on the device is touched */
 const isNum=v=>typeof v==="number"&&Number.isFinite(v);
@@ -661,7 +664,7 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
  else if("anchor" in d){t.blur();change(()=>D.anchor=t.value?+t.value:null)}
  else if(d.colour){t.blur();if(t.value!=="*")setColour(d.colour,t.value,COLOURS[t.value])}
  else if(d.palette){t.blur();setColour(d.palette,Object.keys(COLOURS).find(n=>COLOURS[n]===t.value)||"",t.value)}
- else if(d.comment){save()}
+ else if(d.comment){transactNow("This note",()=>{})}
  else if(d.read!==undefined||"declination" in d)useCompass();
  else if("count" in d)change(()=>{D.leaveOut[d.count]=!t.checked;D.confirmed=false});
  else if(d.op&&typeof wallsLocked==="function"&&wallsLocked()){t.blur();draw()}

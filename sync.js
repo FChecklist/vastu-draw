@@ -65,10 +65,11 @@ const Sync = (() => {
     if (readOnly || photoBusy) return; /* this window must not replace its drawing now (dormant: sync is off) */
     const chosen = sel;
     applying = true;
-    D = fromWire(wire); forgetDrag(); past = []; future = [];
-    sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
-    ask = null;
-    save();
+    transactNow("The synced drawing", () => {
+      D = fromWire(wire); forgetDrag(); past = []; future = [];
+      sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
+      ask = null;
+    }); /* round 27: a refused save puts the drawing back and says so */
     applying = false;
     draw();
   }

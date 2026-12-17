@@ -39,7 +39,7 @@ function openAbout(first) {
 function closeAbout(save_) {
   if (save_ && readOnly) { toast(RO_MSG); return; }
   if (save_ && photoBusy) { toast("One moment: the photos are being changed. Press Save again in a moment."); return; } /* nothing is claimed as saved while the lock is held */
-  if (save_ && save()) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
+  if (save_ && transactNow("These details", () => {})) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   aboutBox.hidden = true; draw();
   /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
   const back = (aboutOpener && aboutOpener.isConnected && aboutOpener) || (aboutOpenerId && document.getElementById(aboutOpenerId)) || document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn");
