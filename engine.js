@@ -1,4 +1,7 @@
-/* Vastu Draw drawing engine: plain geometry, no screen code. Used by draw.html and engine.test.js */
+/* Vastu Draw drawing engine: plain geometry, no screen code. Used by index.html (through app.js) and the *.test.js files
+   Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001 (14 Dec 2026): added moveWall, slideOpening, centreMoved and
+   exported cross, for Edit plan; mergeNode gained an optional 4th parameter, apart (corners it must not
+   join). Nothing else existing changed. */
 (function (g) {
   const EPS = 1e-6;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -85,8 +88,8 @@
   function deleteWall(p, id) { p.walls = p.walls.filter(w => w.id !== id); tidy(p); }
   /* move a corner; dropping it on another corner joins the two */
   function moveNode(p, id, q) { const n = node(p, id); n.x = q.x; n.y = q.y; }
-  function mergeNode(p, id, tol = 10) {
-    const n = node(p, id), other = p.nodes.find(m => m !== n && dist(m, n) <= tol);
+  function mergeNode(p, id, tol = 10, apart = []) { /* apart: corners it must not join (VDRW 1.1.0: a wall's own other end) */
+    const n = node(p, id), other = p.nodes.find(m => m !== n && !apart.includes(m.id) && dist(m, n) <= tol);
     if (!other) return;
     for (const w of p.walls) { if (w.a === id) w.a = other.id; if (w.b === id) w.b = other.id; }
     const seen = new Set();
@@ -232,6 +235,34 @@
     return DIRS.map((_, k) => Math.max(0, faces.reduce((sum, f) => { const w = weight(f, skip); return w ? sum + w * Math.abs(signed(clip(clip(f.pts, k * 22.5 - 11.25, 1), k * 22.5 + 11.25, -1))) : sum; }, 0)));
   }
 
-  const api = { meanAngle, compass, openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, rooms, gravity, setName, inside };
+  /* VDRW 1.1.0 (CHG-VDRW-20261214-001): helpers for the "Edit plan" drag. They only add; nothing above changed. */
+  /* move a whole wall: both its corners go together. "start" holds the corners as they were when the drag began,
+     so a long drag never drifts. A straight wall slides only sideways, so it stays straight. */
+  function moveWall(p, id, start, dx, dy) {
+    const w = p.walls.find(x => x.id === id); if (!w) return;
+    const a = node(p, w.a), b = node(p, w.b);
+    if (Math.abs(start.a.y - start.b.y) < EPS) dx = 0; else if (Math.abs(start.a.x - start.b.x) < EPS) dy = 0;
+    a.x = start.a.x + dx; a.y = start.a.y + dy; b.x = start.b.x + dx; b.y = start.b.y + dy;
+  }
+  /* slide a door or window to the point q: it stays on its wall (position kept between 2% and 98%), jumps to another
+     wall only when q is clearly nearer to that one, and settles on the middle when close to it. Returns false if no wall. */
+  function slideOpening(p, o, q, tol = 10) {
+    const cur = p.walls.find(w => w.id === o.wall), n = nearestWall(p, q);
+    let wall = cur;
+    /* "clearly nearer": near the new wall (within 2 x tol) and at least half a tol nearer than the wall it is on now */
+    const dCur = cur ? dist(onSegment(q, node(p, cur.a), node(p, cur.b)), q) : Infinity;
+    if (n && (!cur || (n.wall.id !== cur.id && n.d <= tol * 2 && n.d + tol / 2 < dCur))) wall = n.wall;
+    if (!wall) return false;
+    let t = Math.min(0.98, Math.max(0.02, onSegment(q, node(p, wall.a), node(p, wall.b)).t));
+    if (Math.abs(t - 0.5) <= 0.03) t = 0.5;
+    o.wall = wall.id; o.t = t;
+    return true;
+  }
+  /* did the centre of gravity really move? a and b are centres (or null when there is no closed room) */
+  function centreMoved(a, b, tol = 0.05) {
+    if (!a || !b) return !!a !== !!b;
+    return dist(a, b) > tol;
+  }
+  const api = { meanAngle, compass, openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, cross, moveWall, slideOpening, centreMoved, rooms, gravity, setName, inside };
   if (typeof module !== 'undefined') module.exports = api; else g.Engine = api;
 })(this);

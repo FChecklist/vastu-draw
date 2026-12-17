@@ -14,6 +14,12 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay does see: the room name, the ids of your photos (sent in the request path), the size of each locked part, a random device tag on each request, and a live connection for up to 8 devices. It sends other devices a message that says only "changed".
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
+## Edit plan and About this plan (1.1.0)
+- `edit.js`: the "Edit plan" switch on every step: drag walls, doors, windows and items; add and delete; protected while Before is protected. `app.js` calls it only through a few hooks (`editBar`, `editPanel`, `editTap`, `editGrab`, `editDrag`, `editDrop`, `editHandles`, `editCheck`, `showCentreNote`, `wallsLocked`; `editNudge` and `editDelete` are used by `laptop.js`).
+- `about.js`: the "About this plan" form (client, house or flat number, property type, date, astrologer) for the report header. One function, `aboutForm()`. Stored in the drawing (`D.info`) on your own device (they are in the .draw file you download, and encrypted first if you ever use sync, as the privacy page says); the date is `D.info.date` (optional; today when empty).
+- On a phone the Wall tool draws by tap, tap only (a finger drag pans). A mouse still drags to draw.
+- Browser tests: `npm ci`, then `npx playwright install chromium` and `npm run test:e2e` (CI does this). The golden-master test compares with values recorded from 1.0.8 in `e2e/fixtures/`.
+
 ## Run locally (Windows)
     python -m http.server 8080
 Then open http://localhost:8080 in Edge or Chrome.
@@ -25,6 +31,8 @@ Then open http://localhost:8080 in Edge or Chrome.
 Both run in CI on every push (`.github/workflows/test.yml`).
 
 ## Release
+Before a deploy run `python build_upload.py --for-deploy` and upload `dist-upload/` only; after the deploy run `python check_live.py` by hand. They check that the text reader models and engines (`deploy-required.json`) ship.
+
 Follow `VERSIONING.md`: bump VERSION, version.json, the app header and CHANGELOG together; run `python check_version.py`; commit; tag `vX.Y.Z`; deploy only a committed tag; record the deployment and rollback IDs in `DEPLOYS.md`. No deploy without a version bump.
 
 ## Licence and third-party code

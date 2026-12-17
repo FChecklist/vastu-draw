@@ -88,12 +88,22 @@ function setColour(key, name, hex) {
   change(() => { D.marks = { ...D.marks, [key]: m }; });
 }
 async function addPhoto(key, file) {
+  if (readOnly) return toast(RO_MSG);
+  if (photoBusy) return toast(BUSY_MSG);
+  const tok = busyOn(); /* taken before the picture is shrunk, so nothing else changes meanwhile */
+  const target = { fid: D.fid, stage: D.stage || "before" }; /* the place it was asked for, noted now */
   try {
     const small = await shrink(file, 1200);
-    for (const p of stagePhotos().filter(p => p.at === key)) await store("readwrite", s => s.delete(p.id));
-    await store("readwrite", s => s.put({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: D.fid, stage: D.stage || "before", at: key, src: small.src }));
-    await loadPhotos(); draw();
-  } catch { toast("This photo could not be added"); }
+    /* the list of old photos at this place is worked out INSIDE the queued step, from the list as it is then (after a re-read if needed):
+       the old photo goes and the new one comes in ONE database step, so a failure cannot lose the old one or leave two */
+    await photoStore.apply(() => {
+      if (D.fid !== target.fid || (D.stage || "before") !== target.stage) throw Object.assign(new Error("moved"), { userMessage: "The floor or stage changed while the picture was being added, so it was not added." });
+      return [...stagePhotos().filter(p => p.at === key).map(p => ({ op: "delete", id: p.id })),
+        { op: "put", row: { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), floor: target.fid, stage: target.stage, at: key, src: small.src } }];
+    });
+    draw();
+  } catch (e) { toast(e.userMessage || "This photo could not be added"); }
+  finally { busyOff(tok); }
 }
 /* the report: room by room, only places that have a photo, colour or comment */
 function photoReport() {

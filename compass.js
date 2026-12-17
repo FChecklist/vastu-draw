@@ -40,7 +40,8 @@ function compassPanel() {
 function showCompass() { const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult(); }
 function takeReading(which, value) {
   const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
-  list[+which.slice(-1)] = value; D.info[key] = list; save(); showCompass();
+  list[+which.slice(-1)] = value; /* round 27: one transactNow: a reading that cannot be saved is not kept */
+  transactNow("This reading", () => { D.info[key] = list; }); showCompass();
 }
 /* when a field is left: turn the drawing to match */
 function useCompass() {

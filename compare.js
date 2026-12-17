@@ -10,17 +10,23 @@ let unlocked = false;
 const locked = () => (D.stage || "before") === "before" && !!(D.other || {}).suggested && !unlocked;
 
 function switchStage(name) {
+  if (readOnly) return toast(RO_MSG);
+  if (photoBusy) return toast(BUSY_MSG);
+  if (dragging()) return toast("Finish the move you are making first.");
   const now = D.stage || "before";
   if (name === now) return;
   const copy = v => JSON.parse(JSON.stringify(v));
   const from = stageData(name) || (name === "after" && stageData("suggested")) || stageData(now);
   const fresh_ = !stageData(name), next = { items: copy(from.items), marks: copy(from.marks) };
-  D.other = { ...D.other, [now]: { items: D.items, marks: D.marks } };
-  delete D.other[name];
-  D.items = next.items; D.marks = next.marks; D.stage = name;
-  past = []; future = []; sel = placing = null; unlocked = false;
-  save(); draw();
-  if (fresh_) toast(`${stageName(name)} starts as a copy. Move objects (step 4) and change colours (step 9).`);
+  /* round 27: the stage change is one transactNow: if the save is refused, the stage, its objects and the Undo lists go back, and no success is shown */
+  const saved = transactNow("This change", () => {
+    D.other = { ...D.other, [now]: { items: D.items, marks: D.marks } };
+    delete D.other[name];
+    forgetDrag(); D.items = next.items; D.marks = next.marks; D.stage = name;
+    past = []; future = []; sel = placing = null; unlocked = false;
+  });
+  draw();
+  if (saved && fresh_) toast(`${stageName(name)} starts as a copy. Move objects (step 4) and change colours (step 9).`);
 }
 /* run something as if another stage were open */
 function withStage(name, work) {

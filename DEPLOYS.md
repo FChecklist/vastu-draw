@@ -32,7 +32,8 @@
 | 1.0.3 (9d158d8) | 2026-12-12 | f5b33aed-ef32-4544-bf80-709e275f71b2 | 64a65102-3825-4d9e-82ea-4b0dc6892947 |
 | 1.0.4 (311d800) | 2026-12-12 | 762ae030-5256-4d3b-90cc-890e4bf848fa | f5b33aed-ef32-4544-bf80-709e275f71b2 |
 | 1.0.5 (17ca8e0) | 2026-12-12 | ff10e43c-ecaf-4110-8742-bb84cff98962 | 762ae030-5256-4d3b-90cc-890e4bf848fa |
-| 1.0.7 (4a92930) | 2026-12-12 | ee4493f1 | f92efdc1-267b-4be3-9076-90535851b9d2 |
+| 1.0.6 (7e0f655 tag; the live 1.0.6 deploy was not built from that tag) | 2026-12-12 | f92efdc1-267b-4be3-9076-90535851b9d2 | unverified |
+| 1.0.7 (4a92930) | 2026-12-12 | ee4493f1-f617-462b-89d3-38619cfd6ecf (the id the 1.0.8 row records as its rollback) | f92efdc1-267b-4be3-9076-90535851b9d2 |
 | 1.0.8 (3acfc72) | 2026-12-13 | 11aa1ffc-bacb-46db-a787-fbaec4b3db0a | ee4493f1-f617-462b-89d3-38619cfd6ecf |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
@@ -50,3 +51,5 @@ Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search ind
 1.0.3 notes: deployed with wrangler by the coordinator (Production, main, 9d158d8). Rollback is 64a65102, the live 1.0.2 deployment. Live checks 12 Dec 2026: /version.json 1.0.3; privacy and terms 200; live privacy page matches the repo file (sha256 prefix b0996017).
 
 1.0.2 notes: merged at 915f18b (PR 12) at 16:35:49 UTC, before the owner-side hold arrived; the hold was then answered by live checks and a read-only audit of the one-line DEPLOYS.md difference from the audited commit 715e8ff.
+
+1.0.8 finding (15 Dec 2026): the live site answers 404 (text/html) for /models/det.onnx, /models/rec.onnx and /models/dict.json although they are in the repo since v0.5.0, while /vendor/ files (including the 11.9 MB wasm) are served. Most likely (not proven): the 1.0.x upload folder was built by hand without `models/`; `.assetsignore` does not list it and no other ignore or redirect rule in the repo touches it. From 1.1.0 the upload folder is built and checked by `python build_upload.py --for-deploy` from a tag (CI builds and checks one too, without the tag rule), and you upload `dist-upload/` only. CI cannot see what is actually uploaded, so `python check_live.py` (by hand, after each deploy) is the gate that checks the live files (VERSIONING.md steps 5 and 6b).

@@ -1,5 +1,7 @@
 /* Keeps this phone and laptop on the same drawing. Everything is encrypted here with a key made from the
    pairing code before it leaves the device; the relay never sees the code or the drawing. Loaded after app.js. */
+/* round 29: sync is switched off in this build, the same as the button and the join box say. Nothing starts or joins while this is false. */
+const SYNC_ENABLED = false;
 const Sync = (() => {
   const HOME = location.protocol === "https:" ? location.origin : "https://vastu-draw.pages.dev";
   const STORE = "vastudraw.sync", LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -59,22 +61,30 @@ const Sync = (() => {
   }
   const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: on.rev, base: on.base, known: on.known })); } catch { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: -1, base: null, known: on.known })); } };
 
-  const busy = () => held || press || drag || pinch;
+  const busy = () => held || press || drag || pinch || photoBusy;
   async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
+  /* returns true only when the merged drawing was saved. A refused apply changes nothing and says nothing was applied (round 28). */
   function apply(wire) {
+    if (readOnly || photoBusy) return false; /* this window must not replace its drawing now (dormant: sync is off) */
     const chosen = sel;
     applying = true;
-    D = fromWire(wire); past = []; future = [];
-    sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
-    ask = null;
-    save();
-    applying = false;
+    try {
+    const ok = transactNow("The synced drawing", () => {
+      D = fromWire(wire); forgetDrag(); past = []; future = [];
+      sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
+      ask = null;
+    }); /* round 27: a refused save puts the drawing back and says so */
     draw();
+    return ok;
+    } finally { applying = false; }   /* round 29: the flag is always put back, even if the apply throws */
   }
 
+  /* may the photo lists be compared and changed? (exported so a test can check it) */
+  const photosSafe = () => photosTrusted && !photosBlocked;
+  /* round 29: round() reports how it ended: "done" (in step) or "held" (not in step: a refused apply, photos not safe, or a conflict to retry). Only "done" shows Synced. */
   async function round() {
     const s = on, head = await (await call("")).json();
-    if (head.rev === 0 && s.joining) { stop(); toast("No drawing found for this code. Check the code."); return; }
+    if (head.rev === 0 && s.joining) { stop(); toast("No drawing found for this code. Check the code."); return "done"; }
     if (head.rev !== s.rev) {
       const res = await call("/drawing");
       if (res.ok) {
@@ -82,19 +92,22 @@ const Sync = (() => {
         await waitForHands();
         if (on !== s) return;
         const mine = toWire(), merged = s.joining || !s.base ? theirs : Merge.merge(s.base, mine, theirs);
+        /* round 28: the base moves on only after the merged drawing is saved. If it is refused, nothing is advanced and nothing is sent. */
+        if (!Merge.same(merged, mine) && !apply(merged)) return "held";   /* refused: the base stays as it was, nothing is sent, and the retry comes later */
         s.base = theirs; s.rev = head.rev;
-        if (!Merge.same(merged, mine)) apply(merged);
         if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
-      } else { s.base = null; s.rev = head.rev; }
+      } else throw new Error("the drawing could not be fetched");   /* round 29: the base is kept (not cleared), so local edits are never replaced by a blank merge: the retry comes later */
     }
+    if (!photosSafe() || readOnly || pendingForeign || photoBusy) return "held"; /* photos may be out of step: do not send the drawing now */
     const mine = toWire();
     if (!s.base || !Merge.same(mine, s.base)) {
       const res = await call(`/drawing?base=${s.rev}`, { method: "PUT", body: await seal(mine) });
-      if (res.status === 409) { again = true; return; }
+      if (res.status === 409) { again = true; return "done"; }
       s.base = mine; s.rev = (await res.json()).rev;
     }
     /* photos: one the other side had before and no longer has was deleted; a new one is copied across */
     await loadPhotos();
+    if (!photosSafe() || readOnly || pendingForeign || photoBusy) return "held"; /* photos could not be read, or may be out of step: never treat the list in memory as the truth, so nothing is deleted on the other side */
     const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
     let changed = false;
     for (const id of there) if (!here.has(id)) {
@@ -102,24 +115,28 @@ const Sync = (() => {
       const res = await call(`/p-${id}`);
       if (!res.ok) continue;
       const photo = await open(await res.arrayBuffer());
-      await store("readwrite", x => x.put(photo)); here.add(id); changed = true;
+      if (on !== s) return; /* sync was stopped while this was being fetched: put nothing in */
+      await photoStore.apply([{ op: "put", row: photo }]); here.add(id); changed = true;
     }
     for (const p of photos) if (!there.has(p.id)) {
-      if (known.has(p.id)) { await store("readwrite", x => x.delete(p.id)); here.delete(p.id); changed = true; continue; }
+      if (known.has(p.id) && there.size > 0) { /* never delete local photos because the relay list is empty */ await photoStore.apply([{ op: "delete", id: p.id }]); here.delete(p.id); changed = true; continue; }
       await call(`/p-${p.id}`, { method: "PUT", body: await seal(p) }); there.add(p.id);
     }
     if (on !== s) return;
     s.known = [...here].filter(id => there.has(id));
     if (changed) { await loadPhotos(); draw(); }
     remember();
+    return "done";
   }
   async function run() {
     if (!on) return;
     if (running) { again = true; return; }
     running = true;
     try {
-      do { again = false; show("sending"); await round(); } while (again && on);
-      if (on) show("on");
+      let status;
+      do { again = false; show("sending"); status = await round(); } while (again && on && status === "done");
+      if (on) show(status === "done" ? "on" : "waiting");   /* round 29: a refused or held round is never shown as Synced */
+      if (on && status !== "done") { clearTimeout(timer); timer = setTimeout(run, 4000); }
     } catch (e) { console.warn("sync", e); show("waiting"); clearTimeout(timer); timer = setTimeout(run, 4000); }
     running = false;
   }
@@ -134,16 +151,20 @@ const Sync = (() => {
     ws.onclose = () => { if (socket === ws && on) setTimeout(() => { if (socket === ws) listen(); }, 3000); };
   }
   async function connect(code, saved) {
+    if (!SYNC_ENABLED) return;
     on = { code, ...(await keys(code)), rev: -1, base: null, known: [], joining: false, ...saved };
     show("sending"); listen(); await run();
   }
   async function start() {
+    if (!SYNC_ENABLED) return toast("Sync is not available yet. Nothing was changed.");
     const code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => LETTERS[b % LETTERS.length]).join("");
     await connect(code); if (on) { remember(); panel(); }
   }
   async function join(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 12) return toast("The code has 12 letters and numbers");
+    /* Sync cannot be switched on yet (the button says so). It is kept switched off here too: joining used to clear the photos on this device before it knew the join had worked, so it is a no-op until sync is built for real. */
+    return toast("Sync is not available yet. Nothing was changed.");
     let found;
     try {
       const { room } = await keys(code);
@@ -151,7 +172,6 @@ const Sync = (() => {
     } catch { return toast("No connection. Nothing was changed."); }
     if (!found) return toast("No drawing found for this code. Nothing was changed.");
     if ((P().walls.length || D.items.length || photos.length) && !confirm("The drawing and photos on this device will be replaced by those from your other device. Continue?")) return;
-    await store("readwrite", s => s.clear()); await loadPhotos();
     await connect(code, { joining: true });
     if (on) { remember(); close(); }
   }
@@ -190,14 +210,13 @@ const Sync = (() => {
   show("off");
 
   /* every kept change is sent: drawing changes pass through save(), photo changes through loadPhotos() */
-  const keep = save; save = function () { keep(); changed(); };
+  const keep = save; save = function () { const ok = keep(); changed(); return ok; };
   const reload = loadPhotos; loadPhotos = async function () { await reload(); if (!running) changed(); };
-  /* "New drawing" must not empty the other device */
-  document.addEventListener("click", e => { if (on && e.target.closest("[data-new]")) setTimeout(() => { if (!D.plan.walls.length && !D.items.length) stop(); }); }, true);
+  /* "New drawing" must not empty the other device: app.js stops sync once the drawing is replaced, before it is saved */
   addEventListener("online", run);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { if (socket?.readyState !== 1) listen(); run(); } });
   setInterval(run, 15000);
   /* 1.0.1: no automatic reconnect while sync is not available; a saved code is left alone on this device. */
 
-  return { start, join, stop, run, toWire, get code() { return on?.code; }, get state() { return state; } };
+  return { start, join, stop, run, toWire, photosSafe, get code() { return on?.code; }, get state() { return state; } };
 })();

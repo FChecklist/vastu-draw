@@ -301,18 +301,22 @@
   }
 
   /* ---- 7 finish ---- */
+  /* the warning on the last screen: shown when there is a drawing (walls, items or a traced picture) that would be replaced */
+  function replaceNote() {
+    return D.plan.walls.length || D.items.length || D.photo ? note("<b>Your present drawing will be replaced</b>: its walls, doors and windows, items, colours and comments, and the Suggested and After versions of this floor (other floors and the stored photos stay). Download it first if you want to keep it. Undo also brings it back.", "warn") : "";
+  }
   function finishStage() {
     const sized = S.known ? "set from your wall" : S.guess.cad ? "from the CAD file" : S.guess.perFt ? "estimated (please check one wall later)" : "not set yet";
     frame(6, `<h3>Ready to put into your drawing</h3><ul><li>Plan picture, to trace over</li><li>${S.rooms.length} room names (they appear when the walls around them are closed)</li><li>${S.sizes.length} printed sizes, to check your rooms against</li>
       <li>${S.useWalls ? S.walls.length + " walls" : "No walls: you trace them, and your points settle onto the lines of the plan"}</li><li>Size: ${sized}</li></ul>
-      ${D.plan.walls.length || D.items.length ? note("<b>Your present drawing will be replaced.</b> Download it first if you want to keep it. Undo also brings it back.", "warn") : ""}`,
+      ${replaceNote()}`,
       `<button data-r="back-size">← Back</button><button class="primary" data-r="apply">Put into my drawing</button>`);
   }
   function apply() {
     const perFt = S.known || S.guess.perFt || S.plan.width / 70;
     const jpg = S.plan.toDataURL("image/jpeg", 0.6);
     const data = fresh();
-    data.info = D.info;
+    data.info = { ...D.info }; /* a copy: the open drawing's details are not touched unless the plan is really loaded */
     data.perFt = perFt;
     data.measured = !!(S.known || S.guess.cad);
     data.photo = { src: jpg, w: S.plan.width, h: S.plan.height };
@@ -320,10 +324,9 @@
     data.guides = { h: S.lines.h.map(l => [Math.round(l.at), l.a, l.b]), v: S.lines.v.map(l => [Math.round(l.at), l.a, l.b]) };
     data.printed = S.sizes.map(s => ({ x: s.x, y: s.y, a: s.a, b: s.b }));
     data.plan.names = S.rooms.map(r => ({ x: r.x, y: r.y, name: r.name }));
-    const floor = S.found.floor.toUpperCase();
-    if (!D.floors.length && /GROUND/.test(floor)) data.info.floor = "Ground";
-    else if (!D.floors.length && /FIRST|UPPER/.test(floor)) data.info.floor = "1st";
+    const floor = S.found.floor.toUpperCase(), floorName = !D.floors.length && /GROUND/.test(floor) ? "Ground" : !D.floors.length && /FIRST|UPPER/.test(floor) ? "1st" : null;
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
+    if (floorName) data.info.floor = floorName; /* set on the copy, which only becomes the open drawing if loadDrawing accepts it */
     close();
     loadDrawing(data);
   }
@@ -354,5 +357,5 @@
     else if (r === "use-walls") { S.useWalls = e.target.checked; drawSizeStage(); }
     else if (r === "north") S.north = +e.target.value;
   });
-  window.PlanReader = { open, state: () => S };
+  window.PlanReader = { open, state: () => S, replaceNote };
 })();

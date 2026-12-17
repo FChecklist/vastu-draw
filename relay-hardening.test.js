@@ -240,3 +240,58 @@ test('the relay holds at most 20 rooms: the 21st new room is refused, and an era
   await env.room(roomOf(0)).alarm();                  // erase room 0: its slot is released
   assert.equal((await put(roomOf(20))).status, 200, 'the freed slot takes the new room');
 });
+
+// Round 26 (audit B2): the room slots. Each test names the failure path it covers and fails on the 1.1.0 worker (before the fixes).
+const roomName = i => String(i).padStart(32, '0');
+const putTo = (worker, env, room) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
+// The registry answers `status` to the first `times` calls whose URL contains `match`.
+function failRegistry(env, { match, status, times }) {
+  const reg = env.ROOMS.get('__registry__');
+  const real = reg.fetch.bind(reg);
+  let left = times;
+  reg.fetch = async req => {
+    if (left > 0 && req.url.includes(match)) { left--; return new Response('registry said no', { status }); }
+    return real(req);
+  };
+}
+
+test('a room is not erased while its slot cannot be given back: the alarm stops, the data stays, and a retry erases it and frees the slot', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(1));
+  assert.equal((await putTo(worker, env, roomName(1))).status, 200);
+  failRegistry(env, { match: '/registry/release', status: 500, times: 1 });
+  await assert.rejects(room.alarm());                              // the release failed: the alarm fails and erases nothing
+  assert.ok(await room.ctx.storage.get('index'), 'the saved data is still there');
+  await room.alarm();                                              // the retry gives the slot back and erases the room
+  assert.equal(await room.ctx.storage.get('index'), undefined);
+  for (let i = 2; i <= 21; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200, `room ${i} gets a slot`);
+});
+
+test('a first save that fails after its slot was taken gives the slot back, so all 20 slots stay usable', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(0));
+  const put = room.ctx.storage.put;
+  room.ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return put(key, value); };
+  const res = await putTo(worker, env, roomName(0)).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the save is reported as failed');
+  room.ctx.storage.put = put;
+  for (let i = 1; i <= 20; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200, `room ${i} gets a slot`);
+});
+
+test('a room refused because the relay is full stores nothing', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  for (let i = 0; i < 20; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200);
+  const refused = await putTo(worker, env, roomName(20));
+  assert.equal(refused.status, 403);
+  assert.equal(await env.ROOMS.get(roomName(20)).ctx.storage.get('index'), undefined, 'nothing stored for the refused room');
+});
+
+test('a registry that cannot answer is reported as busy (429), not as a full relay (403), and stores nothing', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  failRegistry(env, { match: '/registry/reserve', status: 429, times: 1 });
+  const res = await putTo(worker, env, roomName(3));
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error, 'busy');
+  assert.equal(await env.ROOMS.get(roomName(3)).ctx.storage.get('index'), undefined);
+  assert.equal((await putTo(worker, env, roomName(3))).status, 200, 'the next try gets the slot');
+});

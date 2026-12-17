@@ -1,0 +1,210 @@
+{
+ "drawing": {
+  "v": 2,
+  "plan": {
+   "next": 910,
+   "nodes": [
+    {
+     "id": 1,
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": 2,
+     "x": 400,
+     "y": 0
+    },
+    {
+     "id": 4,
+     "x": 400,
+     "y": 200
+    },
+    {
+     "id": 6,
+     "x": 700,
+     "y": 200
+    },
+    {
+     "id": 8,
+     "x": 700,
+     "y": 500
+    },
+    {
+     "id": 10,
+     "x": 0,
+     "y": 500
+    },
+    {
+     "id": 13,
+     "x": 250,
+     "y": 0
+    },
+    {
+     "id": 15,
+     "x": 249.9999999999999,
+     "y": 500
+    }
+   ],
+   "walls": [
+    {
+     "id": 3,
+     "a": 1,
+     "b": 13
+    },
+    {
+     "id": 5,
+     "a": 2,
+     "b": 4
+    },
+    {
+     "id": 7,
+     "a": 4,
+     "b": 6
+    },
+    {
+     "id": 9,
+     "a": 6,
+     "b": 8
+    },
+    {
+     "id": 11,
+     "a": 8,
+     "b": 15
+    },
+    {
+     "id": 12,
+     "a": 10,
+     "b": 1
+    },
+    {
+     "id": 14,
+     "a": 13,
+     "b": 2
+    },
+    {
+     "id": 16,
+     "a": 15,
+     "b": 10
+    },
+    {
+     "id": 17,
+     "a": 13,
+     "b": 15
+    }
+   ],
+   "names": [
+    {
+     "x": 124.99999999999999,
+     "y": 250,
+     "name": "Living room"
+    },
+    {
+     "x": 447.72727272727263,
+     "y": 304.54545454545456,
+     "name": "Bedroom"
+    }
+   ]
+  },
+  "openings": [
+   {
+    "id": 900,
+    "type": "door",
+    "no": 1,
+    "wall": 3,
+    "t": 0.5,
+    "width": 3,
+    "height": 7,
+    "main": true
+   },
+   {
+    "id": 901,
+    "type": "window",
+    "no": 1,
+    "wall": 5,
+    "t": 0.4,
+    "width": 4,
+    "height": 4,
+    "main": false
+   }
+  ],
+  "items": [
+   {
+    "id": 902,
+    "no": 1,
+    "name": "Bed",
+    "x": 100,
+    "y": 100,
+    "l": 6.5,
+    "w": 5,
+    "h": 3,
+    "rot": 0,
+    "face": null,
+    "colour": "#b9826a",
+    "note": "made-up test note"
+   },
+   {
+    "id": 903,
+    "no": 2,
+    "name": "Sofa",
+    "x": 500,
+    "y": 350,
+    "l": 6,
+    "w": 3,
+    "h": 3,
+    "rot": 90,
+    "face": 0,
+    "colour": "#8a6d52",
+    "note": ""
+   }
+  ],
+  "nextNo": {
+   "d": 2,
+   "w": 2,
+   "o": 3
+  },
+  "perFt": 20,
+  "measured": false,
+  "photo": null,
+  "leaveOut": {
+   "Balcony": true,
+   "Terrace": true,
+   "Open area": true,
+   "Garage": true,
+   "Verandah": true
+  },
+  "confirmed": true,
+  "mapped": true,
+  "north": 37,
+  "fid": "f1",
+  "floors": [],
+  "scope": "floor",
+  "picks": [],
+  "anchor": null,
+  "marks": {},
+  "stage": "before",
+  "other": {},
+  "buildingBy": "all",
+  "roomPages": false,
+  "info": {
+   "client": "Test Client",
+   "house": "12B",
+   "type": "Flat",
+   "floor": "Ground",
+   "expert": "Test Expert",
+   "notes": "made-up",
+   "ceiling": 10,
+   "readings": [
+    "",
+    "",
+    ""
+   ],
+   "readingsOut": [
+    "",
+    "",
+    ""
+   ],
+   "declination": ""
+  }
+ },
+ "photos": []
+}

@@ -20,17 +20,28 @@ const allFloors = () => [floorData(), ...D.floors].sort((a, b) => level(a) - lev
 const floorPhotos = (fid = D.fid) => photos.filter(p => (p.floor || "f1") === fid);
 
 function openFloor(f) {
+  forgetDrag(); /* the open floor is replaced: a drag that began on the old one is dropped */
   for (const k of FLOORKEYS) D[k] = f[k];
   D.info.floor = f.floor;
 }
 function switchFloor(fid) {
+  if (readOnly) return toast(RO_MSG);
+  if (photoBusy) return toast("One moment: the photos are being changed.");
+  if (typeof dragging === "function" && dragging()) return toast("Finish the move you are making first.");
   const next = D.floors.find(f => f.fid === fid);
   if (!next) return;
-  D.floors = D.floors.filter(f => f !== next).concat(floorData());
-  openFloor(next);
-  past = []; future = []; showPhoto = true; save(); go(stepNo);
+  /* round 26: one transact: if the save fails, the floors, the drawing and the Undo lists go back as they were */
+  transactNow("Switching floor", () => {
+    D.floors = D.floors.filter(f => f !== next).concat(floorData());
+    openFloor(next);
+    past = []; future = []; showPhoto = true;
+  });
+  go(stepNo);
 }
 function addFloor(copy) {
+  if (readOnly) return toast(RO_MSG);
+  if (photoBusy) return toast("One moment: the photos are being changed.");
+  if (dragging()) return toast("Finish the move you are making first.");
   const used = new Set(allFloors().map(f => f.floor));
   const top = Math.max(...allFloors().map(level));
   const name = LEVELS.find((n, i) => i > top && !used.has(n)) || LEVELS.find(n => !used.has(n));
@@ -38,17 +49,34 @@ function addFloor(copy) {
   const from = copy ? JSON.parse(JSON.stringify(floorData())) : fresh();
   const next = { ...Object.fromEntries(FLOORKEYS.map(k => [k, from[k]])), fid: "f" + Date.now().toString(36), floor: name, confirmed: false };
   next.picks ||= []; next.marks ||= {}; next.stage ||= "before"; next.other ||= {};
-  D.floors.push(floorData());
-  openFloor(next);
-  past = []; future = []; save(); go(copy ? stepNo : 1);
+  /* round 26: one transact: a floor that cannot be saved is not added, and nothing else changes */
+  if (!transactNow("Adding this floor", () => {
+    D.floors.push(floorData());
+    openFloor(next);
+    past = []; future = [];
+  })) return;
+  go(copy ? stepNo : 1);
   toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
+  if (readOnly) return toast(RO_MSG);
+  if (dragging()) return toast("Finish the move you are making first.");
+  if (photoBusy) return toast(BUSY_MSG);
   if (!D.floors.length || !confirm(`Delete the ${D.info.floor} floor, with its drawing and photos?`)) return;
-  for (const p of floorPhotos()) await store("readwrite", s => s.delete(p.id));
-  await loadPhotos();
-  openFloor(D.floors.pop());
-  past = []; future = []; save(); go(0);
+  const tok = busyOn(); /* taken at once: no floor or stage switching, Undo or edits until this is done */
+  const open = D.fid, next = D.floors[D.floors.length - 1]; /* the floor to remove and the floor to show afterwards, noted now */
+  if (D.floors.indexOf(next) < 0) { busyOff(tok); return toast("The floors changed, so nothing was removed."); } /* checked BEFORE any photo is deleted */
+  try {
+    /* round 26: the photos of the floor, the floor itself and the saved drawing are ONE transact: if the save fails, all of it goes back */
+    await transact("Removing this floor", async () => {
+      await photoStore.apply(() => { if (D.fid !== open) throw Object.assign(new Error("moved"), { userMessage: "The open floor changed, so nothing was removed." }); return floorPhotos().map(p => ({ op: "delete", id: p.id })); });
+      const at = D.floors.indexOf(next);
+      if (at < 0) throw Object.assign(new Error("moved"), { userMessage: "The floors changed while the photos were being removed, so nothing was removed." });
+      D.floors.splice(at, 1); openFloor(next);
+      past = []; future = [];
+    });
+  } finally { busyOff(tok); }
+  go(0);
 }
 /* run something as if another floor were open */
 function onFloor(f, work) {
