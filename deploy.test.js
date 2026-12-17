@@ -183,3 +183,13 @@ test('--for-deploy refuses test switches and an untagged HEAD', () => {
   assert.equal(fs.existsSync(dir), false);
   clean(dir);
 });
+
+// Round 26 (audit B2): --for-deploy refuses --root (a test checkout) before anything is built.
+test('--for-deploy refuses --root', () => {
+  const dir = tmp('r'); clean(dir);
+  const clean_env = { ...process.env }; for (const k of Object.keys(clean_env)) if (k.startsWith('VDRW_')) delete clean_env[k];
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--for-deploy', '--root', __dirname, dir], { cwd: __dirname, encoding: 'utf8', env: clean_env });
+  assert.equal(r.status === 0, false); assert.match(r.stdout + r.stderr, /refuses --root/);
+  assert.equal(fs.existsSync(dir), false);
+  clean(dir);
+});

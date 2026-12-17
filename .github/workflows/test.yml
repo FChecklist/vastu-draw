@@ -21,6 +21,7 @@ jobs:
       - name: JavaScript syntax (every .js file, including the relay)
         run: |
           for f in *.js sync-relay/*.js; do node --check "$f"; done
+          node --check "sync-relay/pages/functions/r/[[path]].js"
       - name: Every released version has a CHANGELOG entry
         run: |
           python - <<'PY'

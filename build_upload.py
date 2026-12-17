@@ -172,8 +172,14 @@ if __name__ == "__main__":
     if "--for-deploy" in sys.argv:  # the build that is uploaded: strict, from a tag, and with no test switches in the environment
         if any(k.startswith("VDRW_") for k in os.environ) or "--allow-dirty" in sys.argv:
             sys.exit("FAIL: --for-deploy refuses test switches (VDRW_* environment variables, --allow-dirty).")
-        if not subprocess.run(["git", "describe", "--exact-match", "--tags", "HEAD"], capture_output=True, text=True).stdout.strip():
+        if "--root" in sys.argv:  # round 26: --root is for tests only; a deploy build never comes from another checkout
+            sys.exit("FAIL: --for-deploy refuses --root (a test checkout).")
+        tag = subprocess.run(["git", "describe", "--exact-match", "--tags", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if not tag:
             sys.exit("FAIL: --for-deploy needs HEAD to be a tagged release: check out the tag and build again.")
+        version = open("VERSION", encoding="utf-8").read().strip()
+        if tag != "v" + version:  # round 26: the tag must be the tag of this VERSION (a scratch tag is refused)
+            sys.exit(f"FAIL: --for-deploy needs the tag v{version} (VERSION says {version}); HEAD is tagged {tag}.")
     if "--print-allow" in sys.argv:
         print("\n".join(ALLOW_TOP_FILES)); sys.exit(0)
     if "--list" in sys.argv:

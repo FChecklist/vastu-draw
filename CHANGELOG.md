@@ -4,6 +4,7 @@
 
 Phase 1 of the single-screen design. The ten steps stay.
 
+  - Relay: at most 20 rooms in total (owner decision). A full relay answers 403 and stores nothing; a registry that cannot answer answers 429. A room's slot is given back when the room is erased, and a first save that fails gives its slot back. The erase waits until the slot is given back. A per-IP rate limit on /r/* is approved; the Cloudflare rule itself is an owner step.
 - Edit plan: a switch named "Edit plan" is first in the tool bar on every one of the ten steps (steps 6 and 8 show the flat plan while it is on).
   - Drag a wall, a door or window, or an item to move it (finger on a phone, mouse on a laptop). A drag starts after 8 pixels; less is a tap.
   - A dragged wall moves both its corners (a level wall moves only up or down, an upright wall only left or right, so it stays straight; a slanted wall moves freely). Drag a round end to move one corner; a corner dropped on another corner joins them.
@@ -54,7 +55,7 @@ Phase 1 of the single-screen design. The ten steps stay.
   - Refused saves and unknown methods no longer start the 7-day timer. This matches the privacy text: a room is erased 7 days after its last save or delete.
   - A room holds at most 8 waiting requests (429 beyond that). A room is capped at 50 MB, and the device tag at 64 characters.
   - A missing RELAY binding or ROOMS binding answers 503 "relay not bound", not an uncaught 500.
-  - Relay answers say do not store. The relay holds at most 20 rooms in total (room cap, owner decision, Dec 2026; a full relay answers 403 to a new room). A per-IP rate limit on /r/* is approved; the Cloudflare rule itself is an owner step.
+  - Relay answers say do not store. Total number of rooms is still unbounded in code; a Cloudflare rate-limit rule on /r/* is an owner step.
 
 ## 1.0.7 - 2026-12-12
 

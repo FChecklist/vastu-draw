@@ -1,6 +1,6 @@
 /* Relay between a user's own phone and laptop. It stores only data already encrypted on the device,
    under a room name derived from the pairing code. A room is erased after 7 days without use.
-   Version 1.0.8 (relay hardening, 13 Dec 2026, from the audits G, H, M and N). Not deployed: the owner holds the deploy. */
+   Version 1.1.0 (relay hardening from the audits G, H, M and N, 13 Dec 2026; room cap and slot fixes from audit B2, 17 Dec 2026). Not deployed: the owner holds the deploy. */
 const PART = 1_000_000;            // one stored part is at most 1 MB
 const MAX_BLOB = 6_000_000;        // one saved item is at most 6 MB
 const MAX_ROOM = 50_000_000;       // a room holds at most 50 MB in total (was 150 MB): limits how much one room can take
@@ -66,6 +66,10 @@ export class Room {
   // (a lost update), and a read could see half-written parts.
   run(task) {
     if (this.waiting >= MAX_QUEUE) return Promise.resolve(json({ error: "busy" }, 429));
+    return this.serial(task);
+  }
+  // Runs a task after the ones already queued, one at a time. The alarm also goes through here, so it never runs in the middle of a save.
+  serial(task) {
     this.waiting++;
     const done = this.queue.then(task, task);
     this.queue = done.then(() => {}, () => {}).then(() => { this.waiting--; });   // a task that throws does not block the next one
@@ -95,11 +99,19 @@ export class Room {
     }
     return json({ error: "not found" }, 404);
   }
-  // Ask the registry for a slot. Returns true when the room is counted (new or already there).
+  // Ask the registry for a slot: "ok" (counted, new or already there), "full" (20 rooms in use) or "busy" (the registry could not answer now).
   async reserveRoom(room) {
     const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
     const res = await reg.fetch(new Request(`https://registry.internal/registry/reserve?room=${room}`, { method: "POST" }));
-    return res.ok;
+    if (res.ok) return "ok";
+    return res.status === 403 ? "full" : "busy";
+  }
+  // Give a slot back. It must succeed: a throw here leaves the room (and its slot) in place, so the caller can retry.
+  async releaseRoom(room) {
+    if (!this.env || !this.env.ROOMS) throw new Error("no room registry bound");
+    const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
+    const res = await reg.fetch(new Request(`https://registry.internal/registry/release?room=${room}`, { method: "POST" }));
+    if (!res.ok) throw new Error(`registry release failed (${res.status})`);
   }
 
   async fetch(request) {
@@ -149,28 +161,38 @@ export class Room {
     /* the drawing is only replaced by someone who has seen the latest one (checked inside the room's queue) */
     if (name === "drawing" && +url.searchParams.get("base") !== index.rev) return json({ rev: index.rev }, 409);
     /* the first accepted save takes one of the 20 room slots; a full relay refuses it before anything is stored */
+    let reserved = null;
     if (!index.room) {
       const room = url.pathname.split("/")[2];
-      if (!(await this.reserveRoom(room))) return json({ error: "room limit" }, 403);
-      index.room = room;
+      const got = await this.reserveRoom(room);
+      if (got === "full") return json({ error: "room limit" }, 403);
+      if (got === "busy") return json({ error: "busy" }, 429);   // the registry could not answer: not the same as a full relay
+      reserved = room; index.room = room;
     }
-    await this.drop(name, entry);
-    const parts = Math.ceil(body.length / PART);
-    for (let i = 0; i < parts; i++) await this.ctx.storage.put(`${name}#${i}`, body.slice(i * PART, (i + 1) * PART));
-    index.names[name] = { parts, size: body.length };
-    if (name === "drawing") index.rev++;
-    await this.ctx.storage.put("index", index);
-    await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the save is stored (accepted saves only)
+    /* all or nothing: until the index is stored, a failure gives the slot back (the room has no saved data yet) */
+    let committed = false;
+    try {
+      await this.drop(name, entry);
+      const parts = Math.ceil(body.length / PART);
+      for (let i = 0; i < parts; i++) await this.ctx.storage.put(`${name}#${i}`, body.slice(i * PART, (i + 1) * PART));
+      index.names[name] = { parts, size: body.length };
+      if (name === "drawing") index.rev++;
+      await this.ctx.storage.put("index", index);
+      committed = true;
+      await this.ctx.storage.setAlarm(Date.now() + KEEP);  // the 7 days start again only after the save is stored (accepted saves only)
+    } catch (e) {
+      if (reserved && !committed) await this.releaseRoom(reserved);   // a failed release is raised as well: the slot is not silently lost
+      throw e;
+    }
     this.tell(from);
     return json({ rev: index.rev });
   }
-  async alarm() {
-    // Free the room's slot first, then erase. If the release fails the alarm retries and the data is still there.
+  // The 7-day erase. It is queued with the saves. The slot is given back first: if that fails, nothing is erased and the
+  // thrown error makes the platform run the alarm again.
+  alarm() { return this.serial(() => this.eraseRoom()); }
+  async eraseRoom() {
     const index = await this.ctx.storage.get("index");
-    if (index && index.room && this.env && this.env.ROOMS) {
-      const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
-      await reg.fetch(new Request(`https://registry.internal/registry/release?room=${index.room}`, { method: "POST" }));
-    }
+    if (index && index.room) await this.releaseRoom(index.room);
     await this.ctx.storage.deleteAll();
   }
   webSocketMessage() { /* devices only listen */ }
