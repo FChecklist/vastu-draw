@@ -66,8 +66,11 @@ async function removeFloor() {
     const at = D.floors.indexOf(next);
     if (at < 0) { markOutOfStep("putback"); return toast("The floors changed while the photos were being removed. Your photos may be out of step: use Open my drawing file."); } /* cannot happen under the lock; if it ever does, say so */
     committed = photos.map(p => p.id).sort().join();
+    /* round 25: keep everything this removal changes, so a failed save puts the floor back in memory as well as on disk */
+    const kept0 = { text: snapshot(), past, future, photoAt };
     D.floors.splice(at, 1); openFloor(next);
     past = []; future = []; kept = save();
+    if (!kept) { D = JSON.parse(kept0.text); past = kept0.past; future = kept0.future; photoAt = kept0.photoAt; }
   } finally { busyOff(tok); }
   if (!kept) { toast("The floor could not be removed, because the drawing could not be saved. Its photos are being put back."); await afterRefusedSave(prev || [], committed); } /* the photos go back with the floor: the saved drawing still has it */
   go(0);

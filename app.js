@@ -110,8 +110,10 @@ let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoc
    Each operation gets a token, so an old operation can never release a newer one's lock; taking it twice is a mistake and throws.
    There is no timer that gives up: after 20 seconds (window.__busyMs is a TEST hook that shortens this) a notice with a "Reload" button appears and the
    lock stays; the out-of-step warning is set only by a real error. */
+/* round 25: the short wait used by the browser tests (window.__busyMs) is honoured on localhost only, the test server; the live site always waits 20 seconds */
+const BUSY_MS=(location.hostname==="localhost"&&window.__busyMs)||20000;
 function busyOn(){if(photoBusy)throw new Error("the photo lock is already held");photoBusy=true;const tok=++busyTok;lockFields(true);clearTimeout(busyNote);
- busyNote=setTimeout(()=>{if(photoBusy&&busyTok===tok){const w=document.querySelector("#busyWarn");if(w)w.hidden=false}},window.__busyMs||20000);return tok}
+ busyNote=setTimeout(()=>{if(photoBusy&&busyTok===tok){const w=document.querySelector("#busyWarn");if(w)w.hidden=false}},BUSY_MS);return tok}
 function busyOff(tok){if(tok!==undefined&&tok!==busyTok)return;photoBusy=false;clearTimeout(busyNote);const w=document.querySelector("#busyWarn");if(w)w.hidden=true;if(!readOnly)lockFields(false);if(pendingForeign)goReadOnly()}
 /* another window changed the drawing: this window keeps what it shows, makes no change and writes nothing, and says so with a Reload button. A move in progress is undone (it was never saved). Downloading stays possible. */
 function goReadOnly(){readOnly=true;pendingForeign=false;damagedBlob=null;showBackupWarn();if(drag&&!dragStale())D=JSON.parse(drag.before);drag=press=hover=null;pinch=null;fingers.clear();const w=document.querySelector("#foreignWarn");if(w)w.hidden=false;lockFields(true);draw()}

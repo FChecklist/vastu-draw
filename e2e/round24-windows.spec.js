@@ -17,14 +17,36 @@ async function firstWindowStillEdits(first) {
   expect(await first.evaluate(() => localStorage.getItem(KEY))).toContain('Edited by the first window');
 }
 
+// A second window that was opened, then the first window saved a change, then the second window is hidden: it must not write the stale copy back.
+test('M1: a stale second window that is hidden does not write its old copy over the first window\'s newer save', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+  const first = await ctx.newPage(); await loadGolden(first);
+  const second = await ctx.newPage(); await second.goto('/index.html');
+  await expect.poll(() => second.evaluate(() => D && D.info !== undefined)).toBe(true);
+  await first.evaluate(() => { D.info.client = 'Newer from the first window'; save(); });
+  await second.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  });
+  await first.waitForTimeout(300);
+  expect(await first.evaluate(() => localStorage.getItem(KEY))).toContain('Newer from the first window');
+  await firstWindowStillEdits(first);
+  await ctx.close();
+});
+
 for (const how of ['hidden', 'closed']) {
   test(`M1: a second window that is ${how} does not make the first window read-only`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
     const first = await ctx.newPage(); await loadGolden(first);   // loadGolden opens the page and saves the golden drawing once
     const second = await ctx.newPage(); await second.goto('/index.html');   // boots with the saved drawing
     await expect.poll(() => second.evaluate(() => D && D.info !== undefined)).toBe(true);
-    if (how === 'hidden') await second.evaluate(() => dispatchEvent(new Event('pagehide')));   // what the browser sends when the window is hidden
-    else await second.close();                                                                  // what it sends when the window is closed
+    if (how === 'hidden') {   // a real hidden window: the page reports visibility as hidden, then the browser fires visibilitychange (flush() runs on it)
+      await second.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+        dispatchEvent(new Event('pagehide'));
+      });
+    } else await second.close();   // a closed window: the browser sends pagehide while it goes away
     await first.waitForTimeout(300);
     await firstWindowStillEdits(first);
     await ctx.close();
@@ -63,4 +85,25 @@ test('M2: a New drawing that cannot be saved keeps the photos', async ({ page })
   await expect(page.locator('#toast')).toContainText('not started');
   expect(await photoIds(page)).toBe('keep2');
   await page.evaluate(() => { window.__noSave = false; });
+});
+
+// Floor removal: a drawing save that fails must put the floor back in memory, not only on disk.
+test('removing a floor when its drawing cannot be saved keeps the floor in memory and its photo', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  await loadGolden(page);
+  await page.evaluate(() => { addFloor(false); });
+  await page.evaluate(() => save());
+  const floorsBefore = await page.evaluate(() => D.floors.length);
+  await page.evaluate(async PNG => { await photoStore.apply([{ op: 'put', row: { id: 'fl1', floor: D.fid, stage: 'before', at: 'w1', src: PNG } }]); }, PNG);
+  await page.evaluate(() => { // a full device: the drawing cannot be written
+    const o = Storage.prototype.setItem; window.__noSave = true;
+    Storage.prototype.setItem = function (k, v) { if (window.__noSave && k === KEY) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); };
+  });
+  await page.evaluate(() => removeFloor());
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  expect(await page.evaluate(() => D.floors.length)).toBe(floorsBefore);      // the floor is still shown
+  expect(await photoIds(page)).toContain('fl1');                               // its photo is back
+  await page.evaluate(() => { window.__noSave = false; });
+  await page.evaluate(() => save());                                           // a later save keeps the floor
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).floors.length)).toBe(floorsBefore);
 });
