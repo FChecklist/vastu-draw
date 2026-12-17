@@ -1,4 +1,4 @@
-# Version 1.0.8 (relay hardening 13 Dec 2026).
+# Version 1.1.1 (documentation; the relay is not deployed in 1.1.0 or 1.1.1; see relay PRs 54 and 55).
 # Is the [[services]] block below live? NO for the direct upload used in 1.0.7 and the planned upload: the upload reads no wrangler file.
 # It is documentation of the intent only. The RELAY binding is set in the Cloudflare dashboard: Pages project vastu-draw >
 # Settings > Functions > Service bindings. Verify there, not in this file.

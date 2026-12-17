@@ -164,7 +164,7 @@ const Sync = (() => {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 12) return toast("The code has 12 letters and numbers");
     /* Sync cannot be switched on yet (the button says so). It is kept switched off here too: joining used to clear the photos on this device before it knew the join had worked, so it is a no-op until sync is built for real. */
-    return toast("Sync is not available yet. Nothing was changed.");
+    if (!SYNC_ENABLED) return toast("Sync is not available yet. Nothing was changed.");   /* 1.1.1: reachable again the day sync is switched on */
     let found;
     try {
       const { room } = await keys(code);
