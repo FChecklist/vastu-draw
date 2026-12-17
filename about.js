@@ -17,11 +17,20 @@ function validISO(s) {
 /* old drawings have no date: they show today, as the report always did */
 const aboutDateValue = () => validISO(D.info.date) ? D.info.date : todayISO();
 const aboutDateText = () => { const [y, m, d] = aboutDateValue().split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN"); };
-const aboutDate = (pre = "p-") => `<label for="${pre}date">Date</label><input id="${pre}date" data-info="date" type="date" value="${esc(aboutDateValue())}">`;
+/* 1.1.1: what the date box must show for the date that is kept. A date cleared on purpose stays empty (the report then shows today),
+   so the box and the drawing agree; an old drawing with no date shows today, as before. */
+const aboutDateKept = () => D.info.date === undefined ? todayISO() : (validISO(D.info.date) ? D.info.date : "");
+const aboutDate = (pre = "p-") => `<label for="${pre}date">Date</label><input id="${pre}date" data-info="date" type="date" value="${esc(aboutDateKept())}">`;
+
+/* 1.1.1: the property type that is kept. "" (nothing chosen) is an honest choice in the list; a type the list does not know is still
+   shown as it is, so Save keeps it instead of reporting that it was not kept. */
+const ABOUT_TYPES = ["House", "Flat", "Plot", "Factory", "Office", "Shop"];
+const aboutTypeKept = () => String(D.info.type ?? "");
+const aboutTypes = () => { const cur = aboutTypeKept(); return ["", ...ABOUT_TYPES, ...(cur && !ABOUT_TYPES.includes(cur) ? [cur] : [])]; };
 
 /* ---- the form (typing is saved at once by the "input" handler in app.js, which writes D.info) ---- */
 const aboutForm = () => field("client", "Client name", "ab-") + field("house", "House / flat number", "ab-") +
-  `<label for="ab-type">Property type</label><select id="ab-type" data-info="type">${opt(["House", "Flat", "Plot", "Factory", "Office", "Shop"], D.info.type)}</select>` +
+  `<label for="ab-type">Property type</label><select id="ab-type" data-info="type">${opt(aboutTypes(), aboutTypeKept())}</select>` +
   aboutDate("ab-") + field("expert", "Astrologer / Vastu expert", "ab-");
 
 const aboutBox = document.querySelector("#aboutBox");
@@ -40,16 +49,20 @@ function openAbout(first) {
    "refused" when a typed value was taken back, "saverefused" when the save itself was refused, "unchanged" when the drawing already holds exactly what is shown, "saved" when a save really happened.
    Only "saved" and "unchanged" may say the details are kept; a refusal is said once, by the save itself. */
 function aboutResult(){
-  const shown = [...aboutBox.querySelectorAll('[data-info]')].every(x => (x.value || "") === (x.dataset.info === "date" ? aboutDateValue() : String(D.info[x.dataset.info] ?? "")));
+  const kept = { date: aboutDateKept(), type: aboutTypeKept() };   /* 1.1.1: the date and type boxes are compared with what is kept, not with the report's fallback */
+  const shown = [...aboutBox.querySelectorAll('[data-info]')].every(x => (x.value || "") === (x.dataset.info in kept ? kept[x.dataset.info] : String(D.info[x.dataset.info] ?? "")));
   if (!shown) return "refused";
   let disk = null; try { disk = localStorage.getItem(KEY); } catch {}
   if (disk !== null && disk === JSON.stringify(D)) return "unchanged";
+  /* 1.1.1: the saved drawing cannot be read and nothing was typed since start-up: save() writes nothing and keeps its copy, so nothing is saved */
+  if (damagedBlob !== null && JSON.stringify(D) === pristineText) return "nowrite";
   return transactNow("These details", () => {}) ? "saved" : "saverefused";   /* transactNow has already said why it was refused */
 }
 function aboutSave(){
   const r = aboutResult();
   if (r === "refused") toast("Some details were not kept, because the drawing could not be saved. Type them again.");
   else if (r === "saverefused") { /* the save has said so already */ }
+  else if (r === "nowrite") toast("Nothing was written: the saved drawing on this device cannot be read. Its copy is still kept.");
   else if (r === "unchanged") toast("These details are already kept.");
   else toast("Details saved");   /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
   return r;

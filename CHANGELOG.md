@@ -1,5 +1,15 @@
 # Version notes
 
+## 1.1.1 - 2026-12-17
+
+Minor follow-ups from audits A7 and B7 of 1.1.0 (no change to the drawing format, the storage or the relay). Sync stays off; the relay is not touched.
+
+- About this plan: Save no longer says "Details saved" when nothing was written. When the saved drawing cannot be read and nothing was typed, it says so and keeps its copy.
+- About this plan: a date box cleared on purpose stays empty (the report then shows today). A property type that is not in the list (or none chosen) is shown as it is, so Save no longer says the details were not kept.
+- Sync (off in this version): "Connected" is shown only after a round that ends in step. The join steps were removed from this build (they are in the 1.1.0 history) and come back with sync.
+- Privacy page: the sync relay is said plainly to be not yet running in this version. Terms page dated 17 December 2026 (version 1.1.1).
+- Tests: e2e/round-1-1-1.spec.js and minors-1.1.1.test.js cover each item above; the earlier tests are unchanged. check_version.py uses fixed English month names.
+
 ## 1.1.0 - 2026-12-14
 
 Phase 1 of the single-screen design. The ten steps stay.
