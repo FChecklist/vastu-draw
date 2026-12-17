@@ -1097,23 +1097,25 @@ test('Undo after opening drawings that have no photos does not leave the new dra
   expect(await page.evaluate(() => photos.length)).toBe(0);
 });
 
-test('a drawing save that fails after the photos were committed is reported as out of step (Open, Undo, New)', async ({ page }) => {
+test('a drawing save that fails after the photos were committed puts the previous photos back and is not reported as done (Open, New)', async ({ page }) => {
+  // VDRW 1.1.0 round 24: the photo change is undone when the drawing is not saved, so the photos match the saved drawing again.
   await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
   await putPhotos(page, [{ id: 'orig1', floor: 'f1', stage: 'before', at: 'w1', src: PNG }]);
   await page.evaluate(() => go(9));
   await failSave(page);
   await page.locator('#side input[data-open]').setInputFiles(newFile());
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
-  await fixSave(page); await page.evaluate(() => { clearOutOfStep(); });
-  // Undo
-  await failSave(page);
-  await page.locator('#undo').click();
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
-  await fixSave(page); await page.evaluate(() => { clearOutOfStep(); go(9); });
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  await expect(page.locator('#toast')).not.toContainText('Drawing opened');
+  expect(await dbIds(page)).toBe('orig1');
+  expect(await page.evaluate(() => photosBlocked)).toBe(false);
+  await fixSave(page);
   // New
   await failSave(page);
   await page.locator('#side button[data-new]').click();
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
+  await expect(page.locator('#toast')).toContainText('not started');
+  expect(await dbIds(page)).toBe('orig1');
+  expect(await page.evaluate(() => photosBlocked)).toBe(false);
+  await fixSave(page);
 });
 
 test('edits made while a drawing is being opened are refused, not silently lost', async ({ page }) => {
@@ -1170,13 +1172,17 @@ test('a missing edit or About script is reported as an unfinished page load, and
 // ---- fourteenth audit of PR 52 ----
 const addFloorWithPhoto = async page => { await page.evaluate(() => { addFloor(false); }); const fid = await page.evaluate(() => D.fid); await putPhotos(page, [{ id: 'fl1', floor: fid, stage: 'before', at: 'w1', src: PNG }]); await page.evaluate(() => save()); return fid; };
 
-test('removing a floor: a drawing save that fails after the photos went is reported as out of step', async ({ page }) => {
+test('removing a floor: a drawing save that fails after the photos went puts the photos back and says so', async ({ page }) => {
   await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
   await addFloorWithPhoto(page);
+  const before = await dbIds(page);
+  expect(before).not.toBe('');
   await failSave(page);
   await page.evaluate(() => removeFloor());
-  await expect.poll(() => page.evaluate(() => photosBlocked)).toBe(true);
-  expect(await dbIds(page)).toBe('');
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  expect(await dbIds(page)).toBe(before);
+  expect(await page.evaluate(() => photosBlocked)).toBe(false);
+  await fixSave(page);
 });
 
 test('removing a floor after a failed start-up read re-reads the photos first, so its photos really go', async ({ page }) => {
@@ -1902,6 +1908,7 @@ test('save() looks at the disk first: if another window wrote since, it does not
   await loadGolden(page);
   await page.evaluate(() => { localStorage.setItem(KEY + '.by', 'older-writer'); knownBy = 'older-writer'; }); // the drawing on disk was last written by someone else, and this page knows that
   const by = 'older-writer';
+  await page.evaluate(() => { D.info.client = 'A change that must fail to save'; }); // round 24: a save with nothing new writes nothing, so this save has a real change to write
   await page.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'vastudraw.app') throw new DOMException('full', 'QuotaExceededError'); return o.apply(this, arguments); }; });
   expect(await page.evaluate(() => save())).toBe(false);
   expect(await page.evaluate(() => [localStorage.getItem(KEY + '.by'), foreignOnDisk(), readOnly])).toEqual([by, false, false]);

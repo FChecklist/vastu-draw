@@ -64,6 +64,10 @@ function downloadBackups(){const parts=backupKeys().map(k=>localStorage.getItem(
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([parts.join("\n\n")],{type:"text/plain"}));a.download="vastu-draw-unreadable-saved-drawing.txt";a.click()}
 function save(){if(readOnly||pendingForeign)return false;
  if(foreignOnDisk()){if(photoBusy)pendingForeign=true;else goReadOnly();return false}/* another window wrote since this page last did: never write over it */
+ /* VDRW 1.1.0 round 24: if the saved drawing already holds exactly this text, there is nothing to save. Writing anyway would put this window's mark on disk
+    and make another open window think it had changed (a hidden or closed window's last save did exactly that). */
+ let onDisk=null;try{onDisk=localStorage.getItem(KEY)}catch{}
+ if(damagedBlob===null&&onDisk!==null&&onDisk===JSON.stringify(D))return true;
  try{
   if(damagedBlob!==null){if(JSON.stringify(D)===pristineText)return true;/* nothing really changed: leave the saved copy alone */
    const free=KEY+".damaged-backup"+(localStorage.getItem(KEY+".damaged-backup")===null?"":"."+Date.now());
@@ -192,7 +196,13 @@ const photoStore={
 let loadPhotos=async()=>{try{await photoStore.refresh()}catch{toast("The stored photos could not be read. They are not changed; reload the page.")}};
 /* the drawing could not be saved after the photos changed. If that is because another window saved first, the photos are put back as they were (they belong to that window's drawing);
    otherwise the "out of step" warning is raised. */
-async function afterRefusedSave(prev,committed){if(pendingForeign||readOnly||foreignOnDisk()){try{if(!await photoStore.rawReplace(prev,committed))toast("The photos were changed in another window meanwhile, so they were left as they are.")}catch{markOutOfStep()}if(!readOnly){if(photoBusy)pendingForeign=true;else goReadOnly()}}else markOutOfStep()}
+/* VDRW 1.1.0 round 24: the photo step already happened, so when the drawing is NOT saved (for any reason, such as a full device) the previous photo set is put back.
+   It is put back only if the photos are still the ones this window just wrote. If that cannot be done, photo changes are switched off and the user is told. */
+async function afterRefusedSave(prev,committed){const foreign=pendingForeign||readOnly||foreignOnDisk();let back=null;
+ try{back=await photoStore.rawReplace(prev,committed)}catch{back=null}
+ if(back===false&&foreign)toast("The photos were changed in another window meanwhile, so they were left as they are.");
+ else if(!back)markOutOfStep();
+ if(!readOnly&&foreign){if(photoBusy)pendingForeign=true;else goReadOnly()}}
 const replaceOps=list=>[{op:"clear"},...list.map(row=>({op:"put",row}))];
 /* a failure to use the browser's database is said as it is: it is not a bad file */
 function storageError(e){const q=e&&(e.name==="QuotaExceededError"||/quota/i.test(e.message||""));
@@ -521,7 +531,7 @@ document.addEventListener("click",async e=>{
    let prev,committed="";try{prev=await photoStore.apply([{op:"clear"}],{recover:true})}catch(e){toast(e.userMessage||"The photos on this device could not be removed, so nothing was cleared.");return}
    clearOutOfStep();D=fresh();forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
    try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
-   kept=save();if(!kept)await afterRefusedSave(prev,committed);else deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */
+   kept=save();if(!kept){toast("The drawing could not be saved, so the new drawing was not started.");await afterRefusedSave(prev,committed)}else deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */
   }finally{busyOff(tok)}
   go(0)}});
 /* typing is kept at once */
@@ -597,14 +607,18 @@ async function openFileInner(f){
  /* anything that would be lost: this floor, other floors, the traced picture, the About details, stored photos */
  const info=D.info||{},hasInfo=["client","house","expert","notes","date"].some(k=>String(info[k]||"").trim());
  if((P().walls.length||D.items.length||D.floors.length||D.photo||hasInfo||stored0.length)&&!confirm("Open this drawing? The drawing now on this device will be replaced"+(stored0.length?", with its stored photos":"")+". Undo brings the previous drawing back"+(stored0.length?" with its photos":"")+". Download it first if you want a copy."))return;
- const before=snapshot();
+ const before=snapshot();const oldPhotoAt=photoAt,oldPast=past,oldFuture=future;
  /* ONE database step puts the new photos in place of the old; nothing else is changed until it has finished. If it fails, the drawing,
     the photos in the database and in memory, and the undo list are exactly as they were: there is nothing to put back. */
  let prev,committed;try{prev=await photoStore.apply(replaceOps(incoming),{recover:true});committed=photos.map(p=>p.id).sort().join()}catch(e){throw e.userMessage?e:storageError(e)}
  clearOutOfStep();/* a whole drawing with its own photos puts things right */
  photoAt=new Map([[before,stored0]]);/* always recorded, even with no photos on either side, so Undo puts the old photo set back */
  D=next;forgetDrag();centreNotice=false;past=[before];future=[];/* the drawing is replaced after the photos, together with its undo step */
- const saved=save();if(!saved)await afterRefusedSave(prev,committed);/* photos changed but the saved drawing did not: put them back (if another window saved first) or say so */
+ const saved=save();
+ if(!saved){/* nothing was opened: the drawing, its undo list and the photo map go back as they were, the photos are put back, and no success is shown */
+  D=JSON.parse(before);photoAt=oldPhotoAt;past=oldPast;future=oldFuture;forgetDrag();
+  toast("The drawing could not be saved, so the file was not opened.");
+  await afterRefusedSave(prev,committed);try{draw()}catch{}return}
  try{draw()}catch{}toast("Drawing opened")}
 /* if the panel was redrawn while the file picker was open, the old button still delivers its file */
 document.addEventListener("click",e=>{const t=e.target;if(t.type==="file")t.onchange=ev=>{if(!t.isConnected)onChange(ev)}},true);

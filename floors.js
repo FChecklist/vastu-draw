@@ -69,7 +69,7 @@ async function removeFloor() {
     D.floors.splice(at, 1); openFloor(next);
     past = []; future = []; kept = save();
   } finally { busyOff(tok); }
-  if (!kept) await afterRefusedSave(prev || [], committed); /* the photos are gone but the saved drawing still has the floor: say so */
+  if (!kept) { toast("The floor could not be removed, because the drawing could not be saved. Its photos are being put back."); await afterRefusedSave(prev || [], committed); } /* the photos go back with the floor: the saved drawing still has it */
   go(0);
 }
 /* run something as if another floor were open */

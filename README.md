@@ -31,7 +31,7 @@ Then open http://localhost:8080 in Edge or Chrome.
 Both run in CI on every push (`.github/workflows/test.yml`).
 
 ## Release
-Before a deploy run `python build_upload.py` and upload `dist-upload/` only; after the deploy run `python check_live.py` by hand. They check that the text reader models and engines (`deploy-required.json`) ship.
+Before a deploy run `python build_upload.py --for-deploy` and upload `dist-upload/` only; after the deploy run `python check_live.py` by hand. They check that the text reader models and engines (`deploy-required.json`) ship.
 
 Follow `VERSIONING.md`: bump VERSION, version.json, the app header and CHANGELOG together; run `python check_version.py`; commit; tag `vX.Y.Z`; deploy only a committed tag; record the deployment and rollback IDs in `DEPLOYS.md`. No deploy without a version bump.
 

@@ -81,7 +81,7 @@ function useScreen() {
 }
 /* a second window on the same computer follows at once */
 addEventListener("storage", e => {
-  if (e.key !== KEY || !e.newValue || readOnly) return;
+  if (!(e.key === KEY || e.key === KEY + ".by") || !e.newValue || readOnly) return; /* round 24: the mark is listened to as well as the text */
   if (isOwnWrite()) return; /* this page itself, or (right after a reload) the page before it */
   /* ANOTHER window saved the drawing (the browser sends this event only to the other windows). This window does not adopt it and does not write over it:
      it goes read-only with a Reload button (when it is busy with photos it remembers and does so as soon as it is free). */

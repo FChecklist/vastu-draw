@@ -1,0 +1,66 @@
+// Project VDRW. Version 1.1.0. Date 2026-12-17. Round 24 of audit A (windows and photo restore).
+// Purpose: two REAL pages on the same origin share one saved drawing, like two browser windows.
+//   - M1: a second window that is hidden or closed must not make the first window read-only (its last save wrote the same drawing).
+//   - M2: a drawing that cannot be saved (a full device) puts the previous photo set back and never says "opened" or "cleared".
+const { test, expect } = require('@playwright/test');
+const { loadGolden, fixture } = require('./helpers');
+test.use({ viewport: { width: 1366, height: 700 } });
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const photoIds = page => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).sort().join());
+
+// The first window edits and saves; it must still be writable and its saved copy must hold the edit.
+async function firstWindowStillEdits(first) {
+  await first.evaluate(() => { D.info.client = 'Edited by the first window'; });
+  expect(await first.evaluate(() => save())).toBe(true);
+  expect(await first.evaluate(() => readOnly)).toBe(false);
+  expect(await first.evaluate(() => localStorage.getItem(KEY))).toContain('Edited by the first window');
+}
+
+for (const how of ['hidden', 'closed']) {
+  test(`M1: a second window that is ${how} does not make the first window read-only`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+    const first = await ctx.newPage(); await loadGolden(first);   // loadGolden opens the page and saves the golden drawing once
+    const second = await ctx.newPage(); await second.goto('/index.html');   // boots with the saved drawing
+    await expect.poll(() => second.evaluate(() => D && D.info !== undefined)).toBe(true);
+    if (how === 'hidden') await second.evaluate(() => dispatchEvent(new Event('pagehide')));   // what the browser sends when the window is hidden
+    else await second.close();                                                                  // what it sends when the window is closed
+    await first.waitForTimeout(300);
+    await firstWindowStillEdits(first);
+    await ctx.close();
+  });
+}
+
+test('M2: a drawing that cannot be saved puts the photos back, and the open is not shown as done', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { D.info.client = 'Stored one'; save(); });   // the saved copy now differs from the file that is opened next
+  await page.evaluate(async PNG => { await photoStore.apply([{ op: 'put', row: { id: 'keep1', floor: 'f1', stage: 'before', at: 'w1', src: PNG } }]); }, PNG);
+  expect(await photoIds(page)).toBe('keep1');
+  await page.evaluate(() => { // a full device: the saved drawing cannot be written
+    const o = Storage.prototype.setItem; window.__noSave = true;
+    Storage.prototype.setItem = function (k, v) { if (window.__noSave && k === KEY) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); };
+  });
+  page.on('dialog', d => d.accept());
+  const text = fixture('golden-plan.draw');
+  await page.evaluate(async txt => { await openFile({ text: async () => txt }); }, text);
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  await expect(page.locator('#toast')).not.toContainText('Drawing opened');
+  expect(await photoIds(page)).toBe('keep1');                                  // the photos are back
+  await page.evaluate(() => { window.__noSave = false; });
+});
+
+test('M2: a New drawing that cannot be saved keeps the photos', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { D.info.client = 'Stored two'; save(); });
+  await page.evaluate(async PNG => { await photoStore.apply([{ op: 'put', row: { id: 'keep2', floor: 'f1', stage: 'before', at: 'w1', src: PNG } }]); }, PNG);
+  await page.evaluate(() => {
+    const o = Storage.prototype.setItem; window.__noSave = true;
+    Storage.prototype.setItem = function (k, v) { if (window.__noSave && k === KEY) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); };
+  });
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => go(9));
+  await page.locator('#side button[data-new]').click();
+  await expect(page.locator('#toast')).toContainText('not started');
+  expect(await photoIds(page)).toBe('keep2');
+  await page.evaluate(() => { window.__noSave = false; });
+});

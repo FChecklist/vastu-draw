@@ -167,13 +167,13 @@ def verify(folder):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--root" in sys.argv:  # tests: work in another checkout of the repository (round 24: moved before the tag check, which must look at that checkout)
+        root = sys.argv[sys.argv.index("--root") + 1]; os.chdir(root); args = [a for a in args if a != root]
     if "--for-deploy" in sys.argv:  # the build that is uploaded: strict, from a tag, and with no test switches in the environment
         if any(k.startswith("VDRW_") for k in os.environ) or "--allow-dirty" in sys.argv:
             sys.exit("FAIL: --for-deploy refuses test switches (VDRW_* environment variables, --allow-dirty).")
         if not subprocess.run(["git", "describe", "--exact-match", "--tags", "HEAD"], capture_output=True, text=True).stdout.strip():
             sys.exit("FAIL: --for-deploy needs HEAD to be a tagged release: check out the tag and build again.")
-    if "--root" in sys.argv:  # tests: work in another checkout of the repository
-        root = sys.argv[sys.argv.index("--root") + 1]; os.chdir(root); args = [a for a in args if a != root]
     if "--print-allow" in sys.argv:
         print("\n".join(ALLOW_TOP_FILES)); sys.exit(0)
     if "--list" in sys.argv:

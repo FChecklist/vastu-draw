@@ -49,6 +49,8 @@ for path in MUST_NOT_BE_SERVED:
         bad.append(f"/{path} could not be probed ({ctype})")
     elif status == 200:
         bad.append(f"/{path} is served (200); it must not be published")
+    elif status >= 500 or status == 429:  # round 24: a server error or rate limit proves nothing either way: fail closed
+        bad.append(f"/{path} could not be checked (status {status})")
 
 if bad:
     print("FAIL: " + "; ".join(bad))
