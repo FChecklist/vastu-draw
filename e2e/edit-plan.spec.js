@@ -1218,7 +1218,7 @@ test('About: "Details saved" is not said when the drawing could not be saved', a
   await page.locator('#aboutBox input[data-info="client"]').fill('X');
   await page.locator('#aboutBox button[data-about="save"]').click();
   await expect(page.locator('#toast')).not.toContainText('Details saved');
-  await expect(page.locator('#toast')).toContainText('could not save');
+  await expect(page.locator('#toast')).toContainText('could not be saved');
 });
 
 test('the out-of-step and download-refused texts tell what to do when Before is protected', async ({ page }) => {
