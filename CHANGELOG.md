@@ -1,5 +1,9 @@
 # Version notes
 
+## Unreleased
+
+- Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. Not an app release: VERSION stays 1.1.1.
+
 ## 1.1.1 - 2026-12-17
 
 Minor follow-ups from audits A7 and B7 of 1.1.0 (no change to the drawing format, the storage or the relay). Sync stays off; the relay is not touched.
