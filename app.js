@@ -99,10 +99,12 @@ function planChanged(old){
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
+/* round 28: whether the last change was saved. A toast that says something about a change is shown only when it was (see edit.js) */
+let lastChangeOk=true;
 function commit(before){const s=takeState(before);/* round 26: a failed save puts the drawing, its Undo list and photo sets back as they were before this edit */
  if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}
- if(save())return true;
- putBackDrawing(s);toast(refusedMessage("This change"));return false}
+ if(save()){lastChangeOk=true;return true}
+ lastChangeOk=false;putBackDrawing(s);toast(refusedMessage("This change"));return false}
 /* VDRW 1.1.0 round 26: ONE rule for every change to the drawing and its photos (transact).
    Before a change, a copy is kept of the drawing, the Undo and Redo lists, the photo sets kept for Undo and the photos in memory.
    The change runs, then the drawing is saved. If the change fails, or the save is refused (full device, another window, read-only),
@@ -130,7 +132,7 @@ async function transact(label,change){
  if(!failed&&save())return true;
  putBackDrawing(s);const photosNow=await putBackPhotos(s);
  toast(photosNow==="left"?"The change could not be saved, and the photos were changed in another window meanwhile, so they were left as they are.":photosNow==="lost"?refusedMessage(label)+" "+OUT_OF_STEP:failed||refusedMessage(label));draw();return false}
-const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();try{f()}catch{D=JSON.parse(b);toast("That change could not be made. Nothing was changed.");draw();return}commit(b);draw()};
+const change=f=>{if(roBlock())return false;if(photoBusy){toast("One moment: the photos are being changed.");return false}const b=snapshot();try{f()}catch{D=JSON.parse(b);lastChangeOk=false;toast("That change could not be made. Nothing was changed.");draw();return false}const ok=commit(b);draw();return ok};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
 let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoch=0;

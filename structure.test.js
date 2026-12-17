@@ -45,7 +45,9 @@ const ALLOWED_LINES = [
   { re: /if\(bad\)\{damagedBlob=bootRaw;D=fresh\(\);/, why: 'start-up (app.js): a saved drawing that cannot be shown is kept and a new one is shown' },
 ];
 const BLOCK_START = /(?<![\w.$])(transact|transactNow|change|commit)\(/;
-const WRITE = /(?<![\w.$])(?:D|past|future|photoAt|committed)\s*=(?![=>])|(?<![\w.$])D\.[\w$.\[\]'"]*\s*=(?![=>])|(?<![\w.$])(?:past|future)\.(?:push|pop|shift|unshift|splice)\(|(?<![\w.$])(?:past|future)\.length\s*=/;
+const WRITE = /(?<![\w.$])(?:D|past|future|photoAt|committed)\s*=(?![=>])|(?<![\w.$])D\.[\w$.\[\]'"]*\s*=(?![=>])|(?<![\w.$])(?:past|future)\.(?:push|pop|shift|unshift|splice)\(|(?<![\w.$])(?:past|future)\.length\s*=/
+  // round 28: the map of photo sets kept for Undo, Object.assign into the drawing, and an alias of the drawing (a second name for D)
+const WRITE2 = /(?<![\w.$])photoAt\.(?:set|delete|clear)\(|Object\.assign\(\s*D\b|(?:const|let|var)\s+\w+\s*=\s*D\s*[;,)]/;
 const SAVE = /(?<![\w.$])save\(\)/;
 
 function stripComments(src) {
@@ -62,7 +64,7 @@ function scanSource(file, src) {
     const top = /^(?:async\s+)?function\s+(\w+)/.exec(line) || /^const\s+(\w+)\s*=/.exec(line);
     if (top) current = top[1];
     else if (/^(?:let|var)\s/.test(line)) current = '(top)';
-    if (!SAVE.test(line) && !WRITE.test(line)) return;
+    if (!SAVE.test(line) && !WRITE.test(line) && !WRITE2.test(line)) return;
     if (ALLOWED[current]) return;
     if (ALLOWED_LINES.some(a => a.re.test(line))) return;
     const near = lines.slice(Math.max(0, i - 6), i + 1).join('\n');
@@ -85,6 +87,9 @@ test('the scan catches a missed writer, a missed save and a writer inside a tran
   assert.equal(missed.length, 2, 'the missed assignment and the missed save are both reported');
   const inside = scanSource('x.js', 'function edit() {\n  transactNow("This change", () => {\n    D.info.client = "x";\n  });\n}\n');
   assert.deepEqual(inside, [], 'a write inside a transaction block is allowed');
+  for (const src of ['function sneaky() {\n  photoAt.set(1, []);\n}\n', 'function sneaky() {\n  Object.assign(D, { client: "x" });\n}\n', 'function sneaky() {\n  const alias = D;\n  return alias;\n}\n']) {
+    assert.equal(scanSource('x.js', src).length, 1, 'the scan reports ' + src.split('\n')[1].trim());
+  }
 });
 
 test('every allowed function has a reason', () => {

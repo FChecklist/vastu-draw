@@ -135,6 +135,7 @@ function crossings(plan) {
   return n;
 }
 function editCheck(drag) {
+  if (!lastChangeOk) return; /* round 28: no crossing warning after a change that was not saved */
   if (!(drag.node || drag.edit === "wall")) return;
   if (crossings(P()) > crossings(JSON.parse(drag.before).plan)) toast("Two walls now cross. Rooms may be wrong. Undo, or move one wall.");
 }
@@ -147,8 +148,8 @@ function editDelete() {
   if (wallsLocked()) return;
   if (sel.t === "wall") {
     const id = sel.id, gone = D.openings.filter(o => o.wall === id).length;
-    change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; });
-    if (gone) toast(`Wall deleted with ${gone} door or window${gone > 1 ? "s" : ""}. Undo brings them back.`);
+    const saved = change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; });
+    if (saved && gone) toast(`Wall deleted with ${gone} door or window${gone > 1 ? "s" : ""}. Undo brings them back.`);
   }
   else if (sel.t === "op") { const id = sel.id; change(() => { D.openings = D.openings.filter(o => o.id !== id); sel = null; }); }
 }

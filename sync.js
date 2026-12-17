@@ -61,17 +61,19 @@ const Sync = (() => {
 
   const busy = () => held || press || drag || pinch || photoBusy;
   async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
+  /* returns true only when the merged drawing was saved. A refused apply changes nothing and says nothing was applied (round 28). */
   function apply(wire) {
-    if (readOnly || photoBusy) return; /* this window must not replace its drawing now (dormant: sync is off) */
+    if (readOnly || photoBusy) return false; /* this window must not replace its drawing now (dormant: sync is off) */
     const chosen = sel;
     applying = true;
-    transactNow("The synced drawing", () => {
+    const ok = transactNow("The synced drawing", () => {
       D = fromWire(wire); forgetDrag(); past = []; future = [];
       sel = chosen && (chosen.t === "item" ? D.items.some(x => x.id === chosen.id) : chosen.t === "op" ? D.openings.some(x => x.id === chosen.id) : true) ? chosen : null;
       ask = null;
     }); /* round 27: a refused save puts the drawing back and says so */
     applying = false;
     draw();
+    return ok;
   }
 
   /* may the photo lists be compared and changed? (exported so a test can check it) */
@@ -86,8 +88,9 @@ const Sync = (() => {
         await waitForHands();
         if (on !== s) return;
         const mine = toWire(), merged = s.joining || !s.base ? theirs : Merge.merge(s.base, mine, theirs);
+        /* round 28: the base moves on only after the merged drawing is saved. If it is refused, nothing is advanced and nothing is sent. */
+        if (!Merge.same(merged, mine) && !apply(merged)) return;
         s.base = theirs; s.rev = head.rev;
-        if (!Merge.same(merged, mine)) apply(merged);
         if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
       } else { s.base = null; s.rev = head.rev; }
     }
