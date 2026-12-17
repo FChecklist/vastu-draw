@@ -101,6 +101,17 @@ test('the scan catches a missed writer, a missed save and a writer inside a tran
   }
 });
 
+// VDRW 1.2.0 (CHG-VDRW-20261217-001): the Astro layer switch is a saved setting, so it must be written only through the transaction rule,
+// and only in one place. A refused save then rolls the switch back (transactNow puts the drawing back and says nothing was changed).
+test('the Astro layer switch is saved only inside transactNow, in one place', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8').split('\n');
+  const writers = src.map((l, i) => [l, i]).filter(([l]) => /(?<![\w.$])D\.astro\s*=(?![=])/.test(l));
+  assert.equal(writers.length, 1, 'exactly one line writes D.astro: ' + writers.map(([l]) => l.trim()).join(' | '));
+  assert.match(writers[0][0], /transactNow\(/, 'the write sits inside transactNow on the same line');
+  const tap = src.find(l => l.includes('closest("[data-astro]")'));
+  assert.ok(tap && !/D\.|transactNow/.test(tap), 'the ring tap changes nothing in the drawing and saves nothing');
+});
+
 test('every allowed function has a reason', () => {
   for (const [name, reason] of Object.entries(ALLOWED)) assert.ok(reason && reason.length > 10, name);
 });

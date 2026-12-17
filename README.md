@@ -14,6 +14,13 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay does see: the room name, the ids of your photos (sent in the request path), the size of each locked part, a random device tag on each request, and a live connection for up to 8 devices. It sends other devices a message that says only "changed".
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
+## Astro layer (layer 2, 1.2.0)
+- `astro.js`: the owner's Astro Vastu table as data (12 signs over 32 padas, 11.25 degrees each, compass degrees clockwise, N1 at 315). `Astro.lookup(deg)` gives the sign and pada; `Astro.ring(...)` draws the outer ring. Source: owner's own document, not published; the caption says so.
+- Step 6 (North, the chakra) has a "Show the Astro layer ring" button. It is off by default and saved with the drawing as `D.astro` (absent = off), through `transactNow`. Old drawings open as before.
+- The ring sits outside the 16-zone circle and is in compass directions, like the 16 labels. Layer 1 is unchanged.
+- Tests: `node --test astro.test.js` (table, boundaries, 400 seeded angles, north rotation); `e2e/astro-layer.spec.js` at 360 x 740 and 1366 x 768.
+- Parked (owner decision, not built): the 108-nakshatra-pada ring and the 345 to 15 "Cancer at North" convention.
+
 ## Edit plan and About this plan (1.1.0)
 - `edit.js`: the "Edit plan" switch on every step: drag walls, doors, windows and items; add and delete; protected while Before is protected. `app.js` calls it only through a few hooks (`editBar`, `editPanel`, `editTap`, `editGrab`, `editDrag`, `editDrop`, `editHandles`, `editCheck`, `showCentreNote`, `wallsLocked`; `editNudge` and `editDelete` are used by `laptop.js`).
 - `about.js`: the "About this plan" form (client, house or flat number, property type, date, astrologer) for the report header. One function, `aboutForm()`. Stored in the drawing (`D.info`) on your own device (they are in the .draw file you download, and encrypted first if you ever use sync, as the privacy page says); the date is `D.info.date` (optional; today when empty).

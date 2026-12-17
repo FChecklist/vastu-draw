@@ -1,4 +1,6 @@
 /* Vastu Draw: the ten steps on the user's own drawing. It draws and measures only; the astrologer analyses.
+   Project VDRW. Version 1.2.0. Change CHG-VDRW-20261217-001, 17 Dec 2026: the Astro layer (layer 2) switch on step 5, its tap line,
+   and its caption in the report. Layer 1 is unchanged; the ring is drawn only when D.astro is on (see astro.js).
    Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001, 14 Dec 2026.
    Purpose of this change (Phase 1, design DEC-PORT-021): "Edit plan" on every step (see edit.js), no accidental walls with a
    finger, doors/windows/walls protected when Before is protected, the "centre moved" notice, and the About this plan form
@@ -28,6 +30,8 @@ const fresh=()=>({v:2,plan:E.empty(),openings:[],items:[],nextNo:{d:1,w:1,o:1},p
 let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=null,hover=null,drag=null,ask=null,view={x:-60,y:-60,w:760},past=[],future=[],photos=[],showPhoto=true,
  /* VDRW 1.1.0: editing = the "Edit plan" switch is on; etool = what a tap does while it is on; centreNotice = show "Centre moved, re-confirm?" */
  editing=false,etool="move",centreNotice=false;
+/* VDRW 1.2.0: the sign last tapped on the Astro ring (index into Astro.SIGNS, or null). Only shown; never saved. */
+let astroPick=null;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
@@ -293,7 +297,15 @@ function chakraSvg(v,size){
  s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-width="${k}"/>`).join("");
  for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
  for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
- return{box:`${c.x-R*1.05} ${c.y-R*1.05} ${R*2.1} ${R*2.1}`,body:s+dot(c,k)}}
+ /* VDRW 1.2.0: the Astro layer (layer 2) is an outer ring, OFF unless the owner switched it on (D.astro). With it off the box and the
+    drawing are exactly as in 1.1.1. With it on the box is wider so the ring fits; layer 1 keeps its own numbers and colours. The ring
+    is in compass directions (north at the top), like the 16 labels: the plan turns under it and the ring does not. */
+ const astro=D.astro===true,half=astro?Astro.HALF*R:R*1.05,wide=astro?Astro.HALF*2*R:R*2.1;
+ return{box:`${c.x-half} ${c.y-half} ${wide} ${wide}`,body:s+(astro?Astro.ring(c,R,size/wide):"")+dot(c,k)}}
+/* VDRW 1.2.0: the Astro layer switch and its one-line result, shown on step 6 (North) with the chakra. The caption is the owner's wording. */
+function astroPanel(){
+ const on=D.astro===true,line=astroPick===null?"Tap a sign on the outer ring to see its zone, padas and degrees.":Astro.describe(Astro.SIGNS[astroPick]);
+ return`<button data-astro-on aria-pressed="${on}">${on?"Hide the Astro layer ring":"Show the Astro layer ring"}</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`<p id="astroLine" aria-live="polite">${esc(line)}</p>`:"")}
 /* each zone against the average of the 16. Upper line: half way from the average to the largest zone.
    Lower line: half way from the average to the smallest zone. */
 const LEVEL={higher:"#c8650a",balanced:"#4f8a4c",lower:"#2f6f9f"};
@@ -400,7 +412,7 @@ function stepPanel(r,c){const i=D.info;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
- if(stepNo===5)return scopeBar(v)+compassPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
+ if(stepNo===5)return scopeBar(v)+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
  if(!v.c)return scopeBar(v);
  if(!v.ready)return scopeBar(v)+(stepNo===7?chartNotYet:notYet);
  if(stepNo===6)return scopeBar(v)+doorTable(v)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
@@ -416,7 +428,7 @@ function report(){
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
- <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
+ <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
  <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
@@ -510,6 +522,8 @@ function release(e){
   else if(!press.moved)tap(at(e))}
  drag=press=hover=null;draw()}
 svg.addEventListener("pointerup",release);svg.addEventListener("pointercancel",release);
+/* VDRW 1.2.0: a tap on a sign of the Astro ring (step 6, North) shows its line in the panel. Nothing in the drawing changes and nothing is saved. */
+svg.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-astro]");if(!t||stepNo!==5)return;astroPick=+t.dataset.astro;draw()});
 svg.addEventListener("wheel",e=>{e.preventDefault();if(flat())zoom(e.deltaY<0?1.15:1/1.15,at(e))},{passive:false});
 function zoom(f,c){const h=view.w*svg.clientHeight/svg.clientWidth;c||={x:view.x+view.w/2,y:view.y+h/2};const w=Math.min(8000,Math.max(120,view.w/f)),r=w/view.w;view={x:c.x-(c.x-view.x)*r,y:c.y-(c.y-view.y)*r,w};draw()}
 function fit(){
@@ -552,6 +566,7 @@ document.addEventListener("click",async e=>{
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
+ else if("astroOn" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}astroPick=null;const on=D.astro!==true;transactNow("This change",()=>{D.astro=on});draw()}/* VDRW 1.2.0: the Astro layer switch is a saved setting: transactNow rolls it back if the save is refused */
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d&&photosBlocked)toast(DOWNLOAD_REFUSED);
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
