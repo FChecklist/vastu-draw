@@ -12,15 +12,15 @@
 <li><b>About this plan:</b> the client name, house or flat number, property type, date and astrologer name that you type in the "About this plan" form are saved inside your drawing on your own device. They are printed in the report you open, and they are in the drawing file if you download it. We do not receive them unless you use the phone-and-laptop sync, and then they are encrypted on your device first, like the rest of the drawing.</li>
 <li><b>Sync:</b> sync is off in this version and the sync relay is not deployed, so nothing is sent. This text describes sync for when it is switched on: your drawing would be encrypted on your device before it is sent. The sync relay would store only encrypted drawing and photo data, and it would see a room name, the ids of your photos, the size of each encrypted part, a random device tag on each request, and the network address (IP) of each request, which Cloudflare sees as the host that carries it. It would never see the pairing code or the encryption key. It would delete a room 7 days after its last save or delete.</li>
 <li><b>Text reading (OCR):</b> reading text from a plan photo happens in your browser.</li>
-<li><b>Hosting:</b> the app is served by Cloudflare Pages and the sync relay runs on Cloudflare Workers. Cloudflare carries the traffic on our behalf.</li>
+<li><b>Hosting:</b> the app is served by Cloudflare Pages. Sync is not available in this version; the sync relay is not yet running (it would run on Cloudflare Workers). Cloudflare carries the traffic on our behalf.</li>
 </ul>
 <h2>Your choices</h2>
 <ul>
 <li>You can delete any drawing or photo on your device at any time.</li>
-<li>You can stop using sync at any time. Data on the relay is erased after 7 idle days.</li>
+<li>When sync is switched on, you can stop using it at any time. The relay would erase a room 7 idle days after its last save.</li>
 </ul>
 <h2>Who to contact</h2>
 <p>Grievance officer: <b>Rajat Agarwal</b>, email <b>raajat.agarwal@gmail.com</b>.</p>
-<p>Last updated: 14 December 2026 (version 1.1.0).</p>
+<p>Last updated: 17 December 2026 (version 1.1.1).</p>
 <p style="font-size:14px"><a href="/">Vastu Draw</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
 </div></body></html>

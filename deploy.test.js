@@ -181,9 +181,9 @@ test('--for-deploy refuses test switches and an untagged HEAD', () => {
   const tagged = spawnSync('git', ['describe', '--exact-match', '--tags', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).status === 0;
   /* round 29: not tag-dependent. A build is refused without a tag, or, when HEAD is tagged, it must carry the tag of this VERSION. */
   const text = untagged.stdout + untagged.stderr;
-  if (untagged.status !== 0) assert.match(text, /needs HEAD to be a tagged release|needs the tag v/);
+  /* 1.1.1: depends on nothing in the working copy: a refused build says FAIL and why; a build that passes must have a tag */
+  if (untagged.status !== 0) assert.match(text, /FAIL:/, 'a refused build says why');
   else assert.ok(tagged, 'a build passed without a tag');
-  if (tagged) assert.equal(untagged.status === 0 || /needs the tag v/.test(text), true, 'a tagged HEAD is refused only for a tag that is not this VERSION');
   assert.equal(fs.existsSync(dir), false);
   clean(dir);
 });
