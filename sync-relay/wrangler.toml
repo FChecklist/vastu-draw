@@ -1,7 +1,7 @@
 name = "vastu-draw-sync"
 main = "worker.js"
 compatibility_date = "2026-06-01"
-workers_dev = false
+workers_dev = true     # the app calls https://vastu-draw-sync.<account>.workers.dev (no custom route; audit R12 F-2)
 preview_urls = false
 
 [[durable_objects.bindings]]
@@ -11,3 +11,6 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[triggers]
+crons = ["17 * * * *"]   # the hourly sweep: erases rooms past their 7 days even when their timers are refused (audit RELAY-A14 F-3)

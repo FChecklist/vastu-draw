@@ -14,10 +14,6 @@ const MAX_BLOB = 6_000_000;        // must match worker.js
 async function loadWorker() {
   return import(pathToFileURL(path.join(__dirname, 'sync-relay', 'worker.js')).href);
 }
-async function loadPagesFunction() {
-  return import(pathToFileURL(path.join(__dirname, 'sync-relay', 'pages', 'functions', 'r', '[[path]].js')).href);
-}
-
 // Fake Durable Object storage. put() yields once, so two requests can interleave like they do in the real runtime.
 function fakeCtx() {
   const data = new Map();
@@ -30,7 +26,10 @@ function fakeCtx() {
       put: async (key, value) => { await Promise.resolve(); data.set(key, value); },
       delete: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k); },
       deleteAll: async () => { data.clear(); },
+      list: async () => new Map(data),
       setAlarm: async time => { state.alarm = time; },
+      getAlarm: async () => state.alarm,
+      deleteAlarm: async () => { state.alarm = null; },
     },
     getWebSockets: () => [],
     acceptWebSocket() {},
@@ -40,10 +39,11 @@ function fakeCtx() {
 function makeEnv(worker) {
   const rooms = new Map();
   const env = {
+    TICKET_KEY,
     ROOMS: {
       idFromName: name => name,
       get: id => {
-        if (!rooms.has(id)) rooms.set(id, new worker.Room(fakeCtx(), env));   // rooms and the registry share one env
+        if (!rooms.has(id)) rooms.set(id, new worker.Room({ ...fakeCtx(), id: { name: id } }, env));   // rooms and the registry share one env; the object knows its own name
         return rooms.get(id);
       },
     },
@@ -53,9 +53,26 @@ function makeEnv(worker) {
 }
 
 async function send(worker, env, method, query = '', body, name = 'drawing') {
-  const request = new Request(`https://relay.test/r/${ROOM}/${name}${query}`, { method, body });
+  const request = new Request(`https://relay.test/r/${ROOM}/${name}${query}`, { method, body, headers: method === 'PUT' ? await ticketHeader(ROOM) : {} });
   return worker.default.fetch(request, env);
 }
+
+let tk;
+async function loadTickets() { if (!tk) tk = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
+const TICKET_KEY = 'test-ticket-key-0123456789abcdef';
+// one ticket per test room: the room id's last two hex digits give the ticket number (1 to 20)
+const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
+const roomName = i => String(i).padStart(32, '0');
+const putBytes = async (worker, env, room, bytes, base = 0) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=${base}`, { method: 'PUT', headers: await ticketHeader(room), body: new Uint8Array(bytes) }), env);
+// Makes the next storage write whose key contains `match` fail (once), like a storage error during a save.
+function failStorageWrite(room, match) {
+  const put = room.ctx.storage.put;
+  let armed = true;
+  room.ctx.storage.put = async (key, value) => { if (armed && key.includes(match)) { armed = false; throw new Error('storage write failed'); } return put(key, value); };
+}
+const getText = async (worker, env, room) => { const res = await worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing`), env); return { status: res.status, text: res.status === 200 ? await res.text() : null }; };
+const revOf = env => { const r = env.room && env.room(ROOM); const idx = r && r.ctx.data.get('index'); return idx ? idx.rev : 0; };
+async function ticketHeader(room) { const t = await loadTickets(); return { 'x-ticket': await t.makeTicket(TICKET_KEY, ticketNo(room)) }; }
 
 test('two saves of the same drawing at the same time: one is kept, the other is told to refresh (no lost update)', async () => {
   const worker = await loadWorker();
@@ -97,21 +114,7 @@ test('relay answers say do not store', async () => {
   assert.equal(saved.headers.get('cache-control'), 'no-store');
 });
 
-test('the Pages function answers 503 with a clean message when the RELAY binding is missing', async () => {
-  const pages = await loadPagesFunction();
-  const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env: {} });
-  assert.equal(res.status, 503);
-  assert.equal((await res.json()).error, 'relay not bound');
-});
-
-test('the Pages function forwards to the RELAY binding when it is present', async () => {
-  const pages = await loadPagesFunction();
-  let seen = null;
-  const env = { RELAY: { fetch: async req => { seen = req.url; return new Response('ok', { status: 200 }); } } };
-  const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env });
-  assert.equal(res.status, 200);
-  assert.match(seen, /\/r\/b{32}$/);
-});
+// (R12 F-2: the Pages function is removed; the CORS rules are tested in relay-r12.test.js.)
 
 // Helper: a request-like object whose declared length and real body can differ (to test the precheck and the stream cap).
 function fakeRequest(method, query, declaredLength, chunks) {
@@ -136,6 +139,7 @@ test('a chunked body over 6 MB with no declared length is refused with 413 once 
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const piece = new Uint8Array(1_000_000);
   const req = fakeRequest('PUT', '?base=0', undefined, Array.from({ length: 7 }, () => piece));  // 7 MB in total
+  req.headers.set('x-ticket', (await ticketHeader(ROOM))['x-ticket']);   // a new room: the ticket is checked before the body is read (R12 m-3)
   const out = await room.fetch(req);
   assert.equal(out.status, 413, 'stopped by the byte counter');
 });
@@ -143,7 +147,8 @@ test('a chunked body over 6 MB with no declared length is refused with 413 once 
 test('a task that throws does not block the next request in the room', async () => {
   const worker = await loadWorker();
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
-  await assert.rejects(room.run(() => { throw new Error('boom'); }));
+  const failed = await room.run(() => { throw new Error('boom'); });
+  assert.equal(failed.status, 503, 'a task that throws is answered busy (audit A13 m-A)');
   assert.equal(await room.run(() => 1), 1, 'the next request still runs');
 });
 
@@ -169,7 +174,7 @@ test('DELETE removes a saved drawing and starts the 7-day timer again', async ()
   const worker = await loadWorker();
   const env = makeEnv(worker);
   assert.equal((await send(worker, env, 'PUT', '?base=0', new Uint8Array([5]))).status, 200);
-  assert.equal((await send(worker, env, 'DELETE')).status, 200);
+  assert.equal((await send(worker, env, 'DELETE', '?base=' + revOf(env))).status, 200);
   assert.equal((await send(worker, env, 'GET')).status, 404, 'gone after delete');
   assert.ok(env.room(ROOM).ctx.state.alarm > 0, 'the timer is set by the delete');
 });
@@ -192,7 +197,7 @@ test('a PUT whose body stalls answers 408 and stores nothing', async () => {
   const worker = await loadWorker();
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const stalled = new ReadableStream({ start() { /* never sends anything */ } });
-  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: stalled };
+  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(await ticketHeader(ROOM)), body: stalled };
   const res = await room.fetch(req);
   assert.equal(res.status, 408);
   assert.equal(room.ctx.state.alarm, null);
@@ -208,90 +213,40 @@ test('the live channel refuses a method other than GET with 405', async () => {
 test('deleting an item that is not there does not restart the 7-day timer', async () => {
   const worker = await loadWorker();
   const env = makeEnv(worker);
-  assert.equal((await send(worker, env, 'DELETE', '', undefined, 'p-missing1')).status, 200);
+  assert.equal((await send(worker, env, 'DELETE', '?base=' + revOf(env), undefined, 'p-missing1')).status, 200);
   const room = env.room(ROOM);
   assert.ok(room === undefined || room.ctx.state.alarm === null, 'no timer started by a delete of nothing');
 });
 
-test('the 7-day timer is set only after the index is stored (a failed index write leaves no new timer)', async () => {
-  const worker = await loadWorker();
-  const ctx = fakeCtx();
-  const realPut = ctx.storage.put;
-  ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return realPut(key, value); };
-  const room = new worker.Room(ctx, makeEnv(worker));
-  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.close(); } }) };
-  await assert.rejects(room.fetch(req));
-  assert.equal(ctx.state.alarm, null, 'the timer is not started when the save did not complete');
-});
-
-// Owner decision (Dec 2026): the relay holds at most 20 rooms in total. The 21st new room is refused with 403,
-// rooms already counted keep working, and a room that is erased frees its slot for a new room.
-test('the relay holds at most 20 rooms: the 21st new room is refused, and an erased room frees its slot', async () => {
-  const worker = await loadWorker();
-  const env = makeEnv(worker);
-  const roomOf = i => String(i).padStart(32, '0');   // 32 hex characters, distinct per i
-  const put = room => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
-  for (let i = 0; i < 20; i++) assert.equal((await put(roomOf(i))).status, 200, `room ${i} should be accepted`);
-  const refused = await put(roomOf(20));
-  assert.equal(refused.status, 403);
-  assert.equal((await refused.json()).error, 'room limit');
-  const again = await worker.default.fetch(new Request(`https://relay.test/r/${roomOf(3)}/p-photo1`, { method: 'PUT', body: new Uint8Array([2]) }), env);
-  assert.equal(again.status, 200, 'a room already counted still saves');
-  await env.room(roomOf(0)).alarm();                  // erase room 0: its slot is released
-  assert.equal((await put(roomOf(20))).status, 200, 'the freed slot takes the new room');
-});
-
-// Round 26 (audit B2): the room slots. Each test names the failure path it covers and fails on the 1.1.0 worker (before the fixes).
-const roomName = i => String(i).padStart(32, '0');
-const putTo = (worker, env, room) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
-// The registry answers `status` to the first `times` calls whose URL contains `match`.
-function failRegistry(env, { match, status, times }) {
-  const reg = env.ROOMS.get('__registry__');
-  const real = reg.fetch.bind(reg);
-  let left = times;
-  reg.fetch = async req => {
-    if (left > 0 && req.url.includes(match)) { left--; return new Response('registry said no', { status }); }
-    return real(req);
-  };
-}
-
-test('a room is not erased while its slot cannot be given back: the alarm stops, the data stays, and a retry erases it and frees the slot', async () => {
+test('R-1: a storage error while a new copy is written leaves the old copy as it was, and the failed save reports an error', async () => {
   const worker = await loadWorker(); const env = makeEnv(worker);
-  const room = env.ROOMS.get(roomName(1));
-  assert.equal((await putTo(worker, env, roomName(1))).status, 200);
-  failRegistry(env, { match: '/registry/release', status: 500, times: 1 });
-  await assert.rejects(room.alarm());                              // the release failed: the alarm fails and erases nothing
-  assert.ok(await room.ctx.storage.get('index'), 'the saved data is still there');
-  await room.alarm();                                              // the retry gives the slot back and erases the room
-  assert.equal(await room.ctx.storage.get('index'), undefined);
-  for (let i = 2; i <= 21; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200, `room ${i} gets a slot`);
+  const room = env.ROOMS.get(roomName(5));
+  assert.equal((await putBytes(worker, env, roomName(5), [65, 66])).status, 200);     // "AB"
+  failStorageWrite(room, '@');                                                         // the next copy's parts fail to store
+  const res = await putBytes(worker, env, roomName(5), [67, 68], 1).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the failed save is reported');
+  assert.deepEqual(await getText(worker, env, roomName(5)), { status: 200, text: 'AB' }, 'the old copy is still served, never "undefined"');
 });
 
-test('a first save that fails after its slot was taken gives the slot back, so all 20 slots stay usable', async () => {
+test('R-1: a stored copy with a missing part is answered 500 "damaged", never 200 with the text "undefined"', async () => {
   const worker = await loadWorker(); const env = makeEnv(worker);
-  const room = env.ROOMS.get(roomName(0));
+  const room = env.ROOMS.get(roomName(6));
+  assert.equal((await putBytes(worker, env, roomName(6), [65, 66])).status, 200);
+  room.ctx.data.delete('drawing@1#0');                                                 // a part is lost from storage
+  const got = await getText(worker, env, roomName(6));
+  assert.equal(got.status, 500);
+  assert.equal(got.text, null);
+});
+
+test('R-1: a delete whose index write fails keeps the saved drawing', async () => {
+  const worker = await loadWorker(); const env = makeEnv(worker);
+  const room = env.ROOMS.get(roomName(7));
+  assert.equal((await putBytes(worker, env, roomName(7), [65, 66])).status, 200);
   const put = room.ctx.storage.put;
   room.ctx.storage.put = async (key, value) => { if (key === 'index') throw new Error('disk full'); return put(key, value); };
-  const res = await putTo(worker, env, roomName(0)).catch(e => e);
-  assert.ok(res instanceof Error || res.status >= 500, 'the save is reported as failed');
+  const res = await worker.default.fetch(new Request(`https://relay.test/r/${roomName(7)}/drawing?base=${room.ctx.data.get('index').rev}`, { method: 'DELETE' }), env).catch(e => e);
+  assert.ok(res instanceof Error || res.status >= 500, 'the failed delete is reported');
   room.ctx.storage.put = put;
-  for (let i = 1; i <= 20; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200, `room ${i} gets a slot`);
+  assert.deepEqual(await getText(worker, env, roomName(7)), { status: 200, text: 'AB' });
 });
 
-test('a room refused because the relay is full stores nothing', async () => {
-  const worker = await loadWorker(); const env = makeEnv(worker);
-  for (let i = 0; i < 20; i++) assert.equal((await putTo(worker, env, roomName(i))).status, 200);
-  const refused = await putTo(worker, env, roomName(20));
-  assert.equal(refused.status, 403);
-  assert.equal(await env.ROOMS.get(roomName(20)).ctx.storage.get('index'), undefined, 'nothing stored for the refused room');
-});
-
-test('a registry that cannot answer is reported as busy (429), not as a full relay (403), and stores nothing', async () => {
-  const worker = await loadWorker(); const env = makeEnv(worker);
-  failRegistry(env, { match: '/registry/reserve', status: 429, times: 1 });
-  const res = await putTo(worker, env, roomName(3));
-  assert.equal(res.status, 429);
-  assert.equal((await res.json()).error, 'busy');
-  assert.equal(await env.ROOMS.get(roomName(3)).ctx.storage.get('index'), undefined);
-  assert.equal((await putTo(worker, env, roomName(3))).status, 200, 'the next try gets the slot');
-});

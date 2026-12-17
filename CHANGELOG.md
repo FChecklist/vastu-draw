@@ -1,5 +1,9 @@
 # Version notes
 
+## Unreleased
+
+- Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. Not an app release: VERSION stays 1.1.1.
+
 ## 1.2.0 - 2026-12-17
 
 Minor: the Astro layer (layer 2), a ring outside the 16-zone chakra. Off by default. Layer 1 (the 16 zones, the centre and North) keeps its numbers and colours. The drawing format is still 2; an old drawing opens as before (the switch is absent, so it is off).
