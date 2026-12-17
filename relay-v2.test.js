@@ -13,6 +13,13 @@ const T0 = 1_800_000_000_000;      // a fixed start time (ms)
 const DAY = 24 * 3600 * 1000, MIN = 60 * 1000;
 const ROOM_A = 'a'.repeat(32), ROOM_B = 'b'.repeat(32);
 const ROOM_LIMIT = 20;
+let tk;
+async function loadTickets() { if (!tk) tk = await import(pathToFileURL(path.join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
+const TICKET_KEY = 'test-ticket-key';
+// The ticket number a test room uses: one ticket per room, from the room id's last two hex digits (1 to 20).
+const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
+async function ticketHeader(room, n = ticketNo(room)) { const t = await loadTickets(); return await t.makeTicket(TICKET_KEY, n); }
+
 
 let worker;
 async function loadWorker() {
@@ -59,7 +66,7 @@ function makeWorld() {
     return new worker.Room(ctx, world.env);
   };
   world.env = {
-    IP_SALT: 'test-salt',
+    TICKET_KEY,
     ROOMS: {
       idFromName: n => n,
       get: id => {
@@ -84,13 +91,13 @@ function makeWorld() {
   };
   return world;
 }
-const putTo = (w, room, name, bytes, base = 0) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=${base}`, { method: 'PUT', headers: { 'cf-connecting-ip': ipOf(room) }, body: new Uint8Array(bytes) }));
+const putTo = async (w, room, name, bytes, base = 0) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=${base}`, { method: 'PUT', headers: { 'x-ticket': await ticketHeader(room) }, body: new Uint8Array(bytes) }));
 const getFrom = (w, room, name) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}`));
-const delFrom = (w, room, name) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}`, { method: 'DELETE' }));
+const delFrom = (w, room, name) => { const idx = w.stores.get(room) && w.stores.get(room).data.get('index'); return w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=${idx ? idx.rev : 0}`, { method: 'DELETE' })); };
 const indexOf = w => { const st = w.stores.get; return null; };
 const roomIndex = (w, room) => { const s = w.stores.get(room); return s ? s.data.get('index') : undefined; };
 const keysOf = (w, room) => { const s = w.stores.get(room); return s ? [...s.data.keys()] : []; };
-const registryRooms = w => { const s = w.stores.get('__registry__'); return s ? Object.keys(s.data.get('rooms') || {}) : []; };
+const registryRooms = w => { const s = w.stores.get('__registry__'); return s ? Object.values(s.data.get('tickets') || {}).map(b => b.room) : []; };
 const roomsWithIndex = w => [...w.stores.keys()].filter(id => id !== '__registry__' && roomIndex(w, id) !== undefined);
 
 // Runs the scenario's steps in order; a failing step does not stop the next one (a user keeps using the app).
@@ -232,32 +239,19 @@ test('a room of 130 items erases in chunks of at most 100 keys, frees its slot, 
   } finally { w.restore(); }
 });
 
-test('the 20-room cap holds at every step: the 21st room is refused, and an expired room frees its slot', async () => {
-  await loadWorker();
+test('the 20-room cap holds at every step: with 20 tickets in use, a 21st room has no ticket to use; an expired room frees its ticket', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
     const rooms = Array.from({ length: 21 }, (_, i) => String(i).padStart(32, '0'));
-    for (let i = 0; i < 20; i++) assert.equal((await putTo(w, rooms[i], 'drawing', [1])).status, 200);
-    assert.equal((await putTo(w, rooms[20], 'drawing', [1])).status, 403);
+    for (let i = 0; i < 20; i++) assert.equal((await putRaw(w, rooms[i], { 'x-ticket': await t.makeTicket(TICKET_KEY, i + 1) })).status, 200);
+    const refused = await putRaw(w, rooms[20], { 'x-ticket': await t.makeTicket(TICKET_KEY, 1) });
+    assert.equal(refused.status, 409, 'ticket 1 is held by room 0');
     assert.equal(roomIndex(w, rooms[20]), undefined, 'the refused room stores nothing');
     w.now += 9 * DAY; await w.runDueAlarms();
-    assert.equal((await putTo(w, rooms[20], 'drawing', [1])).status, 200, 'the freed slot takes the new room');
+    assert.equal((await putRaw(w, rooms[20], { 'x-ticket': await t.makeTicket(TICKET_KEY, 1) })).status, 200, 'the freed ticket admits the new room');
   } finally { w.restore(); }
 });
-
-test('a registry that cannot answer is unavailable (503), not full (403) and not a client limit (429), and stores nothing', async () => {
-  await loadWorker();
-  const w = makeWorld();
-  try {
-    const reg = w.env.ROOMS.get('__registry__'); const real = reg.fetch.bind(reg);
-    reg.fetch = async req => req.url.includes('/registry/reserve') ? new Response('no', { status: 500 }) : real(req);
-    const res = await putTo(w, ROOM_A, 'drawing', [1]);
-    assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, 'relay busy, try later');
-    assert.equal(roomIndex(w, ROOM_A), undefined);
-  } finally { w.restore(); }
-});
-
 test('an uncaught error is still answered with the CORS and no-store headers, as 500', async () => {
   await loadWorker();
   const res = await worker.default.fetch(new Request(`https://relay.test/r/${ROOM_A}/drawing`), { ROOMS: { idFromName: n => n, get: () => { throw new Error('boom'); } } });
@@ -283,89 +277,139 @@ test('a room whose slot cannot be given back keeps retrying, and the stuck note 
   } finally { w.restore(); }
 });
 
-// Audit R8 (PR 55 head 0eee106): an unauthenticated flood of first PUTs to random room names must not keep the 20 slots full for others.
-const putFrom = (w, room, ip, name = 'drawing') => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=0`, { method: 'PUT', headers: { 'cf-connecting-ip': ip }, body: new Uint8Array([1]) }));
+// Audit R10 (PR 55 head b96f948): admission by owner-issued tickets. The relay stores no IP address.
 const roomN = i => String(i).padStart(32, '0');
+const putRaw = (w, room, headers, name = 'drawing', body = [1]) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=0`, { method: 'PUT', headers, body: new Uint8Array(body) }));
 
-test('R8: one client may start at most 3 new rooms a day; the 4th is refused with 429 and stores nothing; updates to its rooms are not counted', async () => {
-  await loadWorker();
+test('R10: a new room needs a valid ticket: none, a forged one and a mistyped one are refused (401) and store nothing', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
-    const ip = '203.0.113.7';
-    for (let i = 0; i < 3; i++) assert.equal((await putFrom(w, roomN(100 + i), ip)).status, 200, `new room ${i} allowed`);
-    const refused = await putFrom(w, roomN(103), ip);
-    assert.equal(refused.status, 429);
-    assert.equal((await refused.json()).error, 'too many new rooms, try later');
-    assert.equal(roomIndex(w, roomN(103)), undefined, 'the refused room stores nothing');
-    for (let k = 0; k < 10; k++) assert.equal((await putFrom(w, roomN(100), ip, 'p-photo' + k)).status, 200, 'updates to a room it has are not counted');
-    assert.equal((await putFrom(w, roomN(200), '198.51.100.9')).status, 200, 'another client is not affected');
+    assert.equal((await putRaw(w, roomN(1), {})).status, 401, 'no ticket');
+    const forged = (await t.makeTicket(TICKET_KEY, 2)).slice(0, 19) + 'Z';
+    assert.equal((await putRaw(w, roomN(1), { 'x-ticket': forged })).status, 401, 'forged check character');
+    const other = await t.makeTicket('someone-else', 2);
+    assert.equal((await putRaw(w, roomN(1), { 'x-ticket': other })).status, 401, 'made with another key');
+    assert.equal(roomIndex(w, roomN(1)), undefined, 'nothing stored for any refused room');
+    assert.deepEqual(registryRooms(w), []);
   } finally { w.restore(); }
 });
 
-test('R8: one client may start at most 5 new rooms in 7 days, even spread over days', async () => {
-  await loadWorker();
+test('R10: a valid ticket admits one room, is bound to it, and cannot be used for a second room (409)', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
-    const ip = '203.0.113.8';
-    for (let i = 0; i < 3; i++) assert.equal((await putFrom(w, roomN(300 + i), ip)).status, 200);
-    w.now += 2 * DAY;                                                    // a new day: the daily count is clear, the weekly one is not
-    assert.equal((await putFrom(w, roomN(303), ip)).status, 200);
-    assert.equal((await putFrom(w, roomN(304), ip)).status, 200);
-    w.now += 2 * DAY;
-    assert.equal((await putFrom(w, roomN(305), ip)).status, 429, 'the 6th new room in a week is refused');
-    w.now += 4 * DAY;                                                    // the first rooms are now older than a week
-    assert.equal((await putFrom(w, roomN(306), ip)).status, 200, 'the window has moved on');
+    const code = await t.makeTicket(TICKET_KEY, 5);
+    assert.equal((await putRaw(w, roomN(1), { 'x-ticket': t.prettyTicket(code).toLowerCase() })).status, 200, 'accepted, dashes and case ignored');
+    assert.deepEqual(registryRooms(w), [roomN(1)], 'the ticket is bound to the room');
+    const second = await putRaw(w, roomN(2), { 'x-ticket': code });
+    assert.equal(second.status, 409);
+    assert.equal((await second.json()).error, 'this ticket is already used by another room');
+    assert.equal(roomIndex(w, roomN(2)), undefined, 'the second room stores nothing');
   } finally { w.restore(); }
 });
 
-test('R8: the registry stores a salted hash of the client, never the address itself', async () => {
-  await loadWorker();
+test('R10: the same ticket may re-create the same room (a retry), and a room with one ticket cannot take another', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
-    await putFrom(w, roomN(400), '203.0.113.99');
-    const stored = JSON.stringify([...w.stores.get('__registry__').data.entries()]);
-    assert.ok(!stored.includes('203.0.113.99'), 'no raw address in the registry storage');
-    assert.ok(Object.keys(w.stores.get('__registry__').data.get('clients')).every(k => /^[a-f0-9]{32}$/.test(k)), 'client keys are hashes');
+    const code = await t.makeTicket(TICKET_KEY, 6), other = await t.makeTicket(TICKET_KEY, 7);
+    assert.equal((await putRaw(w, roomN(3), { 'x-ticket': code })).status, 200);
+    w.stores.get(roomN(3)).data.clear();                                // the room's data is gone, but its ticket is still bound (a retry case)
+    assert.equal((await putRaw(w, roomN(3), { 'x-ticket': code })).status, 200, 'the same room, the same ticket: accepted again');
+    const clash = await putRaw(w, roomN(3), { 'x-ticket': other });
+    assert.equal(clash.status, 409, 'the room already holds ticket 6, so ticket 7 is refused for it');
   } finally { w.restore(); }
 });
 
-test('R8: without the salt secret no new room is admitted (503), so no client can be counted wrongly', async () => {
-  await loadWorker();
+test('R10: updates to a room that exists need no ticket; XFF and any address header are ignored', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
-    delete w.env.IP_SALT;
-    const res = await putFrom(w, roomN(500), '203.0.113.1');
-    assert.equal(res.status, 503);
-    assert.equal(roomIndex(w, roomN(500)), undefined);
+    assert.equal((await putRaw(w, roomN(4), { 'x-ticket': await t.makeTicket(TICKET_KEY, 8) })).status, 200);
+    for (let k = 0; k < 6; k++) assert.equal((await putRaw(w, roomN(4), { 'x-forwarded-for': '198.51.100.' + k, 'cf-connecting-ip': '198.51.100.' + k }, 'p-photo' + k)).status, 200, 'no ticket needed for an update');
+    assert.equal(JSON.stringify([...w.stores.get('__registry__').data.entries()]).includes('198.51.100'), false, 'no address is stored');
   } finally { w.restore(); }
 });
 
-test('R8: a registry that does not answer in time is treated as unavailable (503), not waited for forever', async () => {
-  await loadWorker();
+test('R10: once the room is erased its ticket is free, and it admits another room', async () => {
+  await loadWorker(); const t = await loadTickets();
+  const w = makeWorld();
+  try {
+    const code = await t.makeTicket(TICKET_KEY, 9);
+    assert.equal((await putRaw(w, roomN(5), { 'x-ticket': code })).status, 200);
+    assert.equal((await putRaw(w, roomN(6), { 'x-ticket': code })).status, 409, 'not yet: the room still holds it');
+    w.now += 9 * DAY; await w.runDueAlarms();
+    assert.deepEqual(registryRooms(w), [], 'the binding is freed with the erase');
+    assert.equal((await putRaw(w, roomN(6), { 'x-ticket': code })).status, 200, 'the ticket admits the next room');
+  } finally { w.restore(); }
+});
+
+test('R10: DELETE is compare-and-swap on the revision: a stale delete is refused (409) and a delete moves the revision on', async () => {
+  await loadWorker(); const t = await loadTickets();
+  const w = makeWorld();
+  try {
+    const room = roomN(10);
+    assert.equal((await putRaw(w, room, { 'x-ticket': await t.makeTicket(TICKET_KEY, 11) }, 'drawing', [1])).status, 200);
+    const rev0 = roomIndex(w, room).rev;
+    assert.equal((await putRaw(w, room, {}, 'p-photo1', [2])).status, 200);
+    const noBase = await w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/p-photo1`, { method: 'DELETE' }));
+    assert.equal(noBase.status, 400, 'a delete without a base is refused');
+    const stale = await w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/p-photo1?base=${rev0 - 1}`, { method: 'DELETE' }));
+    assert.equal(stale.status, 409);
+    const ok = await w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/p-photo1?base=${roomIndex(w, room).rev}`, { method: 'DELETE' }));
+    assert.equal(ok.status, 200);
+    assert.ok(roomIndex(w, room).rev > rev0, 'the revision moved on');
+  } finally { w.restore(); }
+});
+
+test('R10: a 130-item room still erases in chunks, and its ticket is freed', async () => {
+  await loadWorker(); const t = await loadTickets();
+  const w = makeWorld();
+  try {
+    const room = roomN(12);
+    for (let i = 0; i < 130; i++) assert.equal((await putRaw(w, room, i === 0 ? { 'x-ticket': await t.makeTicket(TICKET_KEY, 13) } : {}, `p-photo${String(i).padStart(3, '0')}`, [i])).status, 200);
+    w.deleteSizes.length = 0; w.now += 9 * DAY; await w.runDueAlarms();
+    assert.ok(w.deleteSizes.every(n => n <= 100));
+    assert.deepEqual(keysOf(w, room), []);
+    assert.deepEqual(registryRooms(w), []);
+  } finally { w.restore(); }
+});
+
+test('R10: the cap is the number of tickets: all 20 tickets admit 20 rooms and nothing more is possible without a ticket', async () => {
+  await loadWorker(); const t = await loadTickets();
+  const w = makeWorld();
+  try {
+    for (let n = 1; n <= 20; n++) assert.equal((await putRaw(w, roomN(100 + n), { 'x-ticket': await t.makeTicket(TICKET_KEY, n) })).status, 200, `ticket ${n}`);
+    assert.equal(registryRooms(w).length, 20);
+    assert.equal((await putRaw(w, roomN(200), { 'x-ticket': await t.makeTicket(TICKET_KEY, 20) })).status, 409, 'a 21st room cannot use any ticket');
+  } finally { w.restore(); }
+});
+
+test('R10: a registry that does not answer (timeout or busy) stores nothing and says unavailable (503)', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
     w.env.CALL_MS = 20;
-    const reg = w.env.ROOMS.get('__registry__');
-    reg.fetch = () => new Promise(() => {});                              // never answers
-    const res = await putFrom(w, roomN(600), '203.0.113.2');
+    w.env.ROOMS.get('__registry__').fetch = () => new Promise(() => {});
+    const res = await putRaw(w, roomN(300), { 'x-ticket': await t.makeTicket(TICKET_KEY, 14) });
     assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, 'relay busy, try later');
-    assert.equal(roomIndex(w, roomN(600)), undefined);
+    assert.equal(roomIndex(w, roomN(300)), undefined);
   } finally { w.restore(); }
 });
 
-test('R8 (mutation m1): when the relay is full, a stale slot is freed on admission (the reserve path reconciles)', async () => {
-  await loadWorker();
+test('R10: without the ticket key no new room is admitted (503)', async () => {
+  await loadWorker(); const t = await loadTickets();
   const w = makeWorld();
   try {
-    const rooms = Array.from({ length: 20 }, (_, i) => roomN(700 + i));
-    for (let i = 0; i < 20; i++) assert.equal((await putFrom(w, rooms[i], `198.51.100.${i + 10}`)).status, 200);
-    // one counted room loses its data without the registry hearing about it: it holds nothing and its reservation is old
-    const reg = w.stores.get('__registry__');
-    const stale = rooms[0];
-    w.stores.get(stale).data.clear();                                  // no index and no keys: it holds nothing
-    reg.data.get('rooms')[stale] = T0 - 2 * GRACE_MS;
-    assert.equal((await putFrom(w, roomN(799), '198.51.100.99')).status, 200, 'the stale slot is reclaimed when a new room asks');
+    delete w.env.TICKET_KEY;
+    assert.equal((await putRaw(w, roomN(400), { 'x-ticket': await t.makeTicket(TICKET_KEY, 15) })).status, 503);
+    assert.equal(roomIndex(w, roomN(400)), undefined);
   } finally { w.restore(); }
 });
-const GRACE_MS = 15 * 60 * 1000;
+
+test('R10: every answer carries nosniff, no-store and CORS', async () => {
+  await loadWorker(); const t = await loadTickets();
+  const res = await worker.default.fetch(new Request(`https://relay.test/r/${roomN(500)}/drawing`), { ROOMS: { idFromName: n => n, get: () => ({ fetch: async () => new Response('x', { status: 404, headers: { 'x-content-type-options': 'nosniff' } }) }) }, TICKET_KEY });
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+});

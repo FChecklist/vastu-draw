@@ -1,15 +1,21 @@
 /* Relay between a user's own phone and laptop. It stores only data already encrypted on the device,
    under a room name derived from the pairing code. A room is erased 7 days after its last save or delete.
-   Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026; per-client admission limit and call timeouts, audit R8). Not deployed: the owner holds the deploy; sync is off in this build.
+   Version 2.1.0 (17 Dec 2026, audit R10): a room is admitted only with an owner-issued TICKET (sync-relay/tickets.js); the relay
+   stores no IP address. Not deployed: the owner holds the deploy; sync is off in this build.
 
-   The model (no incremental counter):
-   - A room is counted for the 20-room cap while it has an INDEX record, or while it is a fresh reservation (younger than GRACE).
+   The model:
+   - Admission: the first save of a room carries a ticket (header X-Ticket). The relay checks its HMAC and binds that ticket
+     number to the room id. One ticket admits one room. The binding is freed when the room is erased (7 days after its last
+     save or delete). There are 20 tickets, so the 20-room cap holds by construction; nothing is counted.
    - The index is the single truth for a room: it names the saved items and their generation, and it holds the erase deadline.
      A save writes new parts under a new generation first and commits with ONE put of the index (the commit point).
    - Anything not named by the index is an orphan and is removed by the room's own timer (or by the registry's reconcile).
-   - Erase removes the index first, then deletes the keys in chunks of at most 100 per call. It is resumable: any run finishes it.
+   - Erase removes the index first, then deletes the keys in chunks of at most 100 per call. It is resumable.
    - Every timer run catches its errors, records them, and always re-arms itself with backoff. It never relies on platform retries.
-   - The registry (one object) keeps the list of counted rooms with the time each was last reserved, and reconciles it from the rooms. */
+   - The registry (one object) keeps the ticket bindings and reconciles them with the rooms they name.
+   - DELETE is compare-and-swap on the room revision (?base=rev) and bumps the revision. Every answer says no-store and nosniff. */
+import { checkTicket } from "./tickets.js";
+
 const PART = 1_000_000;            // one stored part is at most 1 MB
 const MAX_BLOB = 6_000_000;        // one saved item is at most 6 MB
 const MAX_ROOM = 50_000_000;       // a room holds at most 50 MB in total
@@ -19,14 +25,11 @@ const MAX_SOCKETS = 8;             // a room accepts at most 8 live connections
 const MAX_QUEUE = 8;               // a room holds at most 8 requests waiting their turn; more get 429
 const BODY_MS = 15000;             // a save body must finish arriving within 15 seconds; a stalled upload is cut off (408)
 const KEEP = 7 * 24 * 3600 * 1000; // a room is erased 7 days after its last save or delete
-const ROOM_CAP = 20;               // owner decision (Dec 2026): the relay holds at most 20 rooms in total, across all users
 const GRACE = 15 * 60 * 1000;      // a reservation younger than this is never freed by the reconcile (a first save may still be running)
 const RECONCILE = 10 * 60 * 1000;  // the registry re-checks its rooms this often
 const CHUNK = 100;                 // at most this many keys are deleted in one storage call (the platform limit is 128)
 const DAY = 24 * 3600 * 1000;
-const WEEK = 7 * DAY;
-const PER_DAY = 3;                 // audit R8: a client (salted hash of its IP) may start at most this many NEW rooms in 24 hours...
-const PER_WEEK = 5;                // ...and this many in 7 days. Updates to rooms it already has are not counted.
+const TICKETS = 20;                // one ticket per room: the 20-room cap is the number of tickets
 const CALL_MS = 5000;              // a call to the registry that takes longer than this is treated as unavailable (503)
 const STUCK_AFTER = 24;            // after this many failed timer runs a "stuck" note is stored (the timer keeps trying)
 const REGISTRY = "__registry__";   // the one object that counts the rooms; its name can never match a room path (rooms are 32 hex characters)
@@ -35,7 +38,7 @@ const backoff = n => Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(n, 6));
 // the key of one stored part (generations keep an old copy untouched until the index points at the new one)
 const partKey = (name, gen, i) => `${name}@${gen}#${i}`;
 // Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
+const CORS = { "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "content-type": "application/json" } });
 
 // The device tag (query value c) is cut to MAX_FROM characters before it is stored or sent to other devices.
@@ -87,12 +90,6 @@ function withTimeout(promise, ms) {
   let timer;
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("registry timeout")), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
-}
-// Forgets the per-client records older than a week, and clients with none left.
-function pruneClients(clients, now) {
-  const out = {};
-  for (const [k, times] of Object.entries(clients)) { const keep = times.filter(t => now - t < WEEK); if (keep.length) out[k] = keep; }
-  return out;
 }
 // Keys are deleted in chunks, so no single storage call exceeds the platform limit.
 async function deleteChunked(storage, keys) {
@@ -158,35 +155,29 @@ export class Room {
   // A failed save leaves only orphans: a timer finishes their cleanup, whatever happens to the registry in the meantime.
   async armCleanup() { try { await this.ctx.storage.setAlarm(Date.now() + backoff(1)); } catch { /* the registry's reconcile still finds the orphans */ } }
 
-  // The registry: the list of counted rooms, with the time each was last reserved. Only the Worker calls it.
+  // The registry: which room each ticket is bound to (ticket number -> room id, and when it was last bound). Only the Worker calls it.
+  // Nothing is counted: a room is admitted only with a ticket, and there are 20 tickets.
   async registry(request, url) {
     const op = url.pathname.split("/")[2];
     const room = url.searchParams.get("room") || "";
     if (request.method !== "POST") return json({ error: "not allowed" }, 405);
     if (op === "reconcile") { await this.reconcile(); return json({ ok: true }); }
     if (!/^[a-f0-9]{32}$/.test(room)) return json({ error: "not found" }, 404);
-    const map = (await this.ctx.storage.get("rooms")) || {};
-    if (op === "reserve") {
-      if (map[room] !== undefined) { map[room] = Date.now(); await this.ctx.storage.put("rooms", map); return json({ ok: true }); }   // counted: refresh the time, nothing new
-      const client = url.searchParams.get("client") || "";
-      if (!/^[a-f0-9]{32}$/.test(client)) return json({ error: "not found" }, 404);
-      const now = Date.now();
-      const clients = pruneClients((await this.ctx.storage.get("clients")) || {}, now);
-      const mine = clients[client] || [];
-      // audit R8: one client's new rooms are limited, so a flood of random room names cannot keep the 20 slots full
-      if (mine.length >= PER_WEEK || mine.filter(t => now - t < DAY).length >= PER_DAY) return json({ ok: false, error: "too many new rooms, try later" }, 429);
-      if (Object.keys(map).length >= ROOM_CAP) {
-        await this.reconcile();                                          // a slot held by a room with nothing in it is freed first
-        if (Object.keys((await this.ctx.storage.get("rooms")) || {}).length >= ROOM_CAP) return json({ ok: false, error: "room limit" }, 403);
-      }
-      const now2 = Date.now(), map2 = (await this.ctx.storage.get("rooms")) || {};
-      map2[room] = now2; clients[client] = [...mine, now2];
-      await this.ctx.storage.put("rooms", map2); await this.ctx.storage.put("clients", clients);
+    const tickets = (await this.ctx.storage.get("tickets")) || {};
+    if (op === "bind") {
+      const n = Number(url.searchParams.get("ticket"));
+      if (!Number.isInteger(n) || n < 1 || n > TICKETS) return json({ error: "not found" }, 404);
+      const held = Object.entries(tickets).find(([, b]) => b.room === room);
+      if (held && Number(held[0]) !== n) return json({ ok: false, error: "this room already has a ticket" }, 409);
+      if (tickets[n] && tickets[n].room !== room) return json({ ok: false, error: "ticket already used by another room" }, 409);
+      tickets[n] = { room, at: Date.now() };                             // the same room may bind the same ticket again (a retry after a failure)
+      await this.ctx.storage.put("tickets", tickets);
       await this.armReconcile();
       return json({ ok: true });
     }
-    if (op === "release") {                                             // a room whose data is gone gives its slot back
-      delete map[room]; await this.ctx.storage.put("rooms", map);
+    if (op === "release") {                                             // a room that holds nothing gives its ticket back
+      for (const k of Object.keys(tickets)) if (tickets[k].room === room) delete tickets[k];
+      await this.ctx.storage.put("tickets", tickets);
       return json({ ok: true });
     }
     return json({ error: "not found" }, 404);
@@ -195,25 +186,25 @@ export class Room {
   // Asks a room for its status (not queued: a room in the middle of a save answers at once, and a counted room is never freed then).
   async roomStatus(room) {
     try {
-      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch(new Request("https://room.internal/internal/status"));
+      const res = await withTimeout(this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch(new Request("https://room.internal/internal/status")), this.callMs());
       if (!res.ok) return null;
       return await res.json();
     } catch { return null; }
   }
-  // Frees the slots of rooms that hold nothing: a room with no index and no keys, reserved longer ago than GRACE.
-  // A room with keys but no index is cleaned first. Errors are kept for the next run; nothing here throws.
+  // Frees the tickets of rooms that hold nothing: a room with no index and no keys, bound longer ago than GRACE.
+  // A room with keys but no index is left to its own timer. Errors are kept for the next run; nothing here throws.
   async reconcile() {
-    const map = (await this.ctx.storage.get("rooms")) || {};
+    const tickets = (await this.ctx.storage.get("tickets")) || {};
     let changed = false;
-    for (const [room, at] of Object.entries(map)) {
-      const st = await this.roomStatus(room);                       // every room is asked: a leftover arms that room's own timer
+    for (const [n, b] of Object.entries(tickets)) {
+      const st = await this.roomStatus(b.room);
       if (!st) continue;
       if (st.index) continue;                                       // counted: it has data (or a deadline)
-      if (Date.now() - at < GRACE) continue;                        // a fresh reservation: its first save may still be running
-      if (st.keys > 0) continue;                                    // leftovers: the room's own timer clears them, then frees the slot
-      delete map[room]; changed = true;
+      if (Date.now() - b.at < GRACE) continue;                      // a fresh binding: its first save may still be running
+      if (st.keys > 0) continue;                                    // leftovers: the room's own timer clears them, then the ticket is freed
+      delete tickets[n]; changed = true;
     }
-    if (changed) await this.ctx.storage.put("rooms", map);
+    if (changed) await this.ctx.storage.put("tickets", tickets);
   }
 
   async fetch(request) {
@@ -249,12 +240,16 @@ export class Room {
       return new Response(new Blob(parts), { headers: { ...CORS, "content-type": "application/octet-stream" } });
     }
     if (request.method === "DELETE") {
-      if (!entry) return json({ ok: true });                 // deleting what is not there changes nothing and does not restart the 7 days
-      delete index.names[name]; index.deadline = Date.now() + KEEP;
+      // audit R10: compare-and-swap on the revision. A delete made from an old copy is refused, and a delete moves the revision on.
+      const base = url.searchParams.get("base");
+      if (base === null) return json({ error: "base required" }, 400);
+      if (+base !== index.rev) return json({ rev: index.rev }, 409);
+      if (!entry) return json({ ok: true, rev: index.rev });  // deleting what is not there changes nothing and does not restart the 7 days
+      delete index.names[name]; index.deadline = Date.now() + KEEP; index.rev++;
       await this.commitIndex(index);                         // the commit: the item is gone and the 7 days start again
       try { await this.sweepOrphans(index); } catch { await this.armCleanup(); }   // the old parts are orphans now; a timer finishes them
       this.tell(from);
-      return json({ ok: true });
+      return json({ ok: true, rev: index.rev });
     }
     // PUT: refuse a too-big body from its declared length before reading any of it
     if ((+request.headers.get("content-length") || 0) > MAX_BLOB) return json({ error: "too large" }, 413);
@@ -264,17 +259,18 @@ export class Room {
     const used = Object.entries(index.names).reduce((s, [n, e]) => s + (n === name ? 0 : e.size), 0);
     if (!body.length || body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
     if (name === "drawing" && +url.searchParams.get("base") !== index.rev) return json({ rev: index.rev }, 409);
-    /* a room without an index is not counted: it takes a slot first (the registry answers full, busy or ok) */
+    /* a room without an index is new: its first save must carry a ticket, and the ticket is bound to this room (audit R10) */
     const counted = !!(await this.ctx.storage.get("index"));
-    let reserved = false;
+    let bound = false;
     if (!counted) {
-      const client = await this.clientKey(request);
-      if (!client) return json({ error: "relay not configured" }, 503);   // no salt: no client can be counted, so no room is admitted
-      const got = await this.reserve(url.pathname.split("/")[2], client);
-      if (got === "full") return json({ error: "room limit" }, 403);
-      if (got === "client") return json({ error: "too many new rooms, try later" }, 429);
-      if (got === "unavailable") return json({ error: "relay busy, try later" }, 503);   // the registry did not answer in time or is overloaded
-      reserved = true;
+      const key = this.env && this.env.TICKET_KEY;
+      if (!key) return json({ error: "relay not configured" }, 503);     // no key: no ticket can be checked, so no room is admitted
+      const n = await checkTicket(key, request.headers.get("x-ticket") || "");
+      if (!n) return json({ error: "ask the owner for a sync ticket" }, 401);
+      const got = await this.bind(url.pathname.split("/")[2], n);
+      if (got === "used") return json({ error: "this ticket is already used by another room" }, 409);
+      if (got === "unavailable") return json({ error: "relay busy, try later" }, 503);
+      bound = true;
     }
     const gen = (index.gen || 0) + 1, parts = Math.ceil(body.length / PART), wrote = [];
     const old = index.names[name];
@@ -291,36 +287,24 @@ export class Room {
     } catch (e) {
       /* the new parts are orphans now: they are removed here if possible, and the timer finishes the job if not */
       try { await deleteChunked(this.ctx.storage, wrote); } catch { await this.armCleanup(); }
-      if (reserved) await this.release();
+      if (bound) await this.release();
       throw e;
     }
     try { if (old) await this.sweepOrphans(index); } catch { await this.armCleanup(); }   // the old generation goes; a timer finishes it if this fails
     this.tell(from);
     return json({ rev: index.rev });
   }
-  // "ok", "full" (20 rooms), "client" (this client's limit), or "unavailable" (no answer in time, or not this kind of answer)
-  async reserve(room, client) {
+  // Binds ticket n to the room: "ok", "used" (another room holds it, or this room holds another ticket), or "unavailable".
+  async bind(room, n) {
     try {
       const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
-      const res = await withTimeout(reg.fetch(new Request(`https://registry.internal/registry/reserve?room=${room}&client=${client}`, { method: "POST" })), this.callMs());
+      const res = await withTimeout(reg.fetch(new Request(`https://registry.internal/registry/bind?room=${room}&ticket=${n}`, { method: "POST" })), this.callMs());
       if (res.ok) return "ok";
-      if (res.status === 403) return "full";
-      if (res.status === 429) {
-        const body = await res.json().catch(() => ({}));
-        return body.error === "too many new rooms, try later" ? "client" : "unavailable";   // a busy queue is not a client limit
-      }
+      if (res.status === 409) return "used";
       return "unavailable";
     } catch { return "unavailable"; }
   }
   callMs() { return (this.env && Number(this.env.CALL_MS)) || CALL_MS; }
-  // The client's key: a salted hash of its IP, so no raw address is ever stored. The salt is a Worker secret (IP_SALT), never in the repo.
-  async clientKey(request) {
-    const salt = this.env && this.env.IP_SALT;
-    if (!salt) return null;
-    const ip = request.headers.get("cf-connecting-ip") || "no-address";
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}|${ip}`));
-    return [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
-  }
   // The room's own name (the platform gives each room object its name; a room never has to store it).
   roomName() { return this.ctx.id && this.ctx.id.name; }
   async release() {

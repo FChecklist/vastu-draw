@@ -52,7 +52,7 @@ function fakeCtx() {
 function makeEnv(worker) {
   const rooms = new Map();
   const env = {
-    IP_SALT: 'test-salt',
+    TICKET_KEY,
     ROOMS: {
       idFromName: name => name,
       get: id => {
@@ -67,9 +67,16 @@ function makeEnv(worker) {
 
 // Send one request to the drawing of the test room through the Worker's fetch().
 async function send(worker, env, method, query = '', body) {
-  const request = new Request(`https://relay.test/r/${ROOM}/drawing${query}`, { method, body });
+  const request = new Request(`https://relay.test/r/${ROOM}/drawing${query}`, { method, body, headers: method === 'PUT' ? await ticketHeader(ROOM) : {} });
   return worker.default.fetch(request, env);
 }
+
+let tk;
+async function loadTickets() { if (!tk) tk = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
+const TICKET_KEY = 'test-ticket-key';
+// one ticket per test room: the room id's last two hex digits give the ticket number (1 to 20)
+const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
+async function ticketHeader(room) { const t = await loadTickets(); return { 'x-ticket': await t.makeTicket(TICKET_KEY, ticketNo(room)) }; }
 
 test('a room is erased 7 days after its last save, and reading it does not move that time', async () => {
   const worker = await loadWorker();
