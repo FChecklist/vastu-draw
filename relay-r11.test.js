@@ -9,7 +9,7 @@ const { pathToFileURL } = require('node:url');
 
 const T = p => path.join(__dirname, p);
 const url = p => pathToFileURL(p).href;
-const KEY = 'test-ticket-key';
+const KEY = 'test-ticket-key-0123456789abcdef';
 const MIN = 60 * 1000, DAY = 24 * 3600 * 1000;
 const hex = n => n.toString(16).padStart(32, '0');
 const A = hex(0xa1), B = hex(0xb2), C = hex(0xc3), D = hex(0xd4), E = hex(0xe5);

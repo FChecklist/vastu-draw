@@ -15,7 +15,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const T = (p) => path.join(__dirname, p);
-const TICKET_KEY = 'test-ticket-key';
+const TICKET_KEY = 'test-ticket-key-0123456789abcdef';
 const MIN = 60 * 1000, DAY = 24 * 3600 * 1000;
 const hex = n => n.toString(16).padStart(32, '0');
 const R1 = hex(0x101), R2 = hex(0x102), R3 = hex(0x103), R4 = hex(0x104), R5 = hex(0x105), R6 = hex(0x106);

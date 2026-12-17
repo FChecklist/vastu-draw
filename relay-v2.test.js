@@ -15,7 +15,7 @@ const ROOM_A = 'a'.repeat(32), ROOM_B = 'b'.repeat(32);
 const ROOM_LIMIT = 20;
 let tk;
 async function loadTickets() { if (!tk) tk = await import(pathToFileURL(path.join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
-const TICKET_KEY = 'test-ticket-key';
+const TICKET_KEY = 'test-ticket-key-0123456789abcdef';
 // The ticket number a test room uses: one ticket per room, from the room id's last two hex digits (1 to 20).
 const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
 async function ticketHeader(room, n = ticketNo(room)) { const t = await loadTickets(); return await t.makeTicket(TICKET_KEY, n); }
@@ -175,10 +175,10 @@ test('the 20-room cap holds at every step: with 20 tickets in use, a 21st room h
 });
 test('an uncaught error is still answered with the CORS and no-store headers, as 500', async () => {
   await loadWorker();
-  const res = await worker.default.fetch(new Request(`https://relay.test/r/${ROOM_A}/drawing`), { ROOMS: { idFromName: n => n, get: () => { throw new Error('boom'); } } });
+  const res = await worker.default.fetch(new Request(`https://relay.test/r/${ROOM_A}/drawing`, { headers: { origin: 'https://vastu-draw.pages.dev' } }), { ROOMS: { idFromName: n => n, get: () => { throw new Error('boom'); } } });
   assert.equal(res.status, 500);
   assert.equal(res.headers.get('cache-control'), 'no-store');
-  assert.equal(res.headers.get('access-control-allow-origin'), '*');
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://vastu-draw.pages.dev', 'the app origin is allowed (R12 F-2: no more wildcard)');
 });
 
 test('a room whose slot cannot be given back keeps retrying, and the stuck note can be read', async () => {
@@ -209,7 +209,7 @@ test('R10: a new room needs a valid ticket: none, a forged one and a mistyped on
     assert.equal((await putRaw(w, roomN(1), {})).status, 401, 'no ticket');
     const forged = (await t.makeTicket(TICKET_KEY, 2)).slice(0, 19) + 'Z';
     assert.equal((await putRaw(w, roomN(1), { 'x-ticket': forged })).status, 401, 'forged check character');
-    const other = await t.makeTicket('someone-else', 2);
+    const other = await t.makeTicket('someone-else-key-0123456789abcdef', 2);
     assert.equal((await putRaw(w, roomN(1), { 'x-ticket': other })).status, 401, 'made with another key');
     assert.equal(roomIndex(w, roomN(1)), undefined, 'nothing stored for any refused room');
     assert.deepEqual(registryRooms(w), []);
@@ -329,8 +329,9 @@ test('R10: without the ticket key no new room is admitted (503)', async () => {
   } finally { w.restore(); }
 });
 
-test('R10: every answer carries nosniff, no-store and CORS', async () => {
-  await loadWorker(); const t = await loadTickets();
+test('R10: every answer carries nosniff and no-store (CORS rules: relay-r12.test.js)', async () => {
+  await loadWorker();
   const res = await worker.default.fetch(new Request(`https://relay.test/r/${roomN(500)}/drawing`), { ROOMS: { idFromName: n => n, get: () => ({ fetch: async () => new Response('x', { status: 404, headers: { 'x-content-type-options': 'nosniff' } }) }) }, TICKET_KEY });
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('cache-control'), 'no-store');
 });

@@ -20,7 +20,7 @@
    - Before the commit, a new room re-checks that its ticket is still bound to THIS room (a late commit is refused).
    - Every call into the registry and every status call into a room has a 5 second timeout. A silent room is skipped.
    - DELETE is compare-and-swap on the room revision (?base=rev) and bumps the revision. Every answer says no-store and nosniff. */
-import { checkTicket } from "./tickets.js";
+import { checkTicket, keyOk } from "./tickets.js";
 
 const PART = 1_000_000;            // one stored part is at most 1 MB
 const MAX_BLOB = 6_000_000;        // one saved item is at most 6 MB
@@ -37,15 +37,24 @@ const TICKETS = 20;                // one ticket per room: the 20-room cap is th
 const CALL_MS = 5000;              // a call to the registry or to a room that takes longer than this is treated as "no answer"
 const STUCK_AFTER = 24;            // after this many failed timer runs a "stuck" note is stored (the timer keeps trying)
 const REGISTRY = "__registry__";   // the one object that holds the ticket bindings; its name can never match a room path (rooms are 32 hex characters)
+const APP_ORIGIN = "https://vastu-draw.pages.dev";   // the only origin the app runs on: the only origin that may read an answer (audit R12 F-2)
 // how long to wait before the next try after n failures: 1 minute, doubling, at most one hour
 const backoff = n => Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(n, 6));
 // the key of one stored part (generations keep an old copy untouched until the index points at the new one)
 const partKey = (name, gen, i) => `${name}@${gen}#${i}`;
 // one id per save: the commit names it, so a later read-back can tell whether this save's commit happened
 const newTxn = () => crypto.randomUUID();
-// Every answer says "do not store": a relay answer must never sit in a browser or proxy cache.
-const CORS = { "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "content-type": "application/json" } });
+// Every answer says "do not store" and nosniff. CORS headers are added by the Worker entry (withCors), never here.
+const SECURE = { "x-content-type-options": "nosniff", "cache-control": "no-store" };
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...SECURE, "content-type": "application/json" } });
+// Compares two texts in constant time (the admin key).
+function sameText(a, b) {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
 
 // The device tag (query value c) is cut to MAX_FROM characters before it is stored or sent to other devices.
 export function tagOf(url) { return (url.searchParams.get("c") || "").slice(0, MAX_FROM); }
@@ -78,18 +87,47 @@ export async function readCapped(request, cap, ms = BODY_MS) {
 
 export default {
   async fetch(request, env) {
+    const origin = request.headers.get("origin") || "";
     try {
-      if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-      const m = new URL(request.url).pathname.match(/^\/r\/([a-f0-9]{32})(?:\/(live|drawing|p-[a-z0-9-]{5,40}))?$/);
-      if (!m) return json({ error: "not found" }, 404);
-      if (!env.ROOMS) return json({ error: "relay not bound" }, 503);   // the Pages binding is missing: a clean answer, not a 500
-      return await env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
+      if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }), origin);   // preflight: answered here, for any path
+      const url = new URL(request.url);
+      const admin = url.pathname.match(/^\/admin\/ticket\/([1-9][0-9]?)$/);
+      if (admin) return withCors(await adminFree(request, env, Number(admin[1])), origin);
+      const m = url.pathname.match(/^\/r\/([a-f0-9]{32})(?:\/(live|drawing|p-[a-z0-9-]{5,40}))?$/);
+      if (!m) return withCors(json({ error: "not found" }, 404), origin);
+      if (!env.ROOMS) return withCors(json({ error: "relay not bound" }, 503), origin);   // the binding is missing: a clean answer, not a 500
+      return withCors(await env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request), origin);
     } catch (e) {
-      // F-7: an unexpected error is still answered with the CORS and no-store headers, and nothing is stored by this path
-      return json({ error: "internal" }, 500);
+      // an unexpected error is still answered (no-store, nosniff, CORS for the app origin only), and nothing is stored by this path
+      return withCors(json({ error: "internal" }, 500), origin);
     }
   }
 };
+// The app origin (and only it) may read an answer. Every answer says Vary: Origin, no-store and nosniff.
+// A WebSocket upgrade (status 101) is passed through unchanged: browsers do not apply CORS to it.
+function withCors(res, origin) {
+  if (res.webSocket) return res;
+  const h = new Headers(res.headers);
+  for (const k of [...h.keys()]) if (k.startsWith("access-control-")) h.delete(k);
+  h.set("vary", "Origin");
+  h.set("cache-control", "no-store");
+  h.set("x-content-type-options", "nosniff");
+  if (origin === APP_ORIGIN) {
+    h.set("access-control-allow-origin", APP_ORIGIN);
+    h.set("access-control-allow-methods", "GET, PUT, DELETE, OPTIONS");
+    h.set("access-control-allow-headers", "content-type, x-ticket");
+  }
+  return new Response(res.body, { status: res.status, headers: h });
+}
+// The owner's revoke: frees ticket n, after its room is erased. Needs the ADMIN_KEY secret in the X-Admin-Key header (audit R12 m-2).
+async function adminFree(request, env, n) {
+  if (request.method !== "POST") return json({ error: "not allowed" }, 405);
+  if (!keyOk(env.ADMIN_KEY)) return json({ error: "admin not configured" }, 503);
+  if (!sameText(request.headers.get("x-admin-key") || "", env.ADMIN_KEY)) return json({ error: "not allowed" }, 401);
+  if (!env.ROOMS) return json({ error: "relay not bound" }, 503);
+  const res = await env.ROOMS.get(env.ROOMS.idFromName(REGISTRY)).fetch(new Request(`https://registry.internal/registry/admin-free?ticket=${n}`, { method: "POST" }));
+  return new Response(res.body, { status: res.status, headers: { ...SECURE, "content-type": "application/json" } });
+}
 
 // A call that does not answer in time is treated as "no answer", never waited for forever.
 function withTimeout(promise, ms) {
@@ -168,6 +206,7 @@ export class Room {
     if (op === "reconcile") {
       try { await this.reconcile(); return json({ ok: true }); } catch { return json({ error: "reconcile failed" }, 503); }
     }
+    if (op === "admin-free") return this.adminFree(Number(url.searchParams.get("ticket")));
     if (!/^[a-f0-9]{32}$/.test(room)) return json({ error: "not found" }, 404);
     const n = Number(url.searchParams.get("ticket"));
     const tickets = (await this.ctx.storage.get("tickets")) || {};
@@ -193,6 +232,24 @@ export class Room {
       return json({ ok: true });
     }
     return json({ error: "not found" }, 404);
+  }
+  // The owner's revoke of ticket n. The room is erased FIRST; the binding is freed only once the room answers that it holds nothing.
+  async adminFree(n) {
+    if (!Number.isInteger(n) || n < 1 || n > TICKETS) return json({ error: "not found" }, 404);
+    const tickets = (await this.ctx.storage.get("tickets")) || {};
+    const b = tickets[n];
+    if (!b) return json({ ok: true, freed: false });
+    if ((await this.callRoom(b.room, "/internal/erase")) !== 200) return json({ error: "room not erased, try again" }, 503);
+    const fresh = (await this.ctx.storage.get("tickets")) || {};
+    if (fresh[n] && fresh[n].room === b.room) { delete fresh[n]; await this.ctx.storage.put("tickets", fresh); }
+    return json({ ok: true, freed: true });
+  }
+  // A call to a room, bounded by CALL_MS. Returns the HTTP status, or 0 when there was no answer.
+  async callRoom(room, path) {
+    try {
+      const res = await withTimeout(this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch(new Request(`https://room.internal${path}`, { method: "POST" })), this.callMs());
+      return res.status;
+    } catch { return 0; }
   }
   async armReconcile() { try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + RECONCILE); } catch { /* the next bind tries again */ } }
   // Every call into the registry: at most CALL_MS. Returns the HTTP status, or 0 when there was no answer.
@@ -238,6 +295,7 @@ export class Room {
     const url = new URL(request.url), name = url.pathname.split("/")[3] || "";
     if (url.pathname.startsWith("/registry/")) return this.run(() => this.registry(request, url));
     if (url.pathname === "/internal/status") return this.statusAnswer();          // not queued: see status()
+    if (url.pathname === "/internal/erase" && request.method === "POST") return this.run(() => this.eraseNow());   // the owner's revoke (adminFree)
     const from = tagOf(url);
     if (name === "live") {
       if (request.method !== "GET") return json({ error: "not allowed" }, 405);    // the live channel is opened with GET only
@@ -259,7 +317,10 @@ export class Room {
     try {
       const stored = await this.ctx.storage.get("index");
       const index = stored ? JSON.parse(JSON.stringify(stored)) : { rev: 0, names: {}, gen: 0 };   // a copy: nothing changes until the commit
-      if (request.method === "GET" && !name) return json({ rev: index.rev, photos: Object.keys(index.names).filter(n => n !== "drawing").map(n => n.slice(2)) });
+      if (request.method === "GET" && !name) {
+        if (!stored) return json({ error: "not found" }, 404);             // an unknown room is not reported as an empty one (audit R12 m-4)
+        return json({ rev: index.rev, photos: Object.keys(index.names).filter(n => n !== "drawing").map(n => n.slice(2)) });
+      }
       const entry = index.names[name];
       if (request.method === "GET") return await this.readCopy(name, entry);
       if (request.method === "DELETE") {
@@ -273,19 +334,24 @@ export class Room {
       }
       // PUT: refuse a too-big body from its declared length before reading any of it
       if ((+request.headers.get("content-length") || 0) > MAX_BLOB) return json({ error: "too large" }, 413);
+      /* a room without an index is new: its first save must carry a ticket. The ticket is checked BEFORE the body is read (audit R12 m-3);
+         the binding itself is made after the body is accepted. */
+      let n = 0;
+      if (!stored) {
+        if (!keyOk(this.env && this.env.TICKET_KEY)) return json({ error: "relay not configured" }, 503);   // no key: no ticket can be checked, so no room is admitted
+        n = await checkTicket(this.env.TICKET_KEY, request.headers.get("x-ticket") || "");
+        if (!n) return json({ error: "ask the owner for a sync ticket" }, 401);
+      }
       const body = await readCapped(request, MAX_BLOB);     // reads at most MAX_BLOB + 1 bytes, then stops
       if (body === "timeout") return json({ error: "upload too slow" }, 408);
       if (body === null) return json({ error: "too large" }, 413);
+      if (!body.length) return json({ error: "empty body" }, 400);
       const used = Object.entries(index.names).reduce((s, [n, e]) => s + (n === name ? 0 : e.size), 0);
-      if (!body.length || body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
+      if (body.length > MAX_BLOB || used + body.length > MAX_ROOM || (!entry && Object.keys(index.names).length >= MAX_NAMES)) return json({ error: "too large" }, 413);
       if (name === "drawing" && +url.searchParams.get("base") !== index.rev) return json({ rev: index.rev }, 409);
       /* a room without an index is new: its first save must carry a ticket, and the ticket is bound to this room (audit R10) */
       let ticket = 0;
       if (!stored) {
-        const key = this.env && this.env.TICKET_KEY;
-        if (!key) return json({ error: "relay not configured" }, 503);     // no key: no ticket can be checked, so no room is admitted
-        const n = await checkTicket(key, request.headers.get("x-ticket") || "");
-        if (!n) return json({ error: "ask the owner for a sync ticket" }, 401);
         const got = await this.bind(room, n);
         if (got === "used") return json({ error: "this ticket is already used by another room" }, 409);
         if (got === "unavailable") return json({ error: "relay busy, try later" }, 503);
@@ -312,7 +378,7 @@ export class Room {
       const parts = [];
       for (let i = 0; i < entry.parts; i++) parts.push(await this.ctx.storage.get(partKey(name, entry.gen, i)));
       if (parts.some(p => p === undefined)) return json({ error: "stored copy is damaged" }, 500);   // never joined as the text "undefined"
-      return new Response(new Blob(parts), { headers: { ...CORS, "content-type": "application/octet-stream" } });
+      return new Response(new Blob(parts), { headers: { ...SECURE, "content-type": "application/octet-stream" } });
     } catch { return json({ error: "relay busy, try later" }, 503); }
   }
 
@@ -360,6 +426,16 @@ export class Room {
       catch { /* the registry's reconcile frees a room that holds nothing */ }
     }
     return "failed";
+  }
+
+  // Erases the room now (the owner's revoke). Its binding is freed by the registry once this answers 200.
+  async eraseNow() {
+    try {
+      if (await this.ctx.storage.get("index")) await this.ctx.storage.delete("index");
+      await this.sweepOrphans(null);
+      if ((await roomKeys(this.ctx.storage)).length > 0) return json({ error: "not erased" }, 503);
+      return json({ ok: true });
+    } catch { return json({ error: "not erased" }, 503); }
   }
 
   alarm() {

@@ -73,7 +73,7 @@ async function send(worker, env, method, query = '', body) {
 
 let tk;
 async function loadTickets() { if (!tk) tk = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
-const TICKET_KEY = 'test-ticket-key';
+const TICKET_KEY = 'test-ticket-key-0123456789abcdef';
 // one ticket per test room: the room id's last two hex digits give the ticket number (1 to 20)
 const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
 async function ticketHeader(room) { const t = await loadTickets(); return { 'x-ticket': await t.makeTicket(TICKET_KEY, ticketNo(room)) }; }

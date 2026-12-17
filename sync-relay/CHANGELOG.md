@@ -1,10 +1,12 @@
 # Relay changelog
 
 ## 2.1.0 - 17 Dec 2026 (not deployed)
+- Audit R11 fixes: ambiguous writes are read back; a late commit re-checks its ticket; timers always re-arm; every registry and room call has a 5 s timeout; the fault harness sweeps every call.
+- Audit R12 fixes: a TICKET_KEY under 32 bytes is refused (503; the tool exits); the Pages function is removed and the Worker answers CORS for https://vastu-draw.pages.dev only (Vary: Origin, preflight); the ticket is checked before the body is read; an empty body is 400; an unknown room answers 404; the owner revoke (ADMIN_KEY) frees one ticket; the README deploy steps are exact.
 - Admission by owner-issued tickets (audit R10). The relay stores no IP address; the per-IP limits of 2.0.0 are removed. A ticket admits one room; 20 tickets are the 20-room cap.
 - DELETE is compare-and-swap on the revision (`?base=`) and bumps it.
 - `X-Content-Type-Options: nosniff` on every answer.
-- Pages function: CORS, no-store and nosniff on every answer, including errors.
+- Answers carry no-store and nosniff, including errors.
 - Version labels, the Pages wrangler note and comments aligned to 2.1.0.
 - The stuck note is kept with the room's timer bookkeeping; no route shows it yet.
 

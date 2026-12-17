@@ -5,6 +5,9 @@
    The relay stores no IP address and no ticket text: only the ticket number bound to a room id.
    This file is used by the Worker and by sync-relay/tools/make-tickets.mjs. The key never leaves the Worker secrets and the owner's machine. */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";   // 32 characters: no I, L, O or U (they are easy to misread)
+// The key is the secret. A key shorter than this could be guessed offline from one ticket (the HMAC input is public), so it is refused (audit R12 F-1).
+export const MIN_KEY_BYTES = 32;
+export function keyOk(key) { return typeof key === "string" && new TextEncoder().encode(key).length >= MIN_KEY_BYTES; }
 const TAG_CHARS = 17;
 
 function b32FromBytes(bytes, chars) {
@@ -29,7 +32,7 @@ function checkChar(body19) {
 }
 // The 20-character code (no dashes) for ticket number n. Used by the owner's script.
 export async function makeTicket(key, n) {
-  if (!key || !Number.isInteger(n) || n < 1 || n > 20) throw new Error("ticket number must be 1 to 20, and a key is needed");
+  if (!keyOk(key) || !Number.isInteger(n) || n < 1 || n > 20) throw new Error(`ticket number must be 1 to 20, and a key of at least ${MIN_KEY_BYTES} bytes is needed`);
   const head = ALPHABET[(n >> 5) & 31] + ALPHABET[n & 31];
   const body = head + (await tagFor(key, n));
   return body + checkChar(body);
@@ -39,7 +42,7 @@ export const prettyTicket = code => code.match(/.{1,4}/g).join("-");
 // Returns the ticket number (1..20) when the text is a valid ticket for this key, otherwise null.
 // Spaces, dashes and lower case are accepted. Every failure gives the same answer: a forged or mistyped ticket is not explained.
 export async function checkTicket(key, text) {
-  if (!key || typeof text !== "string") return null;
+  if (!keyOk(key) || typeof text !== "string") return null;
   const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length !== 20 || [...code].some(c => valueOf(c) < 0)) return null;
   if (code[19] !== checkChar(code.slice(0, 19))) return null;

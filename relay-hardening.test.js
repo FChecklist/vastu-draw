@@ -14,10 +14,6 @@ const MAX_BLOB = 6_000_000;        // must match worker.js
 async function loadWorker() {
   return import(pathToFileURL(path.join(__dirname, 'sync-relay', 'worker.js')).href);
 }
-async function loadPagesFunction() {
-  return import(pathToFileURL(path.join(__dirname, 'sync-relay', 'pages', 'functions', 'r', '[[path]].js')).href);
-}
-
 // Fake Durable Object storage. put() yields once, so two requests can interleave like they do in the real runtime.
 function fakeCtx() {
   const data = new Map();
@@ -63,7 +59,7 @@ async function send(worker, env, method, query = '', body, name = 'drawing') {
 
 let tk;
 async function loadTickets() { if (!tk) tk = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, 'sync-relay', 'tickets.js')).href); return tk; }
-const TICKET_KEY = 'test-ticket-key';
+const TICKET_KEY = 'test-ticket-key-0123456789abcdef';
 // one ticket per test room: the room id's last two hex digits give the ticket number (1 to 20)
 const ticketNo = room => (parseInt(String(room).slice(-2), 16) % 20) + 1;
 const roomName = i => String(i).padStart(32, '0');
@@ -118,23 +114,7 @@ test('relay answers say do not store', async () => {
   assert.equal(saved.headers.get('cache-control'), 'no-store');
 });
 
-test('the Pages function answers 503 with a clean message when the RELAY binding is missing', async () => {
-  const pages = await loadPagesFunction();
-  const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env: {} });
-  assert.equal(res.status, 503);
-  assert.equal((await res.json()).error, 'relay not bound');
-  assert.equal(res.headers.get('cache-control'), 'no-store');
-  assert.equal(res.headers.get('access-control-allow-origin'), '*');
-});
-
-test('the Pages function forwards to the RELAY binding when it is present', async () => {
-  const pages = await loadPagesFunction();
-  let seen = null;
-  const env = { RELAY: { fetch: async req => { seen = req.url; return new Response('ok', { status: 200 }); } } };
-  const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env });
-  assert.equal(res.status, 200);
-  assert.match(seen, /\/r\/b{32}$/);
-});
+// (R12 F-2: the Pages function is removed; the CORS rules are tested in relay-r12.test.js.)
 
 // Helper: a request-like object whose declared length and real body can differ (to test the precheck and the stream cap).
 function fakeRequest(method, query, declaredLength, chunks) {
@@ -159,6 +139,7 @@ test('a chunked body over 6 MB with no declared length is refused with 413 once 
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const piece = new Uint8Array(1_000_000);
   const req = fakeRequest('PUT', '?base=0', undefined, Array.from({ length: 7 }, () => piece));  // 7 MB in total
+  req.headers.set('x-ticket', (await ticketHeader(ROOM))['x-ticket']);   // a new room: the ticket is checked before the body is read (R12 m-3)
   const out = await room.fetch(req);
   assert.equal(out.status, 413, 'stopped by the byte counter');
 });
@@ -215,7 +196,7 @@ test('a PUT whose body stalls answers 408 and stores nothing', async () => {
   const worker = await loadWorker();
   const room = new worker.Room(fakeCtx(), makeEnv(worker));
   const stalled = new ReadableStream({ start() { /* never sends anything */ } });
-  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(), body: stalled };
+  const req = { url: `https://relay.test/r/${ROOM}/drawing?base=0`, method: 'PUT', headers: new Headers(await ticketHeader(ROOM)), body: stalled };
   const res = await room.fetch(req);
   assert.equal(res.status, 408);
   assert.equal(room.ctx.state.alarm, null);
