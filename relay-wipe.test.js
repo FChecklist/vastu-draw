@@ -52,6 +52,7 @@ function fakeCtx() {
 function makeEnv(worker) {
   const rooms = new Map();
   const env = {
+    IP_SALT: 'test-salt',
     ROOMS: {
       idFromName: name => name,
       get: id => {

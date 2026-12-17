@@ -1,6 +1,6 @@
 /* Relay between a user's own phone and laptop. It stores only data already encrypted on the device,
    under a room name derived from the pairing code. A room is erased 7 days after its last save or delete.
-   Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026). Not deployed: the owner holds the deploy; sync is off in this build.
+   Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026; per-client admission limit and call timeouts, audit R8). Not deployed: the owner holds the deploy; sync is off in this build.
 
    The model (no incremental counter):
    - A room is counted for the 20-room cap while it has an INDEX record, or while it is a fresh reservation (younger than GRACE).
@@ -23,6 +23,11 @@ const ROOM_CAP = 20;               // owner decision (Dec 2026): the relay holds
 const GRACE = 15 * 60 * 1000;      // a reservation younger than this is never freed by the reconcile (a first save may still be running)
 const RECONCILE = 10 * 60 * 1000;  // the registry re-checks its rooms this often
 const CHUNK = 100;                 // at most this many keys are deleted in one storage call (the platform limit is 128)
+const DAY = 24 * 3600 * 1000;
+const WEEK = 7 * DAY;
+const PER_DAY = 3;                 // audit R8: a client (salted hash of its IP) may start at most this many NEW rooms in 24 hours...
+const PER_WEEK = 5;                // ...and this many in 7 days. Updates to rooms it already has are not counted.
+const CALL_MS = 5000;              // a call to the registry that takes longer than this is treated as unavailable (503)
 const STUCK_AFTER = 24;            // after this many failed timer runs a "stuck" note is stored (the timer keeps trying)
 const REGISTRY = "__registry__";   // the one object that counts the rooms; its name can never match a room path (rooms are 32 hex characters)
 // how long to wait before the next try after n failures: 1 minute, doubling, at most one hour
@@ -77,6 +82,18 @@ export default {
   }
 };
 
+// A call that does not answer in time is treated as unavailable, never waited for forever.
+function withTimeout(promise, ms) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("registry timeout")), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+// Forgets the per-client records older than a week, and clients with none left.
+function pruneClients(clients, now) {
+  const out = {};
+  for (const [k, times] of Object.entries(clients)) { const keep = times.filter(t => now - t < WEEK); if (keep.length) out[k] = keep; }
+  return out;
+}
 // Keys are deleted in chunks, so no single storage call exceeds the platform limit.
 async function deleteChunked(storage, keys) {
   for (let i = 0; i < keys.length; i += CHUNK) await storage.delete(keys.slice(i, i + CHUNK));
@@ -150,9 +167,21 @@ export class Room {
     if (!/^[a-f0-9]{32}$/.test(room)) return json({ error: "not found" }, 404);
     const map = (await this.ctx.storage.get("rooms")) || {};
     if (op === "reserve") {
-      if (map[room] !== undefined) { map[room] = Date.now(); await this.ctx.storage.put("rooms", map); return json({ ok: true }); }   // counted: refresh the time
-      if (Object.keys(map).length >= ROOM_CAP) { await this.reconcile(); return this.reserveAfterReconcile(room); }
-      map[room] = Date.now(); await this.ctx.storage.put("rooms", map);
+      if (map[room] !== undefined) { map[room] = Date.now(); await this.ctx.storage.put("rooms", map); return json({ ok: true }); }   // counted: refresh the time, nothing new
+      const client = url.searchParams.get("client") || "";
+      if (!/^[a-f0-9]{32}$/.test(client)) return json({ error: "not found" }, 404);
+      const now = Date.now();
+      const clients = pruneClients((await this.ctx.storage.get("clients")) || {}, now);
+      const mine = clients[client] || [];
+      // audit R8: one client's new rooms are limited, so a flood of random room names cannot keep the 20 slots full
+      if (mine.length >= PER_WEEK || mine.filter(t => now - t < DAY).length >= PER_DAY) return json({ ok: false, error: "too many new rooms, try later" }, 429);
+      if (Object.keys(map).length >= ROOM_CAP) {
+        await this.reconcile();                                          // a slot held by a room with nothing in it is freed first
+        if (Object.keys((await this.ctx.storage.get("rooms")) || {}).length >= ROOM_CAP) return json({ ok: false, error: "room limit" }, 403);
+      }
+      const now2 = Date.now(), map2 = (await this.ctx.storage.get("rooms")) || {};
+      map2[room] = now2; clients[client] = [...mine, now2];
+      await this.ctx.storage.put("rooms", map2); await this.ctx.storage.put("clients", clients);
       await this.armReconcile();
       return json({ ok: true });
     }
@@ -161,12 +190,6 @@ export class Room {
       return json({ ok: true });
     }
     return json({ error: "not found" }, 404);
-  }
-  async reserveAfterReconcile(room) {
-    const map = (await this.ctx.storage.get("rooms")) || {};
-    if (Object.keys(map).length >= ROOM_CAP) return json({ ok: false, error: "room limit" }, 403);
-    map[room] = Date.now(); await this.ctx.storage.put("rooms", map); await this.armReconcile();
-    return json({ ok: true });
   }
   async armReconcile() { try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + RECONCILE); } catch { /* the next reserve tries again */ } }
   // Asks a room for its status (not queued: a room in the middle of a save answers at once, and a counted room is never freed then).
@@ -245,9 +268,12 @@ export class Room {
     const counted = !!(await this.ctx.storage.get("index"));
     let reserved = false;
     if (!counted) {
-      const got = await this.reserve(url.pathname.split("/")[2]);
+      const client = await this.clientKey(request);
+      if (!client) return json({ error: "relay not configured" }, 503);   // no salt: no client can be counted, so no room is admitted
+      const got = await this.reserve(url.pathname.split("/")[2], client);
       if (got === "full") return json({ error: "room limit" }, 403);
-      if (got === "busy") return json({ error: "busy" }, 429);
+      if (got === "client") return json({ error: "too many new rooms, try later" }, 429);
+      if (got === "unavailable") return json({ error: "relay busy, try later" }, 503);   // the registry did not answer in time or is overloaded
       reserved = true;
     }
     const gen = (index.gen || 0) + 1, parts = Math.ceil(body.length / PART), wrote = [];
@@ -272,11 +298,28 @@ export class Room {
     this.tell(from);
     return json({ rev: index.rev });
   }
-  async reserve(room) {
-    const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
-    const res = await reg.fetch(new Request(`https://registry.internal/registry/reserve?room=${room}`, { method: "POST" }));
-    if (res.ok) return "ok";
-    return res.status === 403 ? "full" : "busy";
+  // "ok", "full" (20 rooms), "client" (this client's limit), or "unavailable" (no answer in time, or not this kind of answer)
+  async reserve(room, client) {
+    try {
+      const reg = this.env.ROOMS.get(this.env.ROOMS.idFromName(REGISTRY));
+      const res = await withTimeout(reg.fetch(new Request(`https://registry.internal/registry/reserve?room=${room}&client=${client}`, { method: "POST" })), this.callMs());
+      if (res.ok) return "ok";
+      if (res.status === 403) return "full";
+      if (res.status === 429) {
+        const body = await res.json().catch(() => ({}));
+        return body.error === "too many new rooms, try later" ? "client" : "unavailable";   // a busy queue is not a client limit
+      }
+      return "unavailable";
+    } catch { return "unavailable"; }
+  }
+  callMs() { return (this.env && Number(this.env.CALL_MS)) || CALL_MS; }
+  // The client's key: a salted hash of its IP, so no raw address is ever stored. The salt is a Worker secret (IP_SALT), never in the repo.
+  async clientKey(request) {
+    const salt = this.env && this.env.IP_SALT;
+    if (!salt) return null;
+    const ip = request.headers.get("cf-connecting-ip") || "no-address";
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}|${ip}`));
+    return [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
   }
   // The room's own name (the platform gives each room object its name; a room never has to store it).
   roomName() { return this.ctx.id && this.ctx.id.name; }

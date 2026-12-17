@@ -1,3 +1,4 @@
+const ipOf = room => { const n = parseInt(String(room).slice(-4), 16) || 0; return `10.1.${n >> 8}.${n & 255}`; };   // a distinct client address per room, as Cloudflare would give
 // Project VDRW. Version 2.0.0 (relay redesign, audit R6, 17 Dec 2026). The relay's fault-injection sweep and invariants.
 // run: node --test (CI runs this with the other unit tests; no Cloudflare account or network needed)
 // The harness simulates the storage of each Durable Object (keys, a timer, a call counter), a platform-like storage limit of 128 keys per
@@ -58,6 +59,7 @@ function makeWorld() {
     return new worker.Room(ctx, world.env);
   };
   world.env = {
+    IP_SALT: 'test-salt',
     ROOMS: {
       idFromName: n => n,
       get: id => {
@@ -82,7 +84,7 @@ function makeWorld() {
   };
   return world;
 }
-const putTo = (w, room, name, bytes, base = 0) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=${base}`, { method: 'PUT', body: new Uint8Array(bytes) }));
+const putTo = (w, room, name, bytes, base = 0) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=${base}`, { method: 'PUT', headers: { 'cf-connecting-ip': ipOf(room) }, body: new Uint8Array(bytes) }));
 const getFrom = (w, room, name) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}`));
 const delFrom = (w, room, name) => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}`, { method: 'DELETE' }));
 const indexOf = w => { const st = w.stores.get; return null; };
@@ -243,15 +245,15 @@ test('the 20-room cap holds at every step: the 21st room is refused, and an expi
   } finally { w.restore(); }
 });
 
-test('a registry that cannot answer is busy (429), not full (403), and stores nothing', async () => {
+test('a registry that cannot answer is unavailable (503), not full (403) and not a client limit (429), and stores nothing', async () => {
   await loadWorker();
   const w = makeWorld();
   try {
     const reg = w.env.ROOMS.get('__registry__'); const real = reg.fetch.bind(reg);
     reg.fetch = async req => req.url.includes('/registry/reserve') ? new Response('no', { status: 500 }) : real(req);
     const res = await putTo(w, ROOM_A, 'drawing', [1]);
-    assert.equal(res.status, 429);
-    assert.equal((await res.json()).error, 'busy');
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'relay busy, try later');
     assert.equal(roomIndex(w, ROOM_A), undefined);
   } finally { w.restore(); }
 });
@@ -280,3 +282,90 @@ test('a room whose slot cannot be given back keeps retrying, and the stuck note 
     await quiesce(w, 'slot released after the stuck note');
   } finally { w.restore(); }
 });
+
+// Audit R8 (PR 55 head 0eee106): an unauthenticated flood of first PUTs to random room names must not keep the 20 slots full for others.
+const putFrom = (w, room, ip, name = 'drawing') => w.env.ROOMS.get(room).fetch(new Request(`https://relay.test/r/${room}/${name}?base=0`, { method: 'PUT', headers: { 'cf-connecting-ip': ip }, body: new Uint8Array([1]) }));
+const roomN = i => String(i).padStart(32, '0');
+
+test('R8: one client may start at most 3 new rooms a day; the 4th is refused with 429 and stores nothing; updates to its rooms are not counted', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    const ip = '203.0.113.7';
+    for (let i = 0; i < 3; i++) assert.equal((await putFrom(w, roomN(100 + i), ip)).status, 200, `new room ${i} allowed`);
+    const refused = await putFrom(w, roomN(103), ip);
+    assert.equal(refused.status, 429);
+    assert.equal((await refused.json()).error, 'too many new rooms, try later');
+    assert.equal(roomIndex(w, roomN(103)), undefined, 'the refused room stores nothing');
+    for (let k = 0; k < 10; k++) assert.equal((await putFrom(w, roomN(100), ip, 'p-photo' + k)).status, 200, 'updates to a room it has are not counted');
+    assert.equal((await putFrom(w, roomN(200), '198.51.100.9')).status, 200, 'another client is not affected');
+  } finally { w.restore(); }
+});
+
+test('R8: one client may start at most 5 new rooms in 7 days, even spread over days', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    const ip = '203.0.113.8';
+    for (let i = 0; i < 3; i++) assert.equal((await putFrom(w, roomN(300 + i), ip)).status, 200);
+    w.now += 2 * DAY;                                                    // a new day: the daily count is clear, the weekly one is not
+    assert.equal((await putFrom(w, roomN(303), ip)).status, 200);
+    assert.equal((await putFrom(w, roomN(304), ip)).status, 200);
+    w.now += 2 * DAY;
+    assert.equal((await putFrom(w, roomN(305), ip)).status, 429, 'the 6th new room in a week is refused');
+    w.now += 4 * DAY;                                                    // the first rooms are now older than a week
+    assert.equal((await putFrom(w, roomN(306), ip)).status, 200, 'the window has moved on');
+  } finally { w.restore(); }
+});
+
+test('R8: the registry stores a salted hash of the client, never the address itself', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    await putFrom(w, roomN(400), '203.0.113.99');
+    const stored = JSON.stringify([...w.stores.get('__registry__').data.entries()]);
+    assert.ok(!stored.includes('203.0.113.99'), 'no raw address in the registry storage');
+    assert.ok(Object.keys(w.stores.get('__registry__').data.get('clients')).every(k => /^[a-f0-9]{32}$/.test(k)), 'client keys are hashes');
+  } finally { w.restore(); }
+});
+
+test('R8: without the salt secret no new room is admitted (503), so no client can be counted wrongly', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    delete w.env.IP_SALT;
+    const res = await putFrom(w, roomN(500), '203.0.113.1');
+    assert.equal(res.status, 503);
+    assert.equal(roomIndex(w, roomN(500)), undefined);
+  } finally { w.restore(); }
+});
+
+test('R8: a registry that does not answer in time is treated as unavailable (503), not waited for forever', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    w.env.CALL_MS = 20;
+    const reg = w.env.ROOMS.get('__registry__');
+    reg.fetch = () => new Promise(() => {});                              // never answers
+    const res = await putFrom(w, roomN(600), '203.0.113.2');
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'relay busy, try later');
+    assert.equal(roomIndex(w, roomN(600)), undefined);
+  } finally { w.restore(); }
+});
+
+test('R8 (mutation m1): when the relay is full, a stale slot is freed on admission (the reserve path reconciles)', async () => {
+  await loadWorker();
+  const w = makeWorld();
+  try {
+    const rooms = Array.from({ length: 20 }, (_, i) => roomN(700 + i));
+    for (let i = 0; i < 20; i++) assert.equal((await putFrom(w, rooms[i], `198.51.100.${i + 10}`)).status, 200);
+    // one counted room loses its data without the registry hearing about it: it holds nothing and its reservation is old
+    const reg = w.stores.get('__registry__');
+    const stale = rooms[0];
+    w.stores.get(stale).data.clear();                                  // no index and no keys: it holds nothing
+    reg.data.get('rooms')[stale] = T0 - 2 * GRACE_MS;
+    assert.equal((await putFrom(w, roomN(799), '198.51.100.99')).status, 200, 'the stale slot is reclaimed when a new room asks');
+  } finally { w.restore(); }
+});
+const GRACE_MS = 15 * 60 * 1000;

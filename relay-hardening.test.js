@@ -1,3 +1,4 @@
+const ipOf = room => { const n = parseInt(String(room).slice(-4), 16) || 0; return `10.1.${n >> 8}.${n & 255}`; };   // a distinct client address per room, as Cloudflare would give
 // Project VDRW. Version 1.0.8 (relay hardening, test only). Change: audits G and H of 13 Dec 2026 on the relay.
 // run: node --test (CI runs this with the other unit tests; no Cloudflare account or network needed)
 // Covers: one request at a time per room (no lost update), the size refusal, the method check before any change,
@@ -43,6 +44,7 @@ function fakeCtx() {
 function makeEnv(worker) {
   const rooms = new Map();
   const env = {
+    IP_SALT: 'test-salt',
     ROOMS: {
       idFromName: name => name,
       get: id => {
@@ -105,6 +107,8 @@ test('the Pages function answers 503 with a clean message when the RELAY binding
   const res = await pages.onRequest({ request: new Request(`https://vastu-draw.pages.dev/r/${ROOM}`), env: {} });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'relay not bound');
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(res.headers.get('access-control-allow-origin'), '*');
 });
 
 test('the Pages function forwards to the RELAY binding when it is present', async () => {
@@ -233,7 +237,7 @@ test('the relay holds at most 20 rooms: the 21st new room is refused, and an era
   const worker = await loadWorker();
   const env = makeEnv(worker);
   const roomOf = i => String(i).padStart(32, '0');   // 32 hex characters, distinct per i
-  const put = room => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
+  const put = room => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'cf-connecting-ip': ipOf(room) }, body: new Uint8Array([1]) }), env);
   for (let i = 0; i < 20; i++) assert.equal((await put(roomOf(i))).status, 200, `room ${i} should be accepted`);
   const refused = await put(roomOf(20));
   assert.equal(refused.status, 403);
@@ -248,7 +252,7 @@ test('the relay holds at most 20 rooms: the 21st new room is refused, and an era
 
 // Round 26 (audit B2): the room slots. Each test names the failure path it covers and fails on the 1.1.0 worker (before the fixes).
 const roomName = i => String(i).padStart(32, '0');
-const putTo = (worker, env, room) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', body: new Uint8Array([1]) }), env);
+const putTo = (worker, env, room) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=0`, { method: 'PUT', headers: { 'cf-connecting-ip': ipOf(room) }, body: new Uint8Array([1]) }), env);
 // The registry answers `status` to the first `times` calls whose URL contains `match`.
 function failRegistry(env, { match, status, times }) {
   const reg = env.ROOMS.get('__registry__');
@@ -279,18 +283,18 @@ test('a room refused because the relay is full stores nothing', async () => {
   assert.equal(await env.ROOMS.get(roomName(20)).ctx.storage.get('index'), undefined, 'nothing stored for the refused room');
 });
 
-test('a registry that cannot answer is reported as busy (429), not as a full relay (403), and stores nothing', async () => {
+test('a registry that cannot answer is reported as unavailable (503), not as a full relay (403), and stores nothing', async () => {
   const worker = await loadWorker(); const env = makeEnv(worker);
   failRegistry(env, { match: '/registry/reserve', status: 429, times: 1 });
   const res = await putTo(worker, env, roomName(3));
-  assert.equal(res.status, 429);
-  assert.equal((await res.json()).error, 'busy');
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'relay busy, try later');
   assert.equal(await env.ROOMS.get(roomName(3)).ctx.storage.get('index'), undefined);
   assert.equal((await putTo(worker, env, roomName(3))).status, 200, 'the next try gets the slot');
 });
 
 // Round 27 (audit B5, relay R-1 to R-4). Each test names the failure it covers.
-const putBytes = (worker, env, room, bytes, base = 0) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=${base}`, { method: 'PUT', body: new Uint8Array(bytes) }), env);
+const putBytes = (worker, env, room, bytes, base = 0) => worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing?base=${base}`, { method: 'PUT', headers: { 'cf-connecting-ip': ipOf(room) }, body: new Uint8Array(bytes) }), env);
 const getText = async (worker, env, room) => { const res = await worker.default.fetch(new Request(`https://relay.test/r/${room}/drawing`), env); return { status: res.status, text: res.status === 200 ? await res.text() : null }; };
 // Makes the next storage write whose key matches `match` fail (once), with the same error the platform gives.
 function failStorageWrite(room, match) {
