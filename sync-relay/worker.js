@@ -220,11 +220,18 @@ export class Room {
   // The 7-day erase, queued with the saves. A room's slot is given back first. If that fails nothing is erased, and the timer comes back
   // with a longer wait each time (at most once an hour). After STUCK_AFTER failures a "stuck" note is stored for the owner to see.
   alarm() { return this.serial(() => this.eraseRoom()); }
+  // Idempotent and recoverable (audit A5, M-3): the slot is remembered before the data goes, the data goes, and only then is the slot given back.
+  // If any step fails, what is left still says which slot to give back, so the next timer run finishes the job. Nothing is released while data is still stored.
   async eraseRoom() {
     const index = await this.ctx.storage.get("index");
     const pending = await this.ctx.storage.get("pendingRelease");
     const room = index && index.room ? index.room : pending;
     if (!room) return this.ctx.storage.deleteAll();
+    if (index && index.room) {
+      await this.ctx.storage.put("pendingRelease", room);                   // remembered first: a failure from here on still leaves the slot named
+      const keys = [...(await this.ctx.storage.list()).keys()].filter(k => k !== "pendingRelease");
+      if (keys.length) await this.ctx.storage.delete(keys);                 // the data goes (if this fails, the slot is still held, and the timer tries again)
+    }
     try {
       await this.releaseRoom(room);
     } catch (e) {
@@ -234,8 +241,6 @@ export class Room {
       await this.ctx.storage.setAlarm(Date.now() + backoff(n));   // unlimited: the timer keeps coming back, never giving up
       return;
     }
-    // Only a room with a saved copy is erased. A remembered slot with nothing saved is only given back.
-    if (index && index.room) return this.ctx.storage.deleteAll();
     await this.ctx.storage.delete(["pendingRelease", "eraseAttempts", "stuck"]);
   }
   webSocketMessage() { /* devices only listen */ }

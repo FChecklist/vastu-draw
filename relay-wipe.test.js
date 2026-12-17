@@ -38,6 +38,7 @@ function fakeCtx() {
       put: async (key, value) => { data.set(key, value); },
       delete: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k); },
       deleteAll: async () => { data.clear(); },
+      list: async () => new Map(data),
       setAlarm: async time => { state.alarm = time; },
       getAlarm: async () => state.alarm,
       deleteAlarm: async () => { state.alarm = null; },
