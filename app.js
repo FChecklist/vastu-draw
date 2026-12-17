@@ -57,9 +57,10 @@ function showBackupWarn(){const w=document.querySelector("#backupWarn");if(w)w.h
 /* Deletes the kept copies of an unreadable saved drawing. It never touches a drawing another window saved: the live saved drawing (KEY) is removed ONLY when it is still exactly
    the unreadable text this page found at start-up. Refused while this window is read-only or a foreign change is pending. */
 function deleteBackups(){if(readOnly||pendingForeign){toast(RO_MSG);return false}
- for(const k of backupKeys())try{localStorage.removeItem(k)}catch{}
- if(damagedBlob!==null){try{if(localStorage.getItem(KEY)===damagedBlob)localStorage.removeItem(KEY)}catch{}damagedBlob=null}
- showBackupWarn();return true}
+ /* round 29: a copy counts as deleted only when it is really gone; if any is still there, the user is told */
+ let left=0;for(const k of backupKeys()){try{localStorage.removeItem(k)}catch{}try{if(localStorage.getItem(k)!==null)left++}catch{left++}}
+ if(damagedBlob!==null){try{if(localStorage.getItem(KEY)===damagedBlob)localStorage.removeItem(KEY)}catch{}try{if(localStorage.getItem(KEY)===damagedBlob)left++}catch{left++}damagedBlob=null}
+ showBackupWarn();if(left){toast("Some kept copies could not be deleted from this device. Free some space or try again.");return false}return true}
 function downloadBackups(){const parts=backupKeys().map(k=>localStorage.getItem(k));if(damagedBlob!==null)parts.push(damagedBlob);
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([parts.join("\n\n")],{type:"text/plain"}));a.download="vastu-draw-unreadable-saved-drawing.txt";a.click()}
 function save(){if(readOnly||pendingForeign)return false;
@@ -99,10 +100,12 @@ function planChanged(old){
  let a=null,b=null,moved=true;
  if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
+/* round 28: whether the last change was saved. A toast that says something about a change is shown only when it was (see edit.js) */
+let lastChangeOk=true;
 function commit(before){const s=takeState(before);/* round 26: a failed save puts the drawing, its Undo list and photo sets back as they were before this edit */
  if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}
- if(save())return true;
- putBackDrawing(s);toast(refusedMessage("This change"));return false}
+ if(save()){lastChangeOk=true;return true}
+ lastChangeOk=false;putBackDrawing(s);toast(refusedMessage("This change"));return false}
 /* VDRW 1.1.0 round 26: ONE rule for every change to the drawing and its photos (transact).
    Before a change, a copy is kept of the drawing, the Undo and Redo lists, the photo sets kept for Undo and the photos in memory.
    The change runs, then the drawing is saved. If the change fails, or the save is refused (full device, another window, read-only),
@@ -129,8 +132,8 @@ async function transact(label,change){
  try{await change()}catch(e){failed=e.userMessage||label+" could not be made. Nothing was changed."}
  if(!failed&&save())return true;
  putBackDrawing(s);const photosNow=await putBackPhotos(s);
- toast(photosNow==="left"?"The change could not be saved, and the photos were changed in another window meanwhile, so they were left as they are.":photosNow==="lost"?refusedMessage(label)+" "+OUT_OF_STEP:failed||refusedMessage(label));draw();return false}
-const change=f=>{if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}const b=snapshot();try{f()}catch{D=JSON.parse(b);toast("That change could not be made. Nothing was changed.");draw();return}commit(b);draw()};
+ toast(photosNow==="left"?"The change could not be saved, and the photos were changed in another window meanwhile, so they were left as they are.":photosNow==="lost"?label+" could not be saved. The drawing was put back, but the photos could not be: "+OUT_OF_STEP:failed||refusedMessage(label));draw();return false}
+const change=f=>{if(roBlock())return false;if(photoBusy){toast("One moment: the photos are being changed.");return false}const b=snapshot();try{f()}catch{D=JSON.parse(b);lastChangeOk=false;toast("That change could not be made. Nothing was changed.");draw();return false}const ok=commit(b);draw();return ok};
 /* VDRW 1.1.0: after "open a drawing", Undo (and Redo) bring back the photos that went with each drawing. photoAt holds, in memory,
    the photo set that belongs to a saved state (keyed by that state's text); it is cleared each time a drawing is opened. */
 let photoAt=new Map(),travelling=false,photoBusy=false,busyTok=0,busyNote=0,epoch=0;
@@ -442,7 +445,8 @@ function tap(p){
   if((tool==="wall"||tool==="erase")&&typeof wallsLocked==="function"&&wallsLocked())return;/* VDRW 1.1.0 */
   if(tool==="wall")p=guided(p);
   if(tool==="wall"){if(!start){start=E.snap(P(),p,tol());return}
-   const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);commit(before);start=!end||closing?null:{x:end.x,y:end.y}}
+   if(roBlock()||photoBusy)return;/* round 29: nothing is drawn while changes are refused or the photos are busy */
+   const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);const saved=commit(before);start=!saved||!end||closing?null:{x:end.x,y:end.y}}
   else if(tool==="erase"){const w=wallAt(p);if(w)change(()=>{E.deleteWall(P(),w.wall.id);D.openings=D.openings.filter(o=>o.wall!==w.wall.id)})}}
  else if(stepNo===2){
   const op=openingAt(p);ask=null;
@@ -543,7 +547,7 @@ document.addEventListener("click",async e=>{
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
  else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
- else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}centreNotice=false;change(()=>D.confirmed=!D.confirmed)}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good */
+ else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(change(()=>D.confirmed=!D.confirmed))centreNotice=false;}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good (round 29: only when the change was saved) */
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
  else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}

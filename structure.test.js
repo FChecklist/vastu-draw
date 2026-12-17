@@ -33,19 +33,30 @@ const ALLOWED = {
   walls: 'a helper called only inside an edit (addWall, the end of a drag), which is then committed',
   pickRoom: 'called only inside change()',
   openFloor: 'sets the open floor; called only inside the floor transactions (switch, add, remove)',
+  safeMerge: 'a wall-end join, called only inside a drag or wall edit that is then committed (commit puts it back if refused)',
+  addWall: 'a helper called only inside a wall tap or drawing step, which is then committed (commit puts it back if refused)',
+  editDrag: 'the live preview of a drag or nudge; the release commits it, or puts the drawing back if refused',
+  addPhoto: 'photo add: one atomic photo step (busy lock held); it does not change the saved drawing, so there is no save to refuse',
 };
 // Single lines that are allowed wherever they sit: each one is a revert or a check that never saves.
 const ALLOWED_LINES = [
   { re: /D=JSON\.parse\(drag\.before\)/, why: 'reverts an unsaved drag to the saved text (the disk already holds that text)' },
   { re: /try\{D=d;|finally\{D=keep\.D;/, why: 'checks that every screen can be built from a drawing, without saving it' },
   { re: /^let\s/, why: 'declares the variable with its first value (no change)' },
+  { re: /E\.moveNode\(P\(\),drag\.node,p\)/, why: 'the live preview of a dragged corner; the drag release commits it, or puts it back if refused' },
+  { re: /await photoStore\.apply\(\[\{ op: "(put|delete)", (row: photo|id: p\.id) \}\]\)/, why: 'sync photo copy: sync is switched off in this build (SYNC_ENABLED), and each photo step is atomic' },
   { re: /try\{const s=localStorage\.getItem\(KEY\)/, why: 'start-up (app.js): reads the saved copy and sets the first drawing before any change can happen' },
   { re: /if\(x&&x\.v===2&&!why\)\{D=next;bootRaw=s\}/, why: 'start-up (app.js): the saved drawing that passed the check becomes the first drawing' },
   { re: /else\{damagedBlob=s;pristineText=JSON\.stringify\(D\);/, why: 'start-up (app.js): a damaged saved drawing is kept as it is and a new one is shown' },
   { re: /if\(bad\)\{damagedBlob=bootRaw;D=fresh\(\);/, why: 'start-up (app.js): a saved drawing that cannot be shown is kept and a new one is shown' },
 ];
 const BLOCK_START = /(?<![\w.$])(transact|transactNow|change|commit)\(/;
-const WRITE = /(?<![\w.$])(?:D|past|future|photoAt|committed)\s*=(?![=>])|(?<![\w.$])D\.[\w$.\[\]'"]*\s*=(?![=>])|(?<![\w.$])(?:past|future)\.(?:push|pop|shift|unshift|splice)\(|(?<![\w.$])(?:past|future)\.length\s*=/;
+const WRITE = /(?<![\w.$])(?:D|past|future|photoAt|committed)\s*=(?![=>])|(?<![\w.$])D\.[\w$.\[\]'"]*\s*=(?![=>])|(?<![\w.$])(?:past|future)\.(?:push|pop|shift|unshift|splice)\(|(?<![\w.$])(?:past|future)\.length\s*=/
+  // round 28: the map of photo sets kept for Undo, Object.assign into the drawing, and an alias of the drawing (a second name for D)
+// round 29 (audit A6): the engine calls that change the plan, and the photo store writes. Each hit must sit in an allowed function or a transaction.
+const WRITE3 = /(?<![\w.$])E\.(?:addWall|deleteWall|keepOpenings|mergeNode|moveNode|moveWall|setName|slideOpening|splitWall|addOpening|removeNode)\(/;
+const WRITE4 = /(?<![\w.$])photoStore\.(?:apply|rawReplace)\(/;
+const WRITE2 = /(?<![\w.$])photoAt\.(?:set|delete|clear)\(|Object\.assign\(\s*D\b|(?:const|let|var)\s+\w+\s*=\s*D\s*[;,)]/;
 const SAVE = /(?<![\w.$])save\(\)/;
 
 function stripComments(src) {
@@ -62,7 +73,7 @@ function scanSource(file, src) {
     const top = /^(?:async\s+)?function\s+(\w+)/.exec(line) || /^const\s+(\w+)\s*=/.exec(line);
     if (top) current = top[1];
     else if (/^(?:let|var)\s/.test(line)) current = '(top)';
-    if (!SAVE.test(line) && !WRITE.test(line)) return;
+    if (!SAVE.test(line) && !WRITE.test(line) && !WRITE2.test(line) && !WRITE3.test(line) && !WRITE4.test(line)) return;
     if (ALLOWED[current]) return;
     if (ALLOWED_LINES.some(a => a.re.test(line))) return;
     const near = lines.slice(Math.max(0, i - 6), i + 1).join('\n');
@@ -85,6 +96,9 @@ test('the scan catches a missed writer, a missed save and a writer inside a tran
   assert.equal(missed.length, 2, 'the missed assignment and the missed save are both reported');
   const inside = scanSource('x.js', 'function edit() {\n  transactNow("This change", () => {\n    D.info.client = "x";\n  });\n}\n');
   assert.deepEqual(inside, [], 'a write inside a transaction block is allowed');
+  for (const src of ['function sneaky() {\n  photoAt.set(1, []);\n}\n', 'function sneaky() {\n  Object.assign(D, { client: "x" });\n}\n', 'function sneaky() {\n  const alias = D;\n  return alias;\n}\n']) {
+    assert.equal(scanSource('x.js', src).length, 1, 'the scan reports ' + src.split('\n')[1].trim());
+  }
 });
 
 test('every allowed function has a reason', () => {

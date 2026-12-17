@@ -179,7 +179,11 @@ test('--for-deploy refuses test switches and an untagged HEAD', () => {
   const clean_env = { ...process.env }; for (const k of Object.keys(clean_env)) if (k.startsWith('VDRW_')) delete clean_env[k];
   const untagged = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['build_upload.py', '--for-deploy', dir], { cwd: __dirname, encoding: 'utf8', env: clean_env });
   const tagged = spawnSync('git', ['describe', '--exact-match', '--tags', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).status === 0;
-  if (!tagged) { assert.equal(untagged.status === 0, false); assert.match(untagged.stdout + untagged.stderr, /needs HEAD to be a tagged release/); }
+  /* round 29: not tag-dependent. A build is refused without a tag, or, when HEAD is tagged, it must carry the tag of this VERSION. */
+  const text = untagged.stdout + untagged.stderr;
+  if (untagged.status !== 0) assert.match(text, /needs HEAD to be a tagged release|needs the tag v/);
+  else assert.ok(tagged, 'a build passed without a tag');
+  if (tagged) assert.equal(untagged.status === 0 || /needs the tag v/.test(text), true, 'a tagged HEAD is refused only for a tag that is not this VERSION');
   assert.equal(fs.existsSync(dir), false);
   clean(dir);
 });

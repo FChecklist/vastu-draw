@@ -4,6 +4,7 @@
 
 Phase 1 of the single-screen design. The ten steps stay.
 
+  - Known limitation (1.1.0): after Open a file, Undo brings back the photos kept for the drawing as it was when it was opened; photos added after that open are not always brought back by Undo.
   - Relay: at most 20 rooms in total (owner decision). A full relay answers 403 and stores nothing; a registry that cannot answer answers 429. A room's slot is given back when the room is erased, and a first save that fails gives its slot back. The erase waits until the slot is given back. A per-IP rate limit on /r/* is approved; the Cloudflare rule itself is an owner step.
 - Edit plan: a switch named "Edit plan" is first in the tool bar on every one of the ten steps (steps 6 and 8 show the flat plan while it is on).
   - Drag a wall, a door or window, or an item to move it (finger on a phone, mouse on a laptop). A drag starts after 8 pixels; less is a tap.
