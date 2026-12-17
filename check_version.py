@@ -12,7 +12,8 @@ if not m: bad.append("no release date for this version in CHANGELOG.md")
 else:
     import datetime
     d = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    stamp = f"{d.day} {d.strftime('%B')} {d.year}"
+    MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]  # 1.1.1: fixed English names, not the machine's locale
+    stamp = f"{d.day} {MONTHS[d.month - 1]} {d.year}"
     if f"(version {v})" not in r("privacy.html") or stamp not in r("privacy.html"): bad.append("privacy.html stamp differs from this version")
     if f"(page version {v}" not in r("terms.html") or stamp not in r("terms.html"): bad.append("terms.html stamp differs from this version")
 print("OK " + v if not bad else "FAIL: " + "; ".join(bad))

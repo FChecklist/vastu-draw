@@ -59,7 +59,7 @@ function showBackupWarn(){const w=document.querySelector("#backupWarn");if(w)w.h
 function deleteBackups(){if(readOnly||pendingForeign){toast(RO_MSG);return false}
  /* round 29: a copy counts as deleted only when it is really gone; if any is still there, the user is told */
  let left=0;for(const k of backupKeys()){try{localStorage.removeItem(k)}catch{}try{if(localStorage.getItem(k)!==null)left++}catch{left++}}
- if(damagedBlob!==null){try{if(localStorage.getItem(KEY)===damagedBlob)localStorage.removeItem(KEY)}catch{}try{if(localStorage.getItem(KEY)===damagedBlob)left++}catch{left++}damagedBlob=null}
+ if(damagedBlob!==null){let keyLeft=true;try{if(localStorage.getItem(KEY)===damagedBlob)localStorage.removeItem(KEY);keyLeft=localStorage.getItem(KEY)===damagedBlob}catch{keyLeft=true}if(keyLeft)left++;else damagedBlob=null}   /* 1.1.1: the copy this page keeps is forgotten only when it is really gone */
  showBackupWarn();if(left){toast("Some kept copies could not be deleted from this device. Free some space or try again.");return false}return true}
 function downloadBackups(){const parts=backupKeys().map(k=>localStorage.getItem(k));if(damagedBlob!==null)parts.push(damagedBlob);
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([parts.join("\n\n")],{type:"text/plain"}));a.download="vastu-draw-unreadable-saved-drawing.txt";a.click()}

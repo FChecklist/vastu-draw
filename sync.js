@@ -95,7 +95,8 @@ const Sync = (() => {
         /* round 28: the base moves on only after the merged drawing is saved. If it is refused, nothing is advanced and nothing is sent. */
         if (!Merge.same(merged, mine) && !apply(merged)) return "held";   /* refused: the base stays as it was, nothing is sent, and the retry comes later */
         s.base = theirs; s.rev = head.rev;
-        if (s.joining) { s.joining = false; go(stepNo); toast("Connected. This is the same drawing now."); }
+        /* 1.1.1: the "Connected" message waits for a round that ends "done" (see run); a round that is held must not say it */
+        if (s.joining) { s.joining = false; s.joined = true; go(stepNo); }
       } else throw new Error("the drawing could not be fetched");   /* round 29: the base is kept (not cleared), so local edits are never replaced by a blank merge: the retry comes later */
     }
     if (!photosSafe() || readOnly || pendingForeign || photoBusy) return "held"; /* photos may be out of step: do not send the drawing now */
@@ -136,6 +137,7 @@ const Sync = (() => {
       let status;
       do { again = false; show("sending"); status = await round(); } while (again && on && status === "done");
       if (on) show(status === "done" ? "on" : "waiting");   /* round 29: a refused or held round is never shown as Synced */
+      if (on && status === "done" && on.joined) { on.joined = false; toast("Connected. This is the same drawing now."); }   /* 1.1.1: said only once the round is really done */
       if (on && status !== "done") { clearTimeout(timer); timer = setTimeout(run, 4000); }
     } catch (e) { console.warn("sync", e); show("waiting"); clearTimeout(timer); timer = setTimeout(run, 4000); }
     running = false;
@@ -163,17 +165,10 @@ const Sync = (() => {
   async function join(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 12) return toast("The code has 12 letters and numbers");
-    /* Sync cannot be switched on yet (the button says so). It is kept switched off here too: joining used to clear the photos on this device before it knew the join had worked, so it is a no-op until sync is built for real. */
-    return toast("Sync is not available yet. Nothing was changed.");
-    let found;
-    try {
-      const { room } = await keys(code);
-      found = (await (await fetch(`${HOME}/r/${room}`, { cache: "no-store" })).json()).rev > 0;
-    } catch { return toast("No connection. Nothing was changed."); }
-    if (!found) return toast("No drawing found for this code. Nothing was changed.");
-    if ((P().walls.length || D.items.length || photos.length) && !confirm("The drawing and photos on this device will be replaced by those from your other device. Continue?")) return;
-    await connect(code, { joining: true });
-    if (on) { remember(); close(); }
+    /* Sync cannot be switched on yet (the button says so). Nothing after this line runs in this build: joining used to clear the photos
+       on this device before it knew the join had worked, and it would contact the relay. 1.1.1: the join steps were removed from this
+       file (they are in the git history of 1.1.0) and are written again when sync is built for real. */
+    if (!SYNC_ENABLED) return toast("Sync is not available yet. Nothing was changed.");
   }
   function stop() { on = null; socket?.close(); socket = null; clearTimeout(timer); localStorage.removeItem(STORE); show("off"); }
 
