@@ -6,7 +6,9 @@ const fixture = name => fs.readFileSync(path.join(__dirname, 'fixtures', name), 
 
 // Open the saved plan e2e/fixtures/golden-plan.draw the same way the app opens a .draw file (openFile).
 async function loadGolden(page) {
-  await page.goto('/index.html');
+  await page.goto('/index.html', { waitUntil: 'load' });
+  // wait until every script the app needs is defined and the app says it is loaded (no race with openFile)
+  await page.waitForFunction(() => document.readyState === 'complete' && typeof normalize === 'function' && typeof openFile === 'function' && typeof pageLoaded === 'function' && pageLoaded());
   await page.evaluate(async txt => { await openFile({ text: async () => txt }); }, fixture('golden-plan.draw'));
 }
 // Where a point of the plan is on the screen (page coordinates), so the mouse can press on it.

@@ -305,9 +305,13 @@ function chakraSvg(v,size,astroLabels=true){
 /* VDRW 1.2.0: the Astro layer switch and its one-line result, shown on step 6 (North) with the chakra. The caption is the owner's wording. */
 /* VDRW 1.2.0: the sign legend under the ring in the report. The ring has no text in the report (the scaled sheet would make it smaller
    than 12 px), so each sign is listed here at 13 px, with its symbol, zone, padas and degrees. */
-function astroLegend(){return`<table class="astro-legend" style="font-size:13px"><tr><th>Sign</th><th>Zone</th><th>Padas</th><th>Degrees (compass)</th></tr>${Astro.SIGNS.map(s=>`<tr><td>${s.symbol} ${esc(s.name)}</td><td>${esc(s.zone)}</td><td>${s.padas.join(", ")}</td><td>${s.start} to ${s.end}</td></tr>`).join("")}</table>`}function astroPanel(){
- const on=D.astro===true,line=astroPick===null?"Tap a sign on the outer ring to see its zone, padas and degrees.":Astro.describe(Astro.SIGNS[astroPick]);
- return`<button data-astro-on aria-pressed="${on}">Astro layer ring</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`<p id="astroLine" aria-live="polite">${esc(line)}</p>`:"")}
+function astroLegend(){return`<table class="astro-legend" style="font-size:13px"><tr><th>Sign</th><th>Zone</th><th>Padas</th><th>Degrees (compass)</th></tr>${Astro.SIGNS.map(s=>`<tr><td>${s.symbol} ${esc(s.name)}</td><td>${esc(s.zone)}</td><td>${s.padas.join(", ")}</td><td>${s.start} to ${s.end}</td></tr>`).join("")}</table>`}/* the one line about the chosen sign (set by a tap on the ring, or by the list below for keyboard users) */
+function astroText(){return astroPick===null?"Tap a sign on the outer ring, or choose one in the list, to see its zone, padas and degrees.":Astro.describe(Astro.SIGNS[astroPick])}
+function astroPanel(){
+ const on=D.astro===true;
+ /* the list is a keyboard route to each sign's line (the ring arcs are pointer targets only) */
+ const list=`<label for="astroSign">Sign</label><select id="astroSign" data-astro-pick><option value="">Choose a sign</option>${Astro.SIGNS.map(s=>`<option value="${s.index}"${astroPick===s.index?" selected":""}>${esc(s.name)}</option>`).join("")}</select>`;
+ return`<button data-astro-on aria-pressed="${on}">Astro layer ring</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`${list}<p id="astroLine" aria-live="polite">${esc(astroText())}</p>`:"")}
 /* each zone against the average of the 16. Upper line: half way from the average to the largest zone.
    Lower line: half way from the average to the smallest zone. */
 const LEVEL={higher:"#c8650a",balanced:"#4f8a4c",lower:"#2f6f9f"};
@@ -595,6 +599,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  else if(d.comment){transactNow("This change",()=>{D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}}})}
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}
+ else if("astroPick" in d){astroPick=t.value===""?null:+t.value;const l=document.querySelector("#astroLine");if(l)l.textContent=astroText();else draw()}/* VDRW 1.2.0: keyboard route to a sign's line; nothing in the drawing changes */
  else if("north" in d&&t.value!=="")setNorth(t.value)});
 /* VDRW 1.1.0: a file is checked completely before anything on the device is touched */
 const isNum=v=>typeof v==="number"&&Number.isFinite(v);

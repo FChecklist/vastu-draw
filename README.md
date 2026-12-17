@@ -16,7 +16,7 @@ How sync will keep your drawing private, once it is available (plain words, as c
 
 ## Astro layer (layer 2, 1.2.0)
 - `astro.js`: the owner's Astro Vastu table as data (12 signs over 32 padas, 11.25 degrees each, compass degrees clockwise, N1 at 315). `Astro.lookup(deg)` gives the sign and pada; `Astro.ring(...)` draws the outer ring. Source: owner's own document, not published; the caption says so.
-- Step 6 (North, the chakra) has a "Show the Astro layer ring" button. It is off by default and saved with the drawing as `D.astro` (absent = off), through `transactNow`. Old drawings open as before.
+- Step 6 (North, the chakra) has an "Astro layer ring" on/off button (aria-pressed shows the state). A sign can also be chosen from a list under it, for keyboard users. It is off by default and saved with the drawing as `D.astro` (absent = off), through `transactNow`. Old drawings open as before.
 - The ring sits outside the 16-zone circle and is in compass directions, like the 16 labels. Layer 1 is unchanged.
 - Tests: `node --test astro.test.js` (table, boundaries, 400 seeded angles, north rotation); `e2e/astro-layer.spec.js` at 360 x 740 and 1366 x 768.
 - Parked (owner decision, not built): the 108-nakshatra-pada ring and the 345 to 15 "Cancer at North" convention.

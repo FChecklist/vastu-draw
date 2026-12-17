@@ -8,7 +8,7 @@ const A = require('./astro.js');
 const E = require('./engine.js');
 
 // The owner's table written out independently of astro.js: each sign with its compass range (degrees, clockwise from north).
-// Taken from the owner's brief of 17 Dec 2026 (source: Agarwal_Family_Final_Plan_Metals_Colours_Remedies_v1.7).
+// Taken from the owner's brief of 17 Dec 2026 (source: the owner's own document, not published).
 const OWNER = [
   ['Aries', 78.75, 112.5], ['Taurus', 292.5, 326.25], ['Gemini', 326.25, 348.75], ['Cancer', 11.25, 33.75],
   ['Leo', 56.25, 78.75], ['Virgo', 348.75, 11.25], ['Libra', 213.75, 247.5], ['Scorpio', 180, 213.75],

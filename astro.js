@@ -1,7 +1,7 @@
 /* Project VDRW. Version 1.2.0. Date 2026-12-17. Change CHG-VDRW-20261217-001 (17 Dec 2026): new file, the Astro layer (layer 2).
    Purpose: the owner's Astro Vastu table as data (12 signs over 32 padas), the lookup from a compass angle to a sign and a pada,
    and the drawing of the outer ring on the chakra. Plain geometry and strings: no screen code, so the unit tests (astro.test.js) can run it.
-   Source of the table: the owner's own document (Agarwal_Family_Final_Plan_Metals_Colours_Remedies_v1.7, 25 Nov 2026). The source is
+   Source of the table: the owner's own document (not published), dated 25 Nov 2026. The source is
    NOT published; the owner's ruling of 26 Nov 2026 is that W3 and W6 are West and belong to Aquarius. This layer gives no forecast and
    no health or legal claim. It is shown only when the owner switches it on, and it does not change layer 1 (the 16-zone chakra). */
 (function (g) {
@@ -55,7 +55,7 @@
   }
 
   /* Geometry of the ring, in multiples of R (the radius of the 16-zone chakra): the ring sits just outside the 16-zone circle,
-     from 1.03 R to 1.30 R (a band of about 32 px on a 360 px phone, above the 24 px tap target). The drawing is 2.72 R across when the layer is on (2.1 R when it is off, as before). */
+     from 1.03 R to 1.30 R (a band of about 26 px on a 360 px phone, measured 25.6 px, above the 24 px tap target). The drawing is 2.72 R across when the layer is on (2.1 R when it is off, as before). */
   const RING_IN = 1.03, RING_OUT = 1.30, HALF = 1.36;
   const LABEL_PX = 12;      /* smallest legible label on a 360 px phone */
   const SYMBOL_PX = 14;     /* a crowded sign is shown as its symbol at this size */

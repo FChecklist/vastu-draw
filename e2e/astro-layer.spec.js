@@ -72,6 +72,15 @@ for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }]
       expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(before);
     });
 
+    test('a keyboard user can choose a sign from the list and read the same line (saves nothing)', async ({ page }) => {
+      await openChakra(page);
+      await page.locator('#side button[data-astro-on]').click();
+      const before = await page.evaluate(() => localStorage.getItem(KEY));
+      await page.locator('#astroSign').selectOption('7');
+      await expect(page.locator('#astroLine')).toHaveText('Scorpio: zone South/SSW. Padas S5, S6, S7. 180 to 213.75 degrees (compass).');
+      expect(await page.evaluate(() => localStorage.getItem(KEY))).toBe(before);
+    });
+
     test('the ring stays in compass directions when North changes (as the 16 labels do)', async ({ page }) => {
       await openChakra(page);
       await page.locator('#side button[data-astro-on]').click();

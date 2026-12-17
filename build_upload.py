@@ -1,4 +1,4 @@
-# Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001.
+# Project VDRW. Version 1.2.0. Change CHG-VDRW-20261214-001 (1.2.0 added astro.js to the allow list, CHG-VDRW-20261217-001).
 # Purpose: BUILD the folder that is uploaded to Cloudflare Pages, and CHECK that exact folder.
 #   python build_upload.py                  builds dist-upload/ from the files git tracks, minus what .assetsignore lists, then checks it
 #   python build_upload.py --verify-only F  checks any folder F (for example the one about to be uploaded) without building
