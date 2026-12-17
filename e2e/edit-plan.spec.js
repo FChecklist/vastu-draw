@@ -633,7 +633,7 @@ test('About sheet: modal, focus stays inside and comes back; the centre note is 
   await expect(page.locator('#tools button[data-edit]')).toHaveText('✎ Edit plan');
   await expect(page.locator('#tools button[data-edit]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#aboutBtn').click();
-  await expect(page.locator('#aboutBox button[data-about="skip"]')).toContainText('what you typed is kept');
+  await expect(page.locator('#aboutBox button[data-about="skip"]')).toContainText('Close');
 });
 
 // ---- sixth audit of PR 52 ----
@@ -952,7 +952,7 @@ test('after a failed read at start-up the photos are not trusted: no photo write
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#side button[data-download]').click()]); // readable again: the file has the photos
   expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')).photos.map(p => p.id)).toEqual(['orig1']);
   expect(await page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).join())).toBe('orig1');
-  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosSafe() || readOnly || pendingForeign || photoBusy) return;'); // and Sync.photosSafe() itself is tested below
+  expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'sync.js'), 'utf8')).toContain('if (!photosSafe() || readOnly || pendingForeign || photoBusy) return "held";'); // and Sync.photosSafe() itself is tested below
 });
 
 test('a file without nextNo.o gets the start value and opens; every step then shows', async ({ page }) => {
@@ -1929,6 +1929,7 @@ test('putting the photos back after a refused drawing save (transact): done when
   await page.evaluate(async ([a, b]) => { await transact('Test', async () => { await photoStore.apply([{ op: 'put', row: a }]); await store('readwrite', s => s.put(b)); D.info.client = 'Changed again'; }); }, [rowA, rowB]);
   expect(await dbIds(page)).toBe('A,B');
   await expect(page.locator('#toast')).toContainText('left as they are');
+  expect(await page.evaluate(() => readOnly)).toBe(false);   // round 29: a refused save with photos left alone does not switch the window to read-only
   await page.evaluate(() => { Storage.prototype.setItem = window.__o; });
 });
 

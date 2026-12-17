@@ -68,8 +68,10 @@ function editTap(p) {
     if (wallsLocked()) return;
     p = guided(p);
     if (!start) { start = E.snap(P(), p, tol()); return; }
+    if (roBlock() || photoBusy) return;   /* round 29: nothing is drawn while changes are refused or the photos are busy */
     const before = snapshot(), closing = E.snap(P(), p, tol()).node && P().walls.length > 1, end = addWall(start, p);
-    commit(before); start = !end || closing ? null : { x: end.x, y: end.y };
+    const saved = commit(before);          /* a refused wall is taken back by commit; the start point is then not kept */
+    start = !saved || !end || closing ? null : { x: end.x, y: end.y };
     return;
   }
   if (etool === "door" || etool === "window") {
@@ -135,6 +137,7 @@ function crossings(plan) {
   return n;
 }
 function editCheck(drag) {
+  if (!lastChangeOk) return; /* round 28: no crossing warning after a change that was not saved */
   if (!(drag.node || drag.edit === "wall")) return;
   if (crossings(P()) > crossings(JSON.parse(drag.before).plan)) toast("Two walls now cross. Rooms may be wrong. Undo, or move one wall.");
 }
@@ -147,8 +150,8 @@ function editDelete() {
   if (wallsLocked()) return;
   if (sel.t === "wall") {
     const id = sel.id, gone = D.openings.filter(o => o.wall === id).length;
-    change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; });
-    if (gone) toast(`Wall deleted with ${gone} door or window${gone > 1 ? "s" : ""}. Undo brings them back.`);
+    const saved = change(() => { E.deleteWall(P(), id); D.openings = D.openings.filter(o => o.wall !== id); sel = null; });
+    if (saved && gone) toast(`Wall deleted with ${gone} door or window${gone > 1 ? "s" : ""}. Undo brings them back.`);
   }
   else if (sel.t === "op") { const id = sel.id; change(() => { D.openings = D.openings.filter(o => o.id !== id); sel = null; }); }
 }
@@ -193,12 +196,12 @@ document.addEventListener("click", e => {
   } else if (d.etool) { etool = d.etool; start = hover = placing = null; draw(); }
   else if ("busyreload" in d || "foreignreload" in d) location.reload();
   else if ("backupdownload" in d) downloadBackups();
-  else if ("backupdelete" in d) { if (roBlock()) return; if (confirm("Delete the kept copies of unreadable saved drawings on this device" + (damagedBlob !== null ? ", and the saved drawing this page found unreadable (it is still the one stored)" : "") + "? A drawing that another window saved is never deleted. This cannot be undone.")) { if (deleteBackups()) toast("The kept copy was deleted."); } } /* the "still saving" notice: the way out if a photo step hangs */
+  else if ("backupdelete" in d) { if (roBlock()) return; if (confirm("Delete the kept copies of unreadable saved drawings on this device" + (damagedBlob !== null ? ", and the saved drawing this page found unreadable (it is still the one stored)" : "") + "? A drawing that another window saved is never deleted. This cannot be undone.")) { if (deleteBackups()) toast("The kept copy was deleted."); /* deleteBackups says so itself when a copy is still there */ } } /* the "still saving" notice: the way out if a photo step hangs */
   else if ("pickfile" in d) t.nextElementSibling?.click(); /* a real button, so the keyboard can open the file chooser */
   else if ("finish" in d) { start = hover = null; draw(); }
   else if ("edel" in d) editDelete();
   else if ("eundo" in d) travel(past, future);
-  else if (d.cn === "confirm") { if (photoBusy) { toast(BUSY_MSG); return; } centreNotice = false; change(() => { D.confirmed = true; }); }
+  else if (d.cn === "confirm") { if (photoBusy) { toast(BUSY_MSG); return; } if (change(() => { D.confirmed = true; })) centreNotice = false; /* round 29: the note goes only when the confirmation was saved */ }
   else if (d.cn === "undo") travel(past, future);
   else if (d.cn === "hide") { centreNotice = false; draw(); }
 });

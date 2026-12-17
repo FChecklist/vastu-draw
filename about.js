@@ -31,15 +31,33 @@ function openAbout(first) {
   aboutOpener = document.activeElement; aboutOpenerId = aboutOpener?.id || "";
   aboutBox.innerHTML = `<div role="dialog" aria-modal="true" aria-label="About this plan"><h3>About this plan</h3>
     <p>${first ? "Before you draw: " : ""}these details go at the top of the report. They stay on this device and are not sent anywhere.</p>
-    ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Close (what you typed is kept)</button></div></div>`;
+    ${aboutForm()}<div class="row"><button class="primary" data-about="save">Save</button><button data-about="skip">Close</button></div></div>`;
   aboutBox.hidden = false;
   if (photoBusy) lockFields(true); /* the photos are being changed: the boxes are off until that is done */
   aboutBox.querySelector("input")?.focus();
 }
+/* round 29: every box in the About sheet is compared with the drawing (date and property type included). The result is explicit:
+   "refused" when a typed value was taken back, "saverefused" when the save itself was refused, "unchanged" when the drawing already holds exactly what is shown, "saved" when a save really happened.
+   Only "saved" and "unchanged" may say the details are kept; a refusal is said once, by the save itself. */
+function aboutResult(){
+  const shown = [...aboutBox.querySelectorAll('[data-info]')].every(x => (x.value || "") === (x.dataset.info === "date" ? aboutDateValue() : String(D.info[x.dataset.info] ?? "")));
+  if (!shown) return "refused";
+  let disk = null; try { disk = localStorage.getItem(KEY); } catch {}
+  if (disk !== null && disk === JSON.stringify(D)) return "unchanged";
+  return transactNow("These details", () => {}) ? "saved" : "saverefused";   /* transactNow has already said why it was refused */
+}
+function aboutSave(){
+  const r = aboutResult();
+  if (r === "refused") toast("Some details were not kept, because the drawing could not be saved. Type them again.");
+  else if (r === "saverefused") { /* the save has said so already */ }
+  else if (r === "unchanged") toast("These details are already kept.");
+  else toast("Details saved");   /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
+  return r;
+}
 function closeAbout(save_) {
   if (save_ && readOnly) { toast(RO_MSG); return; }
   if (save_ && photoBusy) { toast("One moment: the photos are being changed. Press Save again in a moment."); return; } /* nothing is claimed as saved while the lock is held */
-  if (save_ && transactNow("These details", () => {})) toast("Details saved"); /* the date is stored only if one was typed; otherwise the report shows the day it is opened */
+  if (save_) aboutSave();
   aboutBox.hidden = true; draw();
   /* back to the button that opened it; if the panel was rebuilt, find it again, else the always-there About button */
   const back = (aboutOpener && aboutOpener.isConnected && aboutOpener) || (aboutOpenerId && document.getElementById(aboutOpenerId)) || document.querySelector("#side [data-about=open]") || document.querySelector("#aboutBtn");
