@@ -4,6 +4,17 @@
 
 - Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. This relay work is recorded here only; it is not an app release entry.
 
+## 1.2.1 - 2026-12-23
+
+Patch: phones only, and finger-size tap targets (owner UX standard of 23 Dec 2026, rules V1 and R5; owner decision A of 23 Dec 2026 on review item OD-13). Change CHG-VDRW-20261223-001. Not deployed. No change to the drawing, the drawing format, the storage or the relay; the phone steps are the same.
+
+- V1 (phones only): at 1000 px wide and more (the width the Sumeet Vastu app uses) the app is hidden and a short note says Vastu Draw is made for phones, with the 139 mark and the Privacy and Terms links. Below 1000 px the phone screen is used. Printing a report is not changed (the rule is for the screen only).
+- V1: `index.html` no longer loads `laptop.css` and `laptop.js`. Both files stay in the repo. The two lines that started the screen (at the end of `laptop.js`) are now at the end of `phone.js`, at the same point in the page; `views.js` uses the phone screen when there is no laptop screen. When a wide window is made narrow, the drawing is fitted afresh.
+- V2 (R5, tap targets at least 44 px): the base size of buttons, dropdowns and fields went from 38 px to 44 px; Sync and About this plan from 30 px to 44 px; the panel handle from 30 px to 44 px; the step selector from 42 px to 44 px; the North slider from 38 px to 44 px; the Privacy and Terms links in the top bar from about 17 px to 44 px; a tick box label from about 20 px to 44 px. At 360 px the top bar wraps as before and is about 30 px taller.
+- V4 (pinch zoom, `user-scalable=no`): not changed. Rule R5 asks for finger-size targets, no hover-only actions and 360 px width; it says nothing about page zoom. The drawing has its own two-finger zoom. Left for an owner decision.
+- Tests: `mobile-only.test.js` (no browser) and `e2e/mobile-only.spec.js` (the note at 1000 and 1366 px, the app at 360 and 999 px, a wide window made narrow, and every tap target measured on all ten steps and in About this plan at 360 and 390 px). Browser tests that ran at the laptop size 1366 x 700, or at the Playwright default 1280 x 720, now run at the phone size 390 x 844 (`playwright.config.js` sets it as the default); the Astro layer run at 1366 x 768 now runs at 999 x 700, the widest phone screen; ten-steps looks for the step selector instead of the laptop step list. The seven tests of laptop-only keys (`compare-keys`, `locked-keys`, three in `edit-plan`) are skipped with the reason written next to them (laptop.js is not loaded), not deleted; the tap part of one of them is kept as a new phone test ("a corner can be selected by a tap in Edit plan").
+- Privacy and terms pages: the version stamp only (no wording change).
+
 ## 1.2.0 - 2026-12-17
 
 Minor: the Astro layer (layer 2), a ring outside the 16-zone chakra. Off by default. Layer 1 (the 16 zones, the centre and North) keeps its numbers and colours. The drawing format is still 2; an old drawing opens as before (the switch is absent, so it is off).
