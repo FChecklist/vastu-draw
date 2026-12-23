@@ -21,7 +21,7 @@ test('V1: a short note for laptops is on the page, with the 139 mark, and app.cs
   assert.match(note[1], /class="m139">१३९</, 'the 139 mark is in the note');
   const css = read('app.css');
   assert.match(css, /\.desktop-note\{display:none\}/, 'the note is hidden on phones');
-  assert.match(css, /@media screen and \(min-width:1000px\)\{\s*body>\*:not\(\.desktop-note\)\{display:none!important\}\s*\.desktop-note\{display:block/, 'at 1000 px and more the app is hidden and the note shown');
+  assert.match(css, /@media screen and \(min-width:1000px\)\{\s*body\.app>\*:not\(\.desktop-note\)\{display:none!important\}\s*\.desktop-note\{display:block/, 'at 1000 px and more the app is hidden and the note shown');
 });
 
 test('V1: the screen still starts without laptop.js, and the phone screen is used when there is no laptop screen', () => {
@@ -58,4 +58,15 @@ test('M1: the search box and object row rules from laptop.css are in app.css', (
 test('no text in the loaded scripts tells the user to use arrow keys', () => {
   const loaded = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
   for (const f of loaded) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\//g, ''), /arrow keys/i, f);
+});
+
+// Round-2 audit MJ1: the phones-only hide rule is tied to the app page, so the other pages that load app.css are not hidden
+test('V1: the hide rule applies to the app page only (body.app); the other pages are not marked as the app page', () => {
+  assert.match(read('index.html'), /<body class="app">/);
+  assert.doesNotMatch(read('app.css').replace(/\/\*[\s\S]*?\*\//g, ''), /(^|[^.\w])body>\*:not\(\.desktop-note\)/, 'the note rule is not unscoped');
+  for (const f of ['privacy.html', 'terms.html', '404.html', 'sample.html']) {
+    const html = read(f);
+    assert.match(html, /href="app\.css"/, `${f} loads app.css`);
+    assert.doesNotMatch(html, /<body[^>]*class="[^"]*\bapp\b/, `${f} is not the app page`);
+  }
 });

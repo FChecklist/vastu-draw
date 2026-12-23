@@ -91,10 +91,11 @@ tr[data-obj]{cursor:pointer}
 /* 1.2.1 audit round (M2): an object row of the step 4 list is tapped to pick the object, so it is 44 px high too */
 tr[data-obj] td{height:44px}
 /* V1 (phones only, owner decision A of 23 Dec 2026): at 1000 px wide and more (the width the Sumeet Vastu app uses) the app is
-   hidden and a short note says it is for phones. Screen only: printing a report is not changed. */
+   hidden and a short note says it is for phones. Screen only: printing a report is not changed. Only the app page (body.app in index.html):
+   the privacy, terms, 404 and sample pages also load app.css and show as before at every width. */
 .desktop-note{display:none}
 @media screen and (min-width:1000px){
-  body>*:not(.desktop-note){display:none!important}
+  body.app>*:not(.desktop-note){display:none!important}
   .desktop-note{display:block;max-width:520px;margin:15vh auto 0;padding:2rem;text-align:center;font-size:16px}
   .desktop-note a{color:#1c2b3a}
 }
