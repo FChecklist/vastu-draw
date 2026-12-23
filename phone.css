@@ -19,9 +19,15 @@ body.phone button,body.phone .btn,body.phone select,body.phone input:not([type=c
 /* VDRW 1.2.1 (CHG-VDRW-20261223-001, owner rule R5: every tap target at least 44 px): the panel handle (was 30 px), the step
    selector (was 42 px), the North slider (was 38 px) and the Privacy and Terms links in the top bar (were about 17 px) */
 body.phone #handle{min-height:44px}
-body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px}
+/* 1.2.1 audit round (M2): tap targets are 44 px wide as well. The five zoom and undo buttons were 30 to 35 px wide. To fit them at
+   360 px, the gaps in the bottom bar are 2 px, and the bar and the Back and Next buttons have less side padding. If a phone's font is wider, the bottom bar wraps
+   onto a second line instead of running off the screen. */
+body.phone footer{flex-wrap:wrap;gap:2px;padding:5px 6px}
+body.phone #zoomers{gap:2px}
+body.phone #back,body.phone #next{padding:7px 4px}
 body.phone td{padding:10px 4px}
-body.phone #zoomers button{padding:7px 9px}
+body.phone #zoomers button{padding:7px 4px;min-width:44px}
 body.phone #steps,body.phone #hint{display:none}
 body.phone #tools{padding:4px 8px}
 

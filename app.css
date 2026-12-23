@@ -85,6 +85,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
    R5 (finger first): every tap target is at least 44 px high. The base size above went from 38 px to 44 px, and the
    Sync and About this plan buttons from 30 px to 44 px. A tick box is tapped by its whole label, so the label is 44 px high. */
 label.check{min-height:44px}
+/* 1.2.1 audit round (M1): these two rules were in laptop.css but were not for the laptop only, so they stay with the phone screen */
+tr[data-obj]{cursor:pointer}
+#find{width:100%;margin:6px 0}
+/* 1.2.1 audit round (M2): an object row of the step 4 list is tapped to pick the object, so it is 44 px high too */
+tr[data-obj] td{height:44px}
 /* V1 (phones only, owner decision A of 23 Dec 2026): at 1000 px wide and more (the width the Sumeet Vastu app uses) the app is
    hidden and a short note says it is for phones. Screen only: printing a report is not changed. */
 .desktop-note{display:none}
