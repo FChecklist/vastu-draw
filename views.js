@@ -71,7 +71,9 @@ chrome_ = function (r, c) {
 };
 /* one drawing, two screens: switch when the window or phone turns */
 function useScreen() {
-  const mode = isPhone() ? "phone" : "laptop";
+  /* VDRW 1.2.1 (CHG-VDRW-20261223-001, owner rule V1): the app is for phones only, so laptop.js is not loaded and there is no
+     laptop screen to build. Then the phone screen is used at every width (at 1000 px and more the app is hidden by app.css). */
+  const mode = isPhone() || !Screen.build.laptop ? "phone" : "laptop";
   if (mode === Screen.mode) return;
   Screen.mode = mode;
   document.body.classList.toggle("phone", mode === "phone");

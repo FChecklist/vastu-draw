@@ -41,3 +41,11 @@
   document.addEventListener("click", e => { const b = e.target.closest("[data-photoroom]"); if (b && rooms()[+b.dataset.photoroom]) focusRoom(+b.dataset.photoroom); });
   Screen.leavePhone = () => { steps.remove(); roomBar.remove(); handle.remove(); size = 0; handle.textContent = SIZES[0][1]; document.body.classList.remove("tall", "gone"); };
 })();
+
+/* VDRW 1.2.1 (CHG-VDRW-20261223-001). Date 2026-12-23. Owner rule V1: phones only.
+   laptop.js used to start the screen (these lines were at its end). It is no longer loaded, so the screen starts here, at the same
+   point in the page as before. At 1000 px wide and more app.css hides the app; a hidden drawing has no size, so when the window
+   becomes narrow again the drawing is fitted afresh. */
+matchMedia("(max-width:760px), (pointer:coarse) and (max-height:600px)").addEventListener("change", useScreen);
+matchMedia("screen and (min-width:1000px)").addEventListener("change", e => { if (!e.matches) { draw(); fit(); } });
+useScreen();
