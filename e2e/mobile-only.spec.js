@@ -171,7 +171,7 @@ test.describe('the step 4 search box and object rows at 360 x 740', () => {
   test('the bottom bar (Back, undo, redo, zoom, Fit, Next) stays on one line', async ({ page }) => {
     await page.goto('/index.html');
     await ready(page);
-    const h = await page.locator('footer').evaluate(el => el.getBoundingClientRect().height);
-    expect(h, 'one line of 44 px buttons plus the bar padding').toBeLessThan(60);
+    const m = await page.locator('footer').evaluate(el => ({ h: el.getBoundingClientRect().height, parts: ['#back', '#zoomers', '#next'].map(s => s + ' ' + Math.round(document.querySelector(s).getBoundingClientRect().width)).join(', ') }));
+    expect(m.h, 'one line of 44 px buttons plus the bar padding (widths: ' + m.parts + ')').toBeLessThan(60);
   });
 });

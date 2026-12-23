@@ -21,11 +21,11 @@ body.phone button,body.phone .btn,body.phone select,body.phone input:not([type=c
 body.phone #handle{min-height:44px}
 body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px}
 /* 1.2.1 audit round (M2): tap targets are 44 px wide as well. The five zoom and undo buttons were 30 to 35 px wide. To fit them at
-   360 px, the gaps in the bottom bar are 2 px, and the bar and the Back and Next buttons have less side padding. If a phone's font is wider, the bottom bar wraps
+   360 px (also with wider fonts, such as on Linux), the five sit side by side with no gap (each keeps its border), the bar has 2 px gaps, and the bar and the Back and Next buttons have less side padding. If a phone's font is wider, the bottom bar wraps
    onto a second line instead of running off the screen. */
-body.phone footer{flex-wrap:wrap;gap:2px;padding:5px 6px}
-body.phone #zoomers{gap:2px}
-body.phone #back,body.phone #next{padding:7px 4px}
+body.phone footer{flex-wrap:wrap;gap:2px;padding:5px 4px}
+body.phone #zoomers{gap:0}
+body.phone #back,body.phone #next{padding:7px 3px}
 body.phone td{padding:10px 4px}
 body.phone #zoomers button{padding:7px 4px;min-width:44px}
 body.phone #steps,body.phone #hint{display:none}
