@@ -2,7 +2,7 @@
 // Purpose: one quota-failure test per path. Each asserts the memory state, the saved copy on disk, the stored photos and the one message.
 const { test, expect } = require('@playwright/test');
 const { loadGolden, fixture } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const photoIds = page => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).sort().join());

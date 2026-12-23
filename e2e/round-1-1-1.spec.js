@@ -2,7 +2,7 @@
 // Why: Save must never say "Details saved" when nothing was written, and must not say the details were not kept when they were.
 const { test, expect } = require('@playwright/test');
 const { loadGolden } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 // A saved drawing that cannot be read, found at start-up (the app keeps its copy and writes nothing over it until a real change).
 test('About Save with an unreadable saved drawing and nothing typed says nothing was written, and leaves the saved text alone', async ({ page }) => {

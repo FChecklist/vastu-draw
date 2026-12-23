@@ -1,5 +1,6 @@
 // Project VDRW. Version 1.2.0. Date 2026-12-17. Change CHG-VDRW-20261217-001.
-// Purpose: browser tests for the Astro layer (layer 2) at 360 x 740 (phone) and 1366 x 768 (laptop): off by default; on shows the 12
+// Purpose: browser tests for the Astro layer (layer 2) at 360 x 740 and 390 x 844 (phone) and 999 x 700 (the widest phone screen;
+// 1.2.1, owner rule V1: the app is hidden at 1000 px and more, so the earlier 1366 x 768 laptop run became this one): off by default; on shows the 12
 // arcs; a tap on a sign shows its line; the ring does not turn with North; the setting survives a reload; an old drawing loads
 // unchanged; layer 1 is identical on and off; labels are at least 12 px; a refused save rolls the switch back with no success message.
 const { test, expect } = require('@playwright/test');
@@ -19,7 +20,7 @@ async function openChakra(page) {
   await expect(page.locator('#board circle').first()).toBeAttached();
 }
 
-for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }], ['390 x 844 phone', { width: 390, height: 844 }], ['1366 x 768 laptop', { width: 1366, height: 768 }]]) {
+for (const [name, viewport] of [['360 x 740 phone', { width: 360, height: 740 }], ['390 x 844 phone', { width: 390, height: 844 }], ['999 x 700 widest phone screen', { width: 999, height: 700 }]]) {
   test.describe(`Astro layer at ${name}`, () => {
     test.use({ viewport });
 

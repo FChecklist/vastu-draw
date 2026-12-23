@@ -1,7 +1,7 @@
 // Project VDRW. Version 1.1.0. Date 2026-12-17. Round 29 (audit A6): About date and property type, typed-box controls, and the crossing-warning gate.
 const { test, expect } = require('@playwright/test');
 const { loadGolden } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 const failSaves = page => page.evaluate(() => {
   const o = Storage.prototype.setItem; window.__o = o; window.__noSave = true;

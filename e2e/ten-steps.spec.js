@@ -4,14 +4,15 @@
 // This is a real browser run in CI, not a source read. It does not test each step's buttons (those are
 // covered in part by the draw, import, photo and refusal tests).
 const { test, expect } = require('@playwright/test');
-// Checklist 063: the ten steps must also open at the laptop size 1366 by 700 pixels.
-test.use({ viewport: { width: 1366, height: 700 } });
+// Checklist 063 asked for the laptop size 1366 by 700 pixels. Since 1.2.1 (CHG-VDRW-20261223-001, owner rule V1: phones only) the app
+// is hidden at 1000 px and more, so the ten steps are walked at the phone size 390 by 844, where the step list is the step selector.
+test.use({ viewport: { width: 390, height: 844 } });
 
 test('all ten drawing steps open with no page error and show a panel', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto('/index.html');
-  await expect(page.locator('#steps')).toBeVisible();
+  await expect(page.locator('#stepPick')).toBeVisible();
 
   for (let n = 0; n < 10; n++) {
     await page.evaluate(step => go(step), n);

@@ -4,7 +4,7 @@
 //   - M2: a drawing that cannot be saved (a full device) puts the previous photo set back and never says "opened" or "cleared".
 const { test, expect } = require('@playwright/test');
 const { loadGolden, fixture } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const photoIds = page => page.evaluate(async () => (await store('readonly', s => s.getAll())).map(p => p.id).sort().join());
@@ -19,7 +19,7 @@ async function firstWindowStillEdits(first) {
 
 // A second window that was opened, then the first window saved a change, then the second window is hidden: it must not write the stale copy back.
 test('M1: a stale second window that is hidden does not write its old copy over the first window\'s newer save', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const first = await ctx.newPage(); await loadGolden(first);
   const second = await ctx.newPage(); await second.goto('/index.html');
   await expect.poll(() => second.evaluate(() => D && D.info !== undefined)).toBe(true);
@@ -36,7 +36,7 @@ test('M1: a stale second window that is hidden does not write its old copy over 
 
 for (const how of ['hidden', 'closed']) {
   test(`M1: a second window that is ${how} does not make the first window read-only`, async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const first = await ctx.newPage(); await loadGolden(first);   // loadGolden opens the page and saves the golden drawing once
     const second = await ctx.newPage(); await second.goto('/index.html');   // boots with the saved drawing
     await expect.poll(() => second.evaluate(() => D && D.info !== undefined)).toBe(true);

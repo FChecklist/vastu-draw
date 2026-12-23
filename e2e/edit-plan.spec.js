@@ -7,7 +7,7 @@
 //   - "Centre moved, re-confirm?" shows only when the centre really moved, with Undo; renaming alone does not clear it
 const { test, expect } = require('@playwright/test');
 const { loadGolden, screenOf, pointerDrag } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 test('the Edit plan switch is on every step and turns on and off', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
@@ -300,7 +300,9 @@ test('Done ends a wall chain: tap, Done, tap does not draw a wall; Finish wall d
   expect(await page.evaluate(() => start)).toBeNull();
 });
 
-test('laptop keys on a selected wall and door: arrows move, Shift moves more, Delete removes', async ({ page }) => {
+// 1.2.1 (CHG-VDRW-20261223-001, owner rule V1: phones only): the keys belong to the laptop screen (laptop.js), which is no longer loaded.
+// The test is kept, skipped, for the day the laptop screen comes back.
+test.skip('laptop keys on a selected wall and door: arrows move, Shift moves more, Delete removes', async ({ page }) => {
   await loadGolden(page);
   await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
   const w = await page.evaluate(() => { const w = P().walls[0]; return { id: w.id, y: E.node(P(), w.a).y }; });
@@ -416,7 +418,9 @@ test('the page saves when it is hidden or closed', async ({ page }) => {
   }
 });
 
-test('keys do nothing to a wall or door while Before is protected, and say why', async ({ page }) => {
+// 1.2.1 (CHG-VDRW-20261223-001, owner rule V1: phones only): the keys belong to the laptop screen (laptop.js), which is no longer loaded.
+// The test is kept, skipped, for the day the laptop screen comes back.
+test.skip('keys do nothing to a wall or door while Before is protected, and say why', async ({ page }) => {
   await loadGolden(page); await lockIt(page);
   await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
   const snap = await page.evaluate(() => JSON.stringify([P(), D.openings]));
@@ -511,7 +515,9 @@ test('corner dots show on step 3 (Rooms and openings) without Edit plan, as the 
   expect(dots).toBeGreaterThanOrEqual(await page.evaluate(() => P().nodes.length));
 });
 
-test('a corner can be selected by a tap and nudged with the arrow keys; Delete leaves it; protected under Before', async ({ page }) => {
+// 1.2.1 (CHG-VDRW-20261223-001, owner rule V1: phones only): the keys belong to the laptop screen (laptop.js), which is no longer loaded.
+// The test is kept, skipped, for the day the laptop screen comes back.
+test.skip('a corner can be selected by a tap and nudged with the arrow keys; Delete leaves it; protected under Before', async ({ page }) => {
   await loadGolden(page);
   await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
   const n = await page.evaluate(() => ({ id: P().nodes[0].id, x: P().nodes[0].x, y: P().nodes[0].y }));
@@ -528,6 +534,16 @@ test('a corner can be selected by a tap and nudged with the arrow keys; Delete l
   const x1 = await page.evaluate(id => E.node(P(), id).x, n.id);
   await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(id => E.node(P(), id).x, n.id)).toBe(x1);
+});
+
+// 1.2.1: the phone part of the skipped test above: a corner is selected by a tap in Edit plan.
+test('a corner can be selected by a tap in Edit plan', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => go(3)); await page.locator('#tools button[data-edit]').click();
+  const n = await page.evaluate(() => ({ id: P().nodes[0].id, x: P().nodes[0].x, y: P().nodes[0].y }));
+  const at = await screenOf(page, n);
+  await page.mouse.click(at.x, at.y);
+  expect(await page.evaluate(() => sel)).toEqual({ t: 'node', id: n.id });
 });
 
 test('Upload stays in the tool bar on the Trace walls step while Edit plan is on', async ({ page }) => {
