@@ -17,7 +17,7 @@ How sync will keep your drawing private, once it is available (plain words, as c
 ## Phones only (1.2.1)
 - Owner rule V1 (UX standard of 23 Dec 2026): Vastu Draw is for phones, operated by finger. At 1000 px wide and more the app is hidden and a short note is shown (`#desktopNote` in `index.html`, the rule at the end of `app.css`); the width is the one the Sumeet Vastu app uses.
 - `laptop.css` and `laptop.js` are kept in the repo but are not loaded. The screen is started at the end of `phone.js`. Adding the two lines back to `index.html` would bring the laptop screen back (`views.js` uses it only when `laptop.js` is loaded).
-- Rule R5: every tap target is at least 44 px high. Tests: `node --test mobile-only.test.js` and `e2e/mobile-only.spec.js` (measures every control on all ten steps at 360 and 390 px).
+- Rule R5: every tap target is at least 44 x 44 px. Tests: `node --test mobile-only.test.js` and `e2e/mobile-only.spec.js` (measures the width and height of every control and object row on all ten steps, with Edit plan on, and in About this plan, Compare, the report and the Sync box, at 360 and 390 px).
 
 ## Astro layer (layer 2, 1.2.0)
 - `astro.js`: the owner's Astro Vastu table as data (12 signs over 32 padas, 11.25 degrees each, compass degrees clockwise, N1 at 315). `Astro.lookup(deg)` gives the sign and pada; `Astro.ring(...)` draws the outer ring. Source: owner's own document, not published; the caption says so.

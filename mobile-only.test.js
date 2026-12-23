@@ -47,3 +47,15 @@ test('R5: the controls named in the review are 44 px: base controls, Sync, About
   assert.match(phone, /body\.phone #handle\{min-height:44px\}/);
   assert.match(phone, /body\.phone #stepPick\{[^}]*min-height:44px;/);
 });
+
+// 1.2.1 audit round: the two rules from laptop.css that the phone screen needs, and no "arrow keys" text in the files the page loads
+test('M1: the search box and object row rules from laptop.css are in app.css', () => {
+  const css = read('app.css');
+  assert.match(css, /tr\[data-obj\]\{cursor:pointer\}/);
+  assert.match(css, /#find\{width:100%;margin:6px 0\}/);
+  assert.match(css, /tr\[data-obj\] td\{height:44px\}/, 'an object row is 44 px high');
+});
+test('no text in the loaded scripts tells the user to use arrow keys', () => {
+  const loaded = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  for (const f of loaded) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\//g, ''), /arrow keys/i, f);
+});
