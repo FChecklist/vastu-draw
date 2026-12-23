@@ -3,7 +3,7 @@ body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;font
 header{display:flex;align-items:center;gap:10px;padding:6px 12px;background:#1c2b3a;color:#fff;flex:none}
 header a{color:#fff;margin-left:auto}
 nav,.bar{display:flex;gap:6px;overflow-x:auto;padding:5px 8px;background:#fff;border-bottom:1px solid #e3ded4;flex:none}
-button,.btn,select,input,textarea{font:inherit;color:#1c2b3a;background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:7px 11px;min-height:38px}
+button,.btn,select,input,textarea{font:inherit;color:#1c2b3a;background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:7px 11px;min-height:44px}
 button,.btn,select{cursor:pointer;white-space:nowrap}
 button.sel{border-color:#c8650a;background:#fdf0e2}
 button.primary{background:#c8650a;border-color:#c8650a;color:#fff}
@@ -56,7 +56,7 @@ button.pic svg{width:46px;height:36px;flex:none}
 .chip{display:inline-block;width:20px;height:20px;border-radius:5px;border:1px solid #888;vertical-align:middle}
 .marks img{max-width:150px;max-height:110px}
 .compass h4{margin:10px 0 4px}.compass .two input{width:100%}.result{background:#fdf0e2;border-radius:8px;padding:8px 10px;margin:10px 0}
-#syncButton{min-height:30px;padding:3px 10px;margin-left:auto;font-size:13px}header #syncButton+*{margin-left:0}header a{margin-left:auto}header a~#syncButton{margin-left:8px}#syncButton.on{border-color:#2f7d3a;color:#2f7d3a}#syncButton.waiting{border-color:#c8650a;color:#c8650a}
+#syncButton{min-height:44px;padding:3px 10px;margin-left:auto;font-size:13px}header #syncButton+*{margin-left:0}header a{margin-left:auto}header a~#syncButton{margin-left:8px}#syncButton.on{border-color:#2f7d3a;color:#2f7d3a}#syncButton.waiting{border-color:#c8650a;color:#c8650a}
 #syncBox{position:fixed;inset:0;z-index:28;background:rgba(28,43,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}#syncBox[hidden]{display:none}
 #syncBox>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%}#syncBox input{width:100%;font-size:20px;text-transform:uppercase;letter-spacing:2px}.code{font:700 26px/1.4 Consolas,monospace;text-align:center;letter-spacing:2px;background:#fdf0e2;border-radius:8px;padding:8px}
 .stages{border-bottom:1px solid #e3ded4;padding-bottom:8px}
@@ -68,7 +68,7 @@ button.pic svg{width:46px;height:36px;flex:none}
 .m139{margin:0 auto;font-weight:700;color:#f5820a;white-space:nowrap}
 
 /* VDRW 1.1.0 (CHG-VDRW-20261214-001): Edit plan bar, the "Centre moved" note, and the About this plan sheet */
-#aboutBtn{min-height:30px;padding:3px 10px;font-size:13px;margin-left:8px}
+#aboutBtn{min-height:44px;padding:3px 10px;font-size:13px;margin-left:8px}
 #backupWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fff6b8;border-bottom:1px solid #c8650a;font-weight:600}#backupWarn[hidden]{display:none}
 #foreignWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fde8e8;border-bottom:1px solid #b3362c;font-weight:600}#foreignWarn[hidden]{display:none}
 #busyWarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;background:#fdf0e2;border-bottom:1px solid #c8650a;font-weight:600}#busyWarn[hidden]{display:none}
@@ -80,3 +80,22 @@ button.pic svg{width:46px;height:36px;flex:none}
 @media print{#aboutBox,#centreNote{display:none!important}}
 /* VDRW 1.1.0: a visible focus ring for keyboard users */
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-within{outline:3px solid #c8650a;outline-offset:2px}
+
+/* VDRW 1.2.1 (CHG-VDRW-20261223-001). Date 2026-12-23. Owner UX standard of 23 Dec 2026.
+   R5 (finger first): every tap target is at least 44 px high. The base size above went from 38 px to 44 px, and the
+   Sync and About this plan buttons from 30 px to 44 px. A tick box is tapped by its whole label, so the label is 44 px high. */
+label.check{min-height:44px}
+/* 1.2.1 audit round (M1): these two rules were in laptop.css but were not for the laptop only, so they stay with the phone screen */
+tr[data-obj]{cursor:pointer}
+#find{width:100%;margin:6px 0}
+/* 1.2.1 audit round (M2): an object row of the step 4 list is tapped to pick the object, so it is 44 px high too */
+tr[data-obj] td{height:44px}
+/* V1 (phones only, owner decision A of 23 Dec 2026): at 1000 px wide and more (the width the Sumeet Vastu app uses) the app is
+   hidden and a short note says it is for phones. Screen only: printing a report is not changed. Only the app page (body.app in index.html):
+   the privacy, terms, 404 and sample pages also load app.css and show as before at every width. */
+.desktop-note{display:none}
+@media screen and (min-width:1000px){
+  body.app>*:not(.desktop-note){display:none!important}
+  .desktop-note{display:block;max-width:520px;margin:15vh auto 0;padding:2rem;text-align:center;font-size:16px}
+  .desktop-note a{color:#1c2b3a}
+}

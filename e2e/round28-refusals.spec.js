@@ -1,7 +1,7 @@
 // Project VDRW. Version 1.1.0. Date 2026-12-17. Round 28 (audit A5): a refused save never reads as success, and the typed boxes and the photo message are tested.
 const { test, expect } = require('@playwright/test');
 const { loadGolden, fixture } = require('./helpers');
-test.use({ viewport: { width: 1366, height: 700 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 const failSaves = page => page.evaluate(() => {
   const o = Storage.prototype.setItem; window.__o = o; window.__noSave = true;

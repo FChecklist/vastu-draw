@@ -33,7 +33,8 @@ function editPanel() {
   const w = sel?.t === "wall" && P().walls.find(x => x.id === sel.id), op = sel?.t === "op" && D.openings.find(o => o.id === sel.id), it = sel?.t === "item" && D.items.find(x => x.id === sel.id);
   let what = "Nothing selected. Tap a wall, door, window or item.", extra = "";
   const nd = sel?.t === "node" && P().nodes.find(n => n.id === sel.id);
-  if (nd) what = `Selected: corner C${P().nodes.indexOf(nd) + 1}. Drag it, or use the arrow keys on a laptop.`;
+  /* VDRW 1.2.1 (CHG-VDRW-20261223-001): phones only, so there are no arrow keys to mention (they were in laptop.js, no longer loaded) */
+  if (nd) what = `Selected: corner C${P().nodes.indexOf(nd) + 1}. Drag it to move it.`;
   if (w) what = `Selected: wall ${wallNo(w.id)}. Drag it to move it. Drag a round end to move one corner.`;
   if (op) { what = `Selected: ${label(op)} (${op.type}). Drag it along the wall.`; if (op.type === "door") extra = `<button data-main class="${op.main ? "sel" : ""}">Main door</button>`; }
   if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
@@ -155,7 +156,7 @@ function editDelete() {
   }
   else if (sel.t === "op") { const id = sel.id; change(() => { D.openings = D.openings.filter(o => o.id !== id); sel = null; }); }
 }
-/* arrow keys on a selected wall (0.25 ft, Shift 1 ft) or door/window (1 %, Shift 5 %): see laptop.js */
+/* arrow keys on a selected wall (0.25 ft, Shift 1 ft) or door/window (1 %, Shift 5 %): see laptop.js (not loaded since 1.2.1, phones only) */
 function editNudge(dir, big) {
   if (photoBusy) { toast(BUSY_MSG); return; }
   if (wallsLocked()) return;

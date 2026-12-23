@@ -4,7 +4,9 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: 'e2e',
-  use: { baseURL: 'http://localhost:8080' },
+  // 1.2.1 (CHG-VDRW-20261223-001, owner rule V1): the app is for phones only and is hidden at 1000 px and more, so a test that sets
+  // no size runs at a phone size (390 x 844) instead of the Playwright default 1280 x 720.
+  use: { baseURL: 'http://localhost:8080', viewport: { width: 390, height: 844 } },
   // One worker: the tests share one small web server, and one worker is the setting the suite has been run with here and in CI.
   workers: 1,
   // Serve the static app from the repo root for the duration of the test run.

@@ -6,6 +6,9 @@
 // Checklist 064 (second test below): on an unlocked plan the arrows move, R turns and Ctrl+Z undoes.
 // 044 stays NO until all seven have tests.
 const { test, expect } = require('@playwright/test');
+// 1.2.1 (CHG-VDRW-20261223-001, owner rule V1: phones only): the keys belong to the laptop screen (laptop.js), which is no longer loaded.
+// The tests are kept, skipped, for the day the laptop screen comes back.
+test.skip(true, 'laptop keys: laptop.js is not loaded since 1.2.1 (owner rule V1, phones only)');
 
 test('on a locked Before plan, Delete and arrow keys do not change the object', async ({ page }) => {
   const pageErrors = [];
