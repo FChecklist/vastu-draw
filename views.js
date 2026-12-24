@@ -54,9 +54,12 @@ function tidyLabels() {
   const taken = [];
   for (const { e, rank: n } of labels) {
     const size = +e.getAttribute("font-size"), w = e.textContent.length * size * .62, x = +e.getAttribute("x") - w / 2, y = +e.getAttribute("y") - size * .6;
-    const box = [x - k, y, x + w + k, y + size * 1.2];
-    if (n && taken.some(t => box[0] < t[2] && t[0] < box[2] && box[1] < t[3] && t[1] < box[3])) e.setAttribute("display", "none");
-    else taken.push(box);
+    const boxAt = dy => [x - k, y + dy, x + w + k, y + dy + size * 1.2];
+    const free = b => !taken.some(t => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]);
+    /* VDRW 1.3.1: a room name that would cover "Centre" or the main door is moved down or up a little, not hidden */
+    const dy = (n === 2 ? [0, -1.4, 1.4, -2.8, 2.8] : [0]).map(m => m * size).find(d => !n || free(boxAt(d)));
+    if (dy === undefined) e.setAttribute("display", "none");
+    else { if (dy) e.setAttribute("y", +e.getAttribute("y") + dy); taken.push(boxAt(dy)); }
   }
 }
 

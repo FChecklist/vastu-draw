@@ -309,7 +309,7 @@ function chakraSvg(v,size,astroLabels=true){
  if(zonesOn()){s+=`<g data-layer="z16">`;
   s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-opacity=".6" stroke-width="${k}"/>`).join("");
   for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-opacity=".55" stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
-  for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
+  for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k).replace("<text","<text data-gate")}
   s+=`</g>`}
  /* the 12 AstroVastu slices are unequal: each starts where the owner's table starts (astro.js); no value is added here */
  if(astro)s+=Astro.SIGNS.map(g=>{const q=on(R*Astro.RING_IN,g.start);return`<line data-astro-spoke="${g.index}" x1="${c.x}" y1="${c.y}" x2="${q.x}" y2="${q.y}" stroke="#6b4f9e" stroke-width="${1.6*k}"/>`}).join("");
@@ -382,7 +382,7 @@ const notYet=`<p><b>Directions come after the centre and North are confirmed.</b
 const chartNotYet=`<p><b>The area chart comes after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
 const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
 const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","Take the compass readings at the main door. North is set for you.","Each door with its gate and zone.","Floor share in each direction.","Choose a room, then add a photo, colour and comment for each thing in it.","Open the report, print it, or keep your drawing."];
-const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move corner"],["erase","🗑 Delete wall"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
+const TOOLS={1:[["wall","✎ Wall"],["move","✥ Move"],["erase","🗑 Delete"],["pan","✋ Pan"]],2:[["name","🏷 Name room"],["length","📏 Real length"],["door","🚪 Add door"],["window","▦ Add window"],["pick","☝ Select"]]};
 let shownStep=-1,held=false,onField=false;
 /* a button must not be rebuilt while it is being pressed, or the first tap after typing is lost */
 /* lists, fields and file buttons are left alone: redrawing the panel would close the list or lose the chosen file */
@@ -397,7 +397,7 @@ function chrome_(r,c){
  const nav=$("#steps"),bar=$("#tools"),navX=nav.scrollLeft,barX=bar.scrollLeft;
  nav.innerHTML=STEPS.map((s,i)=>`<button data-go="${i}" class="${i===stepNo?"sel":""}">${i+1} ${s}</button>`).join("");
  let t=(TOOLS[stepNo]||[]).map(([k,l])=>`<button data-tool="${k}" class="${tool===k?"sel":""}">${l}</button>`).join("");
- if(stepNo===1)t=`<button class="primary" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden>`+t+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
+ if(stepNo===1)t=t+`<button class="primary" data-pickfile>⬆ Upload</button><input data-upload type="file" hidden>`+(D.photo?`<button data-hidephoto>${showPhoto?"Hide":"Show"} photo</button>`:"");
  if(stepNo===3)t=Object.keys(ITEMS).map(g=>`<button data-group="${esc(g)}" class="${g===group?"sel":""}">${esc(g)}</button>`).join("");
  /* VDRW 1.1.0: the Edit plan switch sits first on every step; while it is on, its own tools replace the step tools */
  if(typeof editBar==="function")t=editBar(t);
@@ -433,7 +433,7 @@ function stepPanel(r,c){const i=D.info;
  if(stepNo===1)return(D.wallsSuggested?`<p class="warn"><b>Orange dashed walls are suggestions.</b> Move or delete wrong ones with your finger, add missing ones.</p><div class="row"><button class="primary" data-wallsok>✓ These walls are right</button></div>`:"")+(D.wallsSuggested?"<b>Rooms are counted after you confirm.</b> ":`<b>${r.length} room(s)</b> · `)+`${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
-  if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Length, like 15'2 or 15.2</label><input id="real" value="${esc(ft(ask.len).replace(/"/g,""))}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
+  if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label for="real">Length in feet, like 15.5</label><input id="real" inputmode="decimal" value="${Math.round(ask.len/D.perFt*100)/100}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
   const op=sel?.t==="op"&&D.openings.find(o=>o.id===sel.id);
   if(op)return`<b>${label(op)} on ${wallNo(op.wall)}</b><div class="row">${op.type==="door"?`<button data-main class="${op.main?"sel":""}">Main door</button>`:""}<button data-delop>🗑 Delete</button><button class="primary" data-done>✓ Done</button></div><label>Width (ft)</label><select data-op="width">${sizeList(+op.width,1,12,.25)}</select><label>Height (ft)</label><select data-op="height">${sizeList(+op.height,1,10,.25)}</select><label>Position along the wall (%)</label><input data-op="t" type="number" min="2" max="98" value="${Math.round(op.t*100)}">`;
   return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${nameTable(r)}${checkTable(r)}<label>Ceiling height (ft)</label><select data-info="ceiling">${sizeList(i.ceiling,7,20,.5)}</select>`}
@@ -588,7 +588,7 @@ document.addEventListener("click",async e=>{
  else if(d.place){placing=placing===d.place?null:d.place;sel=null;draw();if(placing)toast("Now tap the plan to place it")}
  else if("own" in d){const room=ask.room,name=$("#own").value.trim();ask=null;change(()=>E.setName(P(),room,name))}
  else if(d.name!==undefined){const room=ask.room;ask=null;change(()=>E.setName(P(),room,d.name))}
- else if("real" in d){const v=Reader.parseLength($("#real").value);if(!(v>=.5&&v<=2000)){toast("Type a length from 0.5 to 2000 feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
+ else if("real" in d){const box=$("#real"),v=box.value===box.defaultValue?ask.len/D.perFt:Reader.parseLength(box.value);/* an untouched box keeps the exact length */if(!(v>=.5&&v<=2000)){toast("Type a length from 0.5 to 2000 feet");return}const a=ask;ask=sel=null;change(()=>{D.perFt=a.len/v;D.measured=true})}
  else if("fitSize" in d){const v=checks(rooms()).map(x=>x.f.net/((x.p.a+.5)*(x.p.b+.5))).map(Math.sqrt).sort((a,b)=>a-b);if(v.length)change(()=>{D.perFt=v[v.length>>1];D.measured=true})}
 
  else if("main" in d&&typeof wallsLocked==="function"&&wallsLocked()){}/* VDRW 1.1.0: the main-door switch is protected with Before */

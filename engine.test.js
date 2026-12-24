@@ -109,3 +109,13 @@ test('compass: averages go round the circle', () => {
   assert.ok(Math.min(n.facing, 360 - n.facing) < 1e-6 && n.gap < 1e-6);
   assert.strictEqual(E.compass(['', '', ''], [90]).facing, null);
 });
+
+/* VDRW 1.3.1 */
+test('two places in one space show both names; a place that can be left out keeps the old rule', () => {
+  const E2 = require('./engine.js'), p = E2.empty();
+  [[0, 0, 300, 0], [300, 0, 300, 200], [300, 200, 0, 200], [0, 200, 0, 0]].forEach(([a, b, c, d]) => E2.addWall(p, { x: a, y: b }, { x: c, y: d }));
+  p.names = [{ x: 50, y: 50, name: 'Toilet' }, { x: 200, y: 100, name: 'Living room' }];
+  require('node:assert').equal(E2.rooms(p)[0].name, 'Toilet + Living room');
+  p.names[1].name = 'Balcony';
+  require('node:assert').equal(E2.rooms(p)[0].name, 'Toilet');
+});

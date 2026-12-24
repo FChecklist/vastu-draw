@@ -88,3 +88,22 @@ test("straighten: crossed dots are refused, size is the longer sides, an upright
   R.warp(src, 2, 2, box, out, 2, 2);
   assert.deepEqual([...out], [...src]);
 });
+
+/* VDRW 1.3.1: plans on which no walls were found */
+const picture = (w, h, paper, inkShade, boxes) => {
+  const px = new Uint8Array(w * h * 4).fill(paper);
+  for (let i = 3; i < px.length; i += 4) px[i] = 255;
+  for (const [x, y, bw, bh] of boxes) for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) px.fill(inkShade, 4 * (j * w + i), 4 * (j * w + i) + 3);
+  return px;
+};
+const wallsOn = (px, w, h) => {
+  const all = R.findLines(R.clean(px, w, h).ink, w, h, Math.round(Math.max(w, h) / 90));
+  return R.suggestWalls(R.dropFrame(all, w, h), all, w / 70);
+};
+const thick = [[200, 150, 1200, 30], [200, 920, 1200, 30], [200, 150, 30, 800], [1370, 150, 30, 800], [700, 150, 30, 800]];
+test("walls: thick solid walls are found", () => assert.ok(wallsOn(picture(1600, 1100, 255, 0, thick), 1600, 1100).length >= 5));
+test("walls: a dim photo is read too", () => assert.ok(wallsOn(picture(1600, 1100, 150, 40, thick), 1600, 1100).length >= 5));
+test("walls: a single-line sketch gives suggestions", () => {
+  const lines = [[200, 150, 1200, 4], [200, 946, 1200, 4], [200, 150, 4, 800], [1396, 150, 4, 800]];
+  assert.ok(wallsOn(picture(1600, 1100, 255, 0, lines), 1600, 1100).length >= 4);
+});

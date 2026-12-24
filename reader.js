@@ -102,10 +102,32 @@
   /* dark, colourless pixels; stamps and signatures are dropped. rgba -> {grey, ink} */
   function clean(rgba, w, h) {
     const grey = new Uint8Array(w * h), ink = new Uint8Array(w * h);
+    /* VDRW 1.3.1: a phone photo can be dim or half shaded, so "dark" is judged against the paper round it (brightest tenth of each tile
+       and its neighbours). On white paper the limit is 175, as before. */
+    const T = 64, cols = Math.ceil(w / T), rows = Math.ceil(h / T), paper = new Uint8Array(cols * rows);
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
+      const seen = new Uint32Array(256);
+      let n = 0;
+      for (let y = ty * T; y < Math.min(h, ty * T + T); y += 2) for (let x = tx * T; x < Math.min(w, tx * T + T); x += 2) {
+        const i = 4 * (y * w + x);
+        seen[(rgba[i] * 3 + rgba[i + 1] * 6 + rgba[i + 2]) / 10 | 0]++; n++;
+      }
+      let v = 255;
+      for (let more = n / 10; v > 0 && (more -= seen[v]) >= 0; v--);
+      paper[ty * cols + tx] = v;
+    }
+    const limit = Array.from(paper, (_, k) => {
+      let best = 120;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = (k % cols) + dx, y = Math.floor(k / cols) + dy;
+        if (x >= 0 && y >= 0 && x < cols && y < rows) best = Math.max(best, paper[y * cols + x]);
+      }
+      return Math.min(175, best * 0.7);
+    });
     for (let i = 0; i < w * h; i++) {
       const r = rgba[4 * i], g = rgba[4 * i + 1], b = rgba[4 * i + 2], max = Math.max(r, g, b), colour = max - Math.min(r, g, b) > 45;
       const v = rgba[4 * i + 3] < 128 ? 255 : colour ? 255 : (r * 3 + g * 6 + b) / 10;
-      grey[i] = v; ink[i] = v < 175 ? 1 : 0;
+      grey[i] = v; ink[i] = v < limit[Math.floor(Math.floor(i / w) / T) * cols + Math.floor((i % w) / T)] ? 1 : 0;
     }
     return { grey, ink };
   }
@@ -118,9 +140,12 @@
         let start = -1, last = -1;
         const close = () => {
           if (start < 0 || last - start < min) return;
-          const l = open.find(o => i - o.i1 <= 1 && Math.min(last, o.b) - Math.max(start, o.a) > 0.7 * Math.min(last - start, o.b - o.a));
-          if (l) { l.i1 = i; l.a = Math.min(l.a, start); l.b = Math.max(l.b, last); }
-          else open.push({ i0: i, i1: i, a: start, b: last });
+          /* VDRW 1.3.1: a row joins a line only when it is about as long as the row before. Without this, a thick wall swallowed the short rows of the
+             walls that meet it, became "too thick" and was thrown away, so no walls were found. */
+          const len = last - start;
+          const l = open.find(o => i - o.i1 <= 1 && len > 0.5 * o.len && o.len > 0.5 * len && Math.min(last, o.b) - Math.max(start, o.a) > 0.7 * Math.min(len, o.b - o.a));
+          if (l) { l.len = len; l.i1 = i; l.a = Math.min(l.a, start); l.b = Math.max(l.b, last); }
+          else open.push({ i0: i, i1: i, a: start, b: last, len });
         };
         for (let j = 0; j < cols; j++) {
           if (!get(i, j)) continue;
@@ -184,6 +209,19 @@
     }));
     stretch(hs, vs); stretch(vs, hs);
     return hs.map(s => ({ x1: s.a, y1: s.at, x2: s.b, y2: s.at })).concat(vs.map(s => ({ x1: s.at, y1: s.a, x2: s.at, y2: s.b })));
+  }
+
+  /* VDRW 1.3.1: the walls to suggest. When the usual rule finds fewer than three, try again with the lines that were taken for the paper's
+     border (a straightened plan fills the picture), and then take long single lines (a hand sketch draws a wall as one line). */
+  function suggestWalls(lines, all, perFt) {
+    let found = findWalls(lines, perFt);
+    if (found.length >= 3) return found;
+    const again = findWalls(all, perFt);
+    if (again.length > found.length) found = again;
+    if (found.length >= 3) return found;
+    const long = l => l.b - l.a >= perFt * 3 && l.t <= perFt * 1.3;
+    const single = all.h.filter(long).map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(all.v.filter(long).map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })));
+    return single.length > found.length ? single : found;
   }
 
   /* slanted lines of a CAD file, as walls; segments are measured from the page centre and
@@ -313,7 +351,7 @@
     return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
-  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp };
+  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp, suggestWalls };
   if (typeof module !== "undefined") module.exports = api;
   else root.Reader = api;
 })(this);

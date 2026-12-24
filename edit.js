@@ -7,7 +7,7 @@
    because it uses locked() (the "Before is protected" rule). */
 
 const EDIT_HINT = "Edit plan is on: drag a wall, door, window or item to move it. Tap to select it, then use Delete. Tap Done or Finish wall when finished.";
-const EDIT_TOOLS = [["move", "☝ Select / move"], ["wall", "✎ Wall (tap, tap)"], ["door", "🚪 Door"], ["window", "▦ Window"]];
+const EDIT_TOOLS = [["move", "☝ Move"], ["wall", "✎ Wall"], ["door", "🚪 Door"], ["window", "▦ Window"]];
 const BEFORE_MSG = "Before is protected. Choose Suggested.";
 
 /* Walls, doors and windows are part of "Before", so they are protected together with the items.
@@ -21,11 +21,12 @@ function wallsLocked() {
 /* the switch is first on every step; while it is on, the edit tools replace the step's own tools */
 function editBar(stepTools) {
   const sw = `<button data-edit class="${editing ? "sel" : ""}" aria-pressed="${editing}">✎ Edit plan</button>`;
-  if (!editing) return sw + stepTools;
-  const tools = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`).join("");
+  /* VDRW 1.3.1: on Trace walls, Wall, Move and Delete come first so they are on the screen; the switch follows them */
+  if (!editing) return stepNo === 1 ? stepTools.replace('<button class="primary" data-pickfile>', sw + '<button class="primary" data-pickfile>') : sw + stepTools;
+  const [move, wall, door, win] = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`);
   const add = `<select data-eadd aria-label="Add an item"><option value="">＋ Add item…</option>${Object.entries(ITEMS).map(([g, list]) => `<optgroup label="${esc(g)}">${Object.keys(list).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`;
   const keep = stepNo === 1 ? `<button data-pickfile>⬆ Upload</button><input data-upload type="file" hidden>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
-  return sw + tools + add + `<button data-edel>🗑 Delete</button><button data-eundo>↶ Undo</button>` + keep;
+  return sw + move + wall + `<button data-edel>🗑 Delete</button>` + door + win + add + `<button data-eundo>↶ Undo</button>` + keep;
 }
 /* what is selected, and what can be done with it (shown at the top of the side panel) */
 function editPanel() {
