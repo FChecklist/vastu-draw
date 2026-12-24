@@ -186,6 +186,9 @@
     return hs.map(s => ({ x1: s.a, y1: s.at, x2: s.b, y2: s.at })).concat(vs.map(s => ({ x1: s.at, y1: s.a, x2: s.at, y2: s.b })));
   }
 
+  /* VDRW 1.3.1: a length read from a plan, written so that a number keypad can edit it (feet, two decimals) */
+  const decimalFeet = v => String(Math.round(v * 100) / 100);
+
   /* slanted lines of a CAD file, as walls; segments are measured from the page centre and
      follow the quarter turns, then the picked box (box.x, box.y) and its enlargement k */
   function slantWalls(segs, quarters, W, H, box, k, perFt) {
@@ -313,7 +316,7 @@
     return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
-  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp };
+  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp, decimalFeet };
   if (typeof module !== "undefined") module.exports = api;
   else root.Reader = api;
 })(this);

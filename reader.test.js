@@ -88,3 +88,27 @@ test("straighten: crossed dots are refused, size is the longer sides, an upright
   R.warp(src, 2, 2, box, out, 2, 2);
   assert.deepEqual([...out], [...src]);
 });
+
+/* VDRW 1.3.1: five made-up plans from the audits of PR 63. The expected counts are what 1.3.0 (main) finds; wall finding is unchanged. */
+const found = (boxes, paper = 255, inkShade = 0) => {
+  const w = 1600, h = 1100, px = new Uint8Array(w * h * 4).fill(paper);
+  for (let i = 3; i < px.length; i += 4) px[i] = 255;
+  for (const [x, y, bw, bh] of boxes) for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) px.fill(inkShade, 4 * (j * w + i), 4 * (j * w + i) + 3);
+  const lines = R.findLines(R.clean(px, w, h).ink, w, h, Math.round(w / 90));
+  return R.findWalls(R.dropFrame(lines, w, h), w / 70).length;
+};
+const PLANS = {
+  "a wall with a door gap": [[[300, 250, 900, 8], [300, 842, 350, 8], [730, 842, 470, 8], [300, 250, 8, 600], [1192, 250, 8, 600], [750, 250, 8, 600]]],
+  "an L shape": [[[300, 250, 8, 600], [300, 842, 900, 8]]],
+  "a room open at the front": [[[300, 250, 900, 8], [300, 250, 8, 600], [1192, 250, 8, 600]]],
+  "small equal rooms": [[[300, 300, 608, 8], [300, 500, 608, 8], ...[0, 1, 2, 3, 4, 5].map(i => [300 + i * 120, 300, 8, 208])]],
+  "faint lines on off-white paper": [[[300, 250, 900, 8], [300, 842, 900, 8], [300, 250, 8, 600], [1192, 250, 8, 600]], 220, 160],
+};
+const COUNTS = { "a wall with a door gap": 5, "an L shape": 2, "a room open at the front": 3, "small equal rooms": 8, "faint lines on off-white paper": 4 };
+for (const [name, plan] of Object.entries(PLANS)) test("walls as in 1.3.0: " + name, () => assert.equal(found(...plan), COUNTS[name]));
+test("a size read from a plan is written so a number keypad can edit it, and reads back", () => {
+  for (const v of [15 + 2 / 12, 22 + 5 / 12, 9.84]) {
+    assert.match(R.decimalFeet(v), /^\d+(\.\d{1,2})?$/);
+    assert.ok(Math.abs(R.parseLength(R.decimalFeet(v)) - v) <= 0.005);
+  }
+});

@@ -262,17 +262,19 @@
   function textStage() {
     const f = S.found, names = [...new Set(["", ...ROOMS])];
     const rows = f.rooms.map((r, i) => `<tr><td><input type="checkbox" data-room="${i}" checked></td><td><img src="${cut(r)}" alt=""></td><td><select data-name="${i}">${names.slice(1).map(n => `<option${n === r.name ? " selected" : ""}>${n}</option>`).join("")}</select></td></tr>`).join("");
-    const sizes = f.sizes.map((s, i) => `<tr><td><input type="checkbox" data-size="${i}" checked></td><td><img src="${cut(s)}" alt=""></td><td><span class="two"><input data-a="${i}" value="${feet(s.a).replace(/"/g, "&quot;")}"><input data-b="${i}" value="${feet(s.b).replace(/"/g, "&quot;")}"></span></td></tr>`).join("");
+    const sizes = f.sizes.map((s, i) => `<tr><td><input type="checkbox" data-size="${i}" checked></td><td><img src="${cut(s)}" alt=""></td><td><span class="two"><input data-a="${i}" inputmode="decimal" value="${Reader.decimalFeet(s.a)}"><input data-b="${i}" inputmode="decimal" value="${Reader.decimalFeet(s.b)}"></span></td></tr>`).join("");
     frame(4, `<h3>Check what was read</h3>${S.textFailed ? note("<b>The text reader could not start on this device.</b> You can continue and name the rooms yourself.", "warn") : ""}
       ${!f.rooms.length && !f.sizes.length && !S.textFailed ? note("No room names or sizes were found. You can add them yourself later.", "warn") : ""}
-      ${rows ? `<h4>Room names (${f.rooms.length})</h4><table>${rows}</table>` : ""}${sizes ? `<h4>Room sizes (${f.sizes.length})</h4><table>${sizes}</table>` : ""}
+      ${rows ? `<h4>Room names (${f.rooms.length})</h4><table>${rows}</table>` : ""}${sizes ? `<h4>Room sizes in feet (${f.sizes.length})</h4><table>${sizes}</table>` : ""}
       ${f.floor ? note("Floor: <b>" + esc(f.floor) + "</b>") : ""}${f.area ? note("Area printed on plan: <b>" + esc(f.area) + "</b>") : ""}`,
       `<button data-r="back-floor">← Back</button><button class="primary" data-r="text-ok">Continue</button>`);
   }
   function keepText() {
     const f = S.found, on = (k, i) => box.querySelector(`[data-${k}="${i}"]`).checked;
     S.rooms = f.rooms.map((r, i) => ({ x: r.x, y: r.y, name: box.querySelector(`[data-name="${i}"]`).value, ok: on("room", i) })).filter(r => r.ok);
-    S.sizes = f.sizes.map((s, i) => ({ x: s.x, y: s.y, a: Reader.parseLength(box.querySelector(`[data-a="${i}"]`).value), b: Reader.parseLength(box.querySelector(`[data-b="${i}"]`).value), ok: on("size", i) })).filter(s => s.ok && s.a && s.b);
+    /* an untouched box keeps the exact length that was read */
+    const typed = (k, i, read) => { const el = box.querySelector(`[data-${k}="${i}"]`); return el.value === el.defaultValue ? read : Reader.parseLength(el.value); };
+    S.sizes = f.sizes.map((s, i) => ({ x: s.x, y: s.y, a: typed("a", i, s.a), b: typed("b", i, s.b), ok: on("size", i) })).filter(s => s.ok && s.a && s.b);
   }
 
   /* ---- 6 size, walls, North ---- */
@@ -303,8 +305,8 @@
       g.perFt ? note(`Estimated from the printed sizes (${g.support} of ${g.of} agree). <b>An estimate can be 10% out: tap one wall to set it exactly.</b>`, "warn") :
         note("<b>The size is not known yet.</b> Tap one wall to set it.", "warn");
     frame(5, `<h3>Size, walls and North</h3>${note(`1. Tap both ends of one length you know${example}, then type it.`)}
-      <div class="row"><input data-r="length" placeholder="15'2" size="8" value="${esc(S.lengthText || "")}"><button data-r="set-length">Set size</button><button data-r="clear-points">Clear points</button></div>${status}
-      ${note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Show the ${S.walls.filter(w => w.on).length} walls found (orange). They are only suggestions: you can move or delete them next.</label>`)}
+      <div class="row"><input data-r="length" inputmode="decimal" placeholder="15.5" size="8" value="${esc(S.lengthText || "")}"><button data-r="set-length">Set size</button><button data-r="clear-points">Clear points</button></div>${status}
+      ${S.walls.length ? note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Show the ${S.walls.filter(w => w.on).length} walls found (orange). They are only suggestions: you can move or delete them next.</label>`) : note("2. <b>No walls were found. Trace them yourself:</b> press Continue, then tap ✎ Wall and tap from corner to corner.", "warn")}
       ${note(`3. On this page the North arrow points: <select data-r="north">${[["Up", 0], ["Up and right", 45], ["Right", 90], ["Down and right", 135], ["Down", 180], ["Down and left", 225], ["Left", 270], ["Up and left", 315]].map(([n, v]) => `<option value="${v}"${v === S.north ? " selected" : ""}>${n}</option>`).join("")}</select>`)}<div data-msg></div>`,
       `<button data-r="back-text">← Back</button><button class="primary" data-r="finish">Continue</button>`);
     const el = canvas(S.plan.width, S.plan.height);
@@ -336,7 +338,7 @@
   function setLength() {
     const ft = Reader.parseLength(box.querySelector("[data-r=length]").value);
     if (S.points.length !== 2) return say("Tap two points on the plan first.");
-    if (!ft || ft < 1) return say("Type the length like 15'2 or 15.2");
+    if (!ft || ft < 1) return say("Type the length in feet, like 15.5");
     S.known = Math.hypot(S.points[0].x - S.points[1].x, S.points[0].y - S.points[1].y) / ft;
     S.lengthText = box.querySelector("[data-r=length]").value;
     S.walls = wallsFor(S.known);

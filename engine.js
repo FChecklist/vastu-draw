@@ -143,7 +143,10 @@
     for (const f of faces) if (f.within && !faces.some(o => o !== f && o.group === f.group && o.within !== f.within)) f.within.net -= f.area;
     for (const f of faces) {
       const label = p.names.find(n => inside(n, f.pts) && !faces.some(o => o.within === f && inside(n, o.pts)));
-      f.name = label ? label.name : '';
+      /* VDRW 1.3.1: when a missing wall leaves two named places in one space, both are named ("Toilet + Living room"), not just the first.
+         Places that can be left out of the centre keep the old rule, so no calculation changes. */
+      const all = [...new Set(p.names.filter(n => inside(n, f.pts) && !faces.some(o => o.within === f && inside(n, o.pts))).map(n => n.name))];
+      f.name = all.length > 1 && !all.some(n => /^(Balcony|Verandah|Terrace|Courtyard|Stairs|Shaft|Lift|Garage|Open area)$/.test(n)) ? all.join(' + ') : label ? label.name : '';
     }
     return faces.sort((a, b) => a.centre.y - b.centre.y || a.centre.x - b.centre.x);
   }

@@ -4,6 +4,16 @@
 
 - Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. This relay work is recorded here only; it is not an app release entry.
 
+## 1.3.1 - 2026-12-24
+
+Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. Not deployed. No calculation change.
+
+- Walls: finding is unchanged from 1.3.0; when none are found the app says so and asks the user to trace them. Better finding is a separate task.
+- More drawing room: a two-row top bar and a lower panel. The on-screen chakra leaves out the small gate codes; room names and door and object labels stay, upright.
+- Wall, Move and Delete are on the screen without sliding.
+- Size boxes open the number keyboard (type feet, like 15.5), and are filled in the same way.
+- Two places left in one space show both names. A room name is moved, not hidden, when it meets "Centre".
+
 ## 1.3.0 - 2026-12-24
 
 Minor: an easier start and clearer layers. Change CHG-VDRW-20261224-001. Not deployed. Calculations are not changed and drawings saved by older versions open.
