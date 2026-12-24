@@ -705,7 +705,7 @@ test('Upload (Details step, Trace walls step, Edit bar) is a real button: Enter 
   });
   const press = async (locator, key) => { await page.evaluate(() => { window.__pickers = 0; }); await locator.focus(); await page.keyboard.press(key); return page.evaluate(() => window.__pickers); };
   await page.evaluate(() => go(0));
-  for (const key of ['Enter', 'Space']) expect(await press(page.locator('#side button[data-pickfile]'), key), `Details step, ${key}`).toBe(1);
+  for (const n of [0, 1, 2]) for (const key of ['Enter', 'Space']) expect(await press(page.locator('#side button.bigpick').nth(n), key), `Start screen button ${n + 1}, ${key}`).toBe(1);
   await page.evaluate(() => go(1));
   for (const key of ['Enter', 'Space']) expect(await press(page.locator('#tools button[data-pickfile]'), key), `Trace walls step, ${key}`).toBe(1);
   await page.locator('#tools button[data-edit]').click();
@@ -784,7 +784,7 @@ test('swapping photos is one transaction: if one entry is refused by the databas
 
 test('About form boxes have accessible names (labels tied to the boxes), in the sheet and in the Details panel at the same time', async ({ page }) => {
   await page.goto('/index.html');
-  await page.evaluate(() => go(0));
+  await page.evaluate(() => go(9));
   await page.locator('#aboutBtn').click();
   for (const name of ['Client name', 'House / flat number', 'Property type', 'Date', 'Astrologer / Vastu expert']) {
     await expect(page.locator('#aboutBox').getByLabel(name), `sheet: ${name}`).toHaveCount(1);
@@ -1509,8 +1509,8 @@ test('a drag that began on a drawing that has since been replaced changes nothin
 
 test('while the lock is held the text boxes are switched off and nothing typed reaches the drawing, also after the drawing is replaced (Open)', async ({ page }) => {
   await page.goto('/index.html'); await otherPlan(page); page.on('dialog', d => d.accept());
-  await page.evaluate(() => go(0)); await slowApply(page, 700);
-  await page.locator('#side input[data-upload]').setInputFiles(fileOf(goldenDrawing(), []));
+  await page.evaluate(() => go(9)); await slowApply(page, 700);
+  await page.locator('#side input[data-open]').setInputFiles(fileOf(goldenDrawing(), []));
   await expect.poll(() => page.evaluate(() => photoBusy)).toBe(true);
   await expect(page.locator('#side input[data-info="client"]')).toBeDisabled();
   await page.evaluate(() => { const i = document.querySelector('#side input[data-info="client"]'); i.disabled = false; i.value = 'Typed'; i.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -1654,7 +1654,7 @@ test('while read-only every change is refused with one message: edit, typing, Un
   await refused('add floor', () => page.evaluate(() => addFloor(false)));
   await refused('stage', () => page.evaluate(() => switchStage('suggested')));
   await refused('add photo', async () => { await aFile(page); await page.evaluate(() => addPhoto('w1', window.__file)); });
-  await page.evaluate(() => go(0));
+  await page.evaluate(() => go(9));
   await refused('typing', () => page.evaluate(() => { const i = document.querySelector('#side input[data-info="client"]'); i.disabled = false; i.value = 'typed'; i.dispatchEvent(new Event('input', { bubbles: true })); }));
   await refused('About Save', async () => { await page.evaluate(() => openAbout(false)); await page.locator('#aboutBox button[data-about="save"]').click(); });
   await page.evaluate(() => { document.querySelector('#aboutBox').hidden = true; go(9); });

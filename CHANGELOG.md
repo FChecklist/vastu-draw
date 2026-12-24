@@ -4,6 +4,18 @@
 
 - Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. This relay work is recorded here only; it is not an app release entry.
 
+## 1.3.0 - 2026-12-24
+
+Minor: an easier start and clearer layers. Change CHG-VDRW-20261224-001. Not deployed. Calculations are not changed and drawings saved by older versions open.
+
+- First screen: three large buttons (Take a photo, Upload PDF, Upload image); Draw it myself, Open saved drawing and DXF file are small links. Client details are asked at the Report step.
+- Photos can be straightened by moving four dots; this can be skipped.
+- Walls found by the software are shown as dashed orange suggestions until the user confirms them.
+- Chakra step: the 16-zone watermark, the 12 unequal AstroVastu slices and the confirmed walls, each chakra with a tick box, both on by default. The photo shows there only when "Show photo" is ticked.
+- The centre is automatic and can be dragged.
+- Door and window sizes and the ceiling height are chosen from lists.
+- Sync relay notes (audit AUD-VDR-01): the README names the current app and a later release for the ticket field.
+
 ## 1.2.1 - 2026-12-23
 
 Patch: phones only, and finger-size tap targets (owner UX standard of 23 Dec 2026, rules V1 and R5; owner decision A of 23 Dec 2026 on review item OD-13). Change CHG-VDRW-20261223-001. Not deployed. No change to the drawing, the drawing format, the storage or the relay; the phone steps are the same. Widths from 761 to 999 px (a tablet held upright, a narrow laptop window) used to get the laptop screen and now get the phone screen; a tablet on its side (1000 px and more) shows the note. The keyboard keys of the laptop screen (arrows, R, Delete, Ctrl+Z, Ctrl+Y) are gone with it; Undo and Redo stay as buttons.

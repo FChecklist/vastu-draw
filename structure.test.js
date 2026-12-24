@@ -30,6 +30,7 @@ const ALLOWED = {
   onFloor: 'a floor shown for drawing only: the drawing is restored in finally and nothing is saved',
   withStage: 'a stage shown for drawing only: the drawing is restored in finally and nothing is saved',
   planChanged: 'called only by commit(), which puts the drawing back if the save is refused',
+  dragCentre: 'the live preview of a dragged centre; the release commits it, or puts it back if refused',
   walls: 'a helper called only inside an edit (addWall, the end of a drag), which is then committed',
   pickRoom: 'called only inside change()',
   openFloor: 'sets the open floor; called only inside the floor transactions (switch, add, remove)',

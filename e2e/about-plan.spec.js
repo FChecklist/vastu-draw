@@ -1,6 +1,6 @@
 // Project VDRW. Version 1.1.0. Change CHG-VDRW-20261214-001. Date 2026-12-14.
 // Purpose: "About this plan" form (client, house/flat number, property type, date, astrologer) feeding the report header.
-//   - "Draw it yourself" now offers the form before step 2
+//   - "Draw it myself" goes straight to step 2 (1.3.0: client details are asked at the Report step, with the About button on every step)
 //   - values show in the report header, stay after a reload, and survive saving to a .draw file and opening it again
 //   - the date can be changed; if none was typed, today is used (an old saved drawing has no date and still opens)
 //   - skipping leaves "-" in the header; the Report step warns when the names are empty
@@ -12,12 +12,13 @@ test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true
 
 const header = page => page.evaluate(() => { report(); return document.querySelector('#sheet p').innerText; });
 
-test('Draw it yourself opens the form; saved values reach the report header and survive reload', async ({ page }) => {
+test('Draw it myself goes to the drawing; the About form saved values reach the report header and survive reload', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => go(0));
   await page.locator('button[data-manual]').tap();
-  await expect(page.locator('#aboutBox')).toBeVisible();
-  expect(await page.evaluate(() => stepNo), 'the drawing step is behind the form').toBe(1);
+  await expect(page.locator('#aboutBox')).toBeHidden();
+  expect(await page.evaluate(() => stepNo), 'the drawing step is open').toBe(1);
+  await page.locator('#aboutBtn').tap();
   const box = page.locator('#aboutBox');
   await box.locator('input[data-info="client"]').fill('Asha Test');
   await box.locator('input[data-info="house"]').fill('14C');

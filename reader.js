@@ -65,6 +65,39 @@
     return out;
   }
 
+  /* ---------- straighten a photo (VDRW 1.3.0) ---------- */
+  /* four corners in order: top left, top right, bottom right, bottom left. True when they make a shape that does not cross itself */
+  function goodQuad(p) {
+    return [0, 1, 2, 3].every(i => {
+      const a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4];
+      return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 0;
+    });
+  }
+  /* the size of the flat page: the longer of each pair of opposite sides, not more than max */
+  function flatSize(p, max) {
+    const d = (i, j) => Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
+    const w = Math.max(d(0, 1), d(3, 2)), h = Math.max(d(1, 2), d(0, 3)), k = Math.min(1, max / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+  }
+  /* a point (u, v) of the unit square to the matching point of the four corners (perspective mapping) */
+  function quadMap(p) {
+    const [a0, a1, a2, a3] = p, sx = a0.x - a1.x + a2.x - a3.x, sy = a0.y - a1.y + a2.y - a3.y;
+    const dx1 = a1.x - a2.x, dx2 = a3.x - a2.x, dy1 = a1.y - a2.y, dy2 = a3.y - a2.y, den = dx1 * dy2 - dx2 * dy1 || 1;
+    const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+    const a = a1.x - a0.x + g * a1.x, b = a3.x - a0.x + h * a3.x, d = a1.y - a0.y + g * a1.y, e = a3.y - a0.y + h * a3.y;
+    return (u, v) => { const w = g * u + h * v + 1; return { x: (a * u + b * v + a0.x) / w, y: (d * u + e * v + a0.y) / w }; };
+  }
+  /* fills out (W x H, rgba) with the part of src (w x h, rgba) inside the four corners */
+  function warp(src, w, h, p, out, W, H) {
+    const map = quadMap(p);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const q = map((x + 0.5) / W, (y + 0.5) / H);
+      const i = 4 * (Math.max(0, Math.min(h - 1, Math.floor(q.y))) * w + Math.max(0, Math.min(w - 1, Math.floor(q.x)))), o = 4 * (y * W + x);
+      out[o] = src[i]; out[o + 1] = src[i + 1]; out[o + 2] = src[i + 2]; out[o + 3] = src[i + 3];
+    }
+    return out;
+  }
+
   /* ---------- lines ---------- */
   /* dark, colourless pixels; stamps and signatures are dropped. rgba -> {grey, ink} */
   function clean(rgba, w, h) {
@@ -280,7 +313,7 @@
     return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
-  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf };
+  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp };
   if (typeof module !== "undefined") module.exports = api;
   else root.Reader = api;
 })(this);

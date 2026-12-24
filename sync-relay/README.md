@@ -1,6 +1,6 @@
 # Sync relay (Worker `vastu-draw-sync`)
 
-Version 2.1.0 (17 Dec 2026). **Not deployed.** The app 1.1.0 ships with sync switched off. The deploy needs the owner's go, and the app's ticket field (version 1.2.0) comes after the relay passes its audits.
+Version 2.1.0 (17 Dec 2026). **Not deployed.** The current app ships with sync switched off. The deploy needs the owner's go, and the app's ticket field comes in a later app release, after the relay passes its audits.
 
 ## What it does
 - Stores only data the phone or laptop has already encrypted, under a room name derived from the pairing code.
@@ -86,7 +86,7 @@ Run these from the repository root, with Node 22.12 or later and Wrangler signed
    curl -i -X OPTIONS -H "Origin: https://vastu-draw.pages.dev" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: x-ticket" "$W/r/$R/drawing"   # 204, Access-Control-Allow-Origin: https://vastu-draw.pages.dev
    curl -i -X OPTIONS -H "Origin: https://example.com" -H "Access-Control-Request-Method: PUT" "$W/r/$R/drawing"                                        # 204, no Access-Control-Allow-Origin
    ```
-7. The app (release 1.2.0, not in this change) calls the absolute address above. Sync stays switched off until the owner approves the switch in a separate change.
+7. The app (a later release, not in this change) calls the absolute address above. Sync stays switched off until the owner approves the switch in a separate change.
 
 ### Rollback and kill switch
 - New rooms stop being admitted: `npx wrangler secret delete TICKET_KEY` (new rooms answer 503; existing rooms keep working).
@@ -117,5 +117,5 @@ Cloudflare dashboard > Security > WAF > Rate limiting rules, for the Worker's ho
 
 ## Not built
 - Salt rotation and per-IP limits: there is no IP data, so none applies.
-- The app's ticket field and the proof of possession: app 1.2.0.
+- The app's ticket field and the proof of possession: a later app release.
 - A route that shows the stuck note: none exists (the note is kept in the room's bookkeeping).

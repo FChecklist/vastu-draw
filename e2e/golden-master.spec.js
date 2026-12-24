@@ -18,7 +18,9 @@ test('same centre, zone shares, tables and report as 1.0.8 for the same saved pl
   expect(now.a).toEqual(golden.a);
   expect(now.level).toEqual(golden.level);
   expect(now.doors).toBe(golden.doors); expect(now.items).toBe(golden.items); expect(now.rooms).toBe(golden.rooms);
-  expect(now.sheet.replace(/<p>Client:[\s\S]*?<\/p>/, '')).toBe(golden.sheet);
+  /* 1.3.0: the chakra picture is drawn in new layers (and the 12 signs are on by default), so it is left out on both sides; every number and table stays */
+  const same = html => html.replace(/<p>Client:[\s\S]*?<\/p>/, '').replace(/<h3>Plan on the chakra<\/h3>[\s\S]*?(?=<p>Top of drawing)/, '');
+  expect(same(now.sheet)).toBe(same(golden.sheet));
 });
 
 test('the file still opens: format 2 is kept and the old keys are all there', async ({ page }) => {
