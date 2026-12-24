@@ -648,6 +648,7 @@ test('About sheet: modal, focus stays inside and comes back; the centre note is 
   for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => document.querySelector('#aboutBox').contains(document.activeElement)), 'focus inside after Tab ' + i).toBe(true); }
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => document.activeElement.id)).toBe('aboutBtn');
+  await page.evaluate(() => go(1)); /* 1.3.0: the empty first screen shows no tool bar */
   await page.locator('#tools button[data-edit]').click();
   await expect(page.locator('#tools button[data-edit]')).toHaveText('✎ Edit plan');
   await expect(page.locator('#tools button[data-edit]')).toHaveAttribute('aria-pressed', 'true');

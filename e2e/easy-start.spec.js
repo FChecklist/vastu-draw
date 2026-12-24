@@ -11,7 +11,8 @@ const planPng = page => page.evaluate(() => {
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 1000, 800);
   g.fillStyle = '#000';
-  for (const [x, y, w, h] of [[194, 154, 612, 12], [194, 634, 612, 12], [194, 154, 12, 492], [794, 154, 12, 492], [494, 154, 12, 492]]) g.fillRect(x, y, w, h);
+  /* each wall is two thin lines a wall-width apart, as on a printed plan */
+  for (const [x, y, w, h] of [[190, 150, 622, 2], [190, 648, 622, 2], [190, 150, 2, 500], [810, 150, 2, 500], [204, 164, 594, 2], [204, 634, 594, 2], [204, 164, 2, 472], [796, 164, 2, 472], [494, 164, 2, 472], [506, 164, 2, 472]]) g.fillRect(x, y, w, h);
   return c.toDataURL('image/png').split(',')[1];
 });
 
