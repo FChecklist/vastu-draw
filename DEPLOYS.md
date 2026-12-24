@@ -38,6 +38,7 @@
 | 1.1.0 (squash 3b915033 of PR 52, tag v1.1.0, tree 5c933a83, audited head 2c24b6e) | 2026-12-17 | 34db243d-9cd4-46df-8aae-98c7286fb701 | 11aa1ffc-bacb-46db-a787-fbaec4b3db0a (1.0.8) |
 | 1.1.1 (a687abf768843a5e5c8077d1c885385b8add3ce1, tag v1.1.1) | 2026-12-17 | b9ef3d4d-9ec8-41fc-bdd4-493b2897fb83 | 34db243d-9cd4-46df-8aae-98c7286fb701 (1.1.0) |
 | 1.2.0 (squash 589e9eee8ba0fd98646c81d5aa994d55bd0df1a8 of PR 58, tag v1.2.0, audited head 66e4097) | 2026-12-18 | 9e824628-0a3c-4bd8-a33a-0c4f675a46af | b9ef3d4d-9ec8-41fc-bdd4-493b2897fb83 (1.1.1) |
+| 1.3.1 (5e8f3c2) | 2026-12-25 | 820a8f49-2efb-48fa-9dcc-009870adad62 | 9e824628-0a3c-4bd8-a33a-0c4f675a46af |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
 

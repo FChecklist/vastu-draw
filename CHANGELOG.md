@@ -6,7 +6,7 @@
 
 ## 1.3.1 - 2026-12-24
 
-Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. On preview only (https://preview-v1-3-1.vastu-draw.pages.dev); not in production, which is 1.2.0. No calculation change.
+Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. Released to production 2026-12-25 (deploy 820a8f49-2efb-48fa-9dcc-009870adad62, rollback 9e824628-0a3c-4bd8-a33a-0c4f675a46af, 1.2.0); it also carries 1.2.1 and 1.3.0. No calculation change.
 
 - Walls: finding is unchanged from 1.3.0; when none are found the app says so and asks the user to trace them. Better finding is a separate task.
 - More drawing room: a two-row top bar and a lower panel. The on-screen chakra leaves out the small gate codes; room names and door and object labels stay, upright.
