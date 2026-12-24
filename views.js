@@ -44,8 +44,29 @@ document.addEventListener("click", e => { const row = e.target.closest("[data-ob
 document.addEventListener("input", e => { if (e.target.id === "find") { Screen.find = e.target.value; document.querySelector("#objects").innerHTML = objectRows(); } });
 
 /* hide a label that would cover a more important one; zooming in brings it back */
+/* VDRW 1.3.1: on the chakra the plan is turned, so its words are turned back upright and moved apart. None is hidden.
+   Worked out in drawing units, so it is the same on every screen size. */
+function uprightLabels() {
+  const g = svg.querySelector('[data-layer="plan"]');
+  const m = g && /rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute("transform"));
+  if (!m) return;
+  const [, deg, cx, cy] = m.map(Number), cos = Math.cos(deg * Math.PI / 180), sin = Math.sin(deg * Math.PI / 180);
+  g.querySelectorAll("text").forEach(e => e.setAttribute("transform", `rotate(${-deg} ${e.getAttribute("x")} ${e.getAttribute("y")})`));
+  const rank = t => /^R\d+/.test(t) ? 0 : /main$/.test(t) ? 1 : /^D\d|^WN\d/.test(t) ? 2 : 3, taken = [];
+  [...g.querySelectorAll(":scope > text")].sort((p, q) => rank(p.textContent) - rank(q.textContent)).forEach(e => {
+    const x = +e.getAttribute("x") - cx, y = +e.getAttribute("y") - cy, size = +e.getAttribute("font-size"), w = e.textContent.length * size * .62;
+    const mx = cx + x * cos - y * sin, my = cy + x * sin + y * cos;
+    const boxAt = dy => [mx - w / 2, my + dy - size * .6, mx + w / 2, my + dy + size * .6];
+    const free = b => !taken.some(t => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]);
+    const dy = [0, -1.3, 1.3, -2.6, 2.6, -3.9, 3.9, -5.2, 5.2].map(n => n * size).find(d => free(boxAt(d))) || 0;
+    if (dy) e.setAttribute("y", +e.getAttribute("y") + dy);
+    /* the turn stays about the first place, so the move is straight up or down on the screen */
+    taken.push(boxAt(dy));
+  });
+}
 function tidyLabels() {
   if (stepNo === 7) return;
+  if (stepNo === 5 && !editing) uprightLabels();
   /* on the chakra the drawing is turned and small: many object numbers only hide the directions */
   if (stepNo === 5) { if (D.items.length > 30) svg.querySelectorAll("text").forEach(e => { if (/^(O|WN|D|W)\d+$/.test(e.textContent)) e.setAttribute("display", "none"); }); return; }
   const k = 1 / scale(), chosen = sel?.t === "item" && D.items.find(x => x.id === sel.id);

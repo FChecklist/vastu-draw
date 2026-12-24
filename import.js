@@ -227,7 +227,6 @@
     const { grey, ink } = Reader.clean(rgba, c.width, c.height);
     step("lines", 8); await pause();
     S.lines = Reader.findLines(ink, c.width, c.height, Math.round(Math.max(c.width, c.height) / 90));
-    S.allLines = S.lines;
     if (!S.pick && !S.dxfPerFt) S.lines = Reader.dropFrame(S.lines, c.width, c.height);
     step("text", 12); await pause();
     let items = [];
@@ -263,17 +262,19 @@
   function textStage() {
     const f = S.found, names = [...new Set(["", ...ROOMS])];
     const rows = f.rooms.map((r, i) => `<tr><td><input type="checkbox" data-room="${i}" checked></td><td><img src="${cut(r)}" alt=""></td><td><select data-name="${i}">${names.slice(1).map(n => `<option${n === r.name ? " selected" : ""}>${n}</option>`).join("")}</select></td></tr>`).join("");
-    const sizes = f.sizes.map((s, i) => `<tr><td><input type="checkbox" data-size="${i}" checked></td><td><img src="${cut(s)}" alt=""></td><td><span class="two"><input data-a="${i}" inputmode="decimal" value="${feet(s.a).replace(/"/g, "&quot;")}"><input data-b="${i}" inputmode="decimal" value="${feet(s.b).replace(/"/g, "&quot;")}"></span></td></tr>`).join("");
+    const sizes = f.sizes.map((s, i) => `<tr><td><input type="checkbox" data-size="${i}" checked></td><td><img src="${cut(s)}" alt=""></td><td><span class="two"><input data-a="${i}" inputmode="decimal" value="${Reader.decimalFeet(s.a)}"><input data-b="${i}" inputmode="decimal" value="${Reader.decimalFeet(s.b)}"></span></td></tr>`).join("");
     frame(4, `<h3>Check what was read</h3>${S.textFailed ? note("<b>The text reader could not start on this device.</b> You can continue and name the rooms yourself.", "warn") : ""}
       ${!f.rooms.length && !f.sizes.length && !S.textFailed ? note("No room names or sizes were found. You can add them yourself later.", "warn") : ""}
-      ${rows ? `<h4>Room names (${f.rooms.length})</h4><table>${rows}</table>` : ""}${sizes ? `<h4>Room sizes (${f.sizes.length})</h4><table>${sizes}</table>` : ""}
+      ${rows ? `<h4>Room names (${f.rooms.length})</h4><table>${rows}</table>` : ""}${sizes ? `<h4>Room sizes in feet (${f.sizes.length})</h4><table>${sizes}</table>` : ""}
       ${f.floor ? note("Floor: <b>" + esc(f.floor) + "</b>") : ""}${f.area ? note("Area printed on plan: <b>" + esc(f.area) + "</b>") : ""}`,
       `<button data-r="back-floor">← Back</button><button class="primary" data-r="text-ok">Continue</button>`);
   }
   function keepText() {
     const f = S.found, on = (k, i) => box.querySelector(`[data-${k}="${i}"]`).checked;
     S.rooms = f.rooms.map((r, i) => ({ x: r.x, y: r.y, name: box.querySelector(`[data-name="${i}"]`).value, ok: on("room", i) })).filter(r => r.ok);
-    S.sizes = f.sizes.map((s, i) => ({ x: s.x, y: s.y, a: Reader.parseLength(box.querySelector(`[data-a="${i}"]`).value), b: Reader.parseLength(box.querySelector(`[data-b="${i}"]`).value), ok: on("size", i) })).filter(s => s.ok && s.a && s.b);
+    /* an untouched box keeps the exact length that was read */
+    const typed = (k, i, read) => { const el = box.querySelector(`[data-${k}="${i}"]`); return el.value === el.defaultValue ? read : Reader.parseLength(el.value); };
+    S.sizes = f.sizes.map((s, i) => ({ x: s.x, y: s.y, a: typed("a", i, s.a), b: typed("b", i, s.b), ok: on("size", i) })).filter(s => s.ok && s.a && s.b);
   }
 
   /* ---- 6 size, walls, North ---- */
@@ -289,7 +290,7 @@
     drawSizeStage();
   }
   function wallsFor(perFt) {
-    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : Reader.suggestWalls(S.lines, S.allLines, perFt);
+    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : Reader.suggestWalls(S.lines, perFt, S.plan.width, S.plan.height);
     /* a CAD file drawn with single lines: every long line is a wall */
     if (S.dxfPerFt && found.length < 3) {
       const box = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };

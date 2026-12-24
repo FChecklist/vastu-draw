@@ -103,7 +103,7 @@
   function clean(rgba, w, h) {
     const grey = new Uint8Array(w * h), ink = new Uint8Array(w * h);
     /* VDRW 1.3.1: a phone photo can be dim or half shaded, so "dark" is judged against the paper round it (brightest tenth of each tile
-       and its neighbours). On white paper the limit is 175, as before. */
+       and its neighbours). Wherever the paper is 185 or brighter the limit is 175, as before, so faint lines on off-white paper are kept. */
     const T = 64, cols = Math.ceil(w / T), rows = Math.ceil(h / T), paper = new Uint8Array(cols * rows);
     for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
       const seen = new Uint32Array(256);
@@ -122,7 +122,7 @@
         const x = (k % cols) + dx, y = Math.floor(k / cols) + dy;
         if (x >= 0 && y >= 0 && x < cols && y < rows) best = Math.max(best, paper[y * cols + x]);
       }
-      return Math.min(175, best * 0.7);
+      return best >= 185 ? 175 : best * 0.875;
     });
     for (let i = 0; i < w * h; i++) {
       const r = rgba[4 * i], g = rgba[4 * i + 1], b = rgba[4 * i + 2], max = Math.max(r, g, b), colour = max - Math.min(r, g, b) > 45;
@@ -211,18 +211,58 @@
     return hs.map(s => ({ x1: s.a, y1: s.at, x2: s.b, y2: s.at })).concat(vs.map(s => ({ x1: s.at, y1: s.a, x2: s.at, y2: s.b })));
   }
 
-  /* VDRW 1.3.1: the walls to suggest. When the usual rule finds fewer than three, try again with the lines that were taken for the paper's
-     border (a straightened plan fills the picture), and then take long single lines (a hand sketch draws a wall as one line). */
-  function suggestWalls(lines, all, perFt) {
-    let found = findWalls(lines, perFt);
+  /* VDRW 1.3.1: the walls to suggest. When the usual rule (two lines, or one thick line) finds fewer than three, long single lines are
+     taken, for hand sketches. Lines that are not walls are left out first: stair treads, ruled paper, dimension lines and the paper's border. */
+  function suggestWalls(lines, perFt, w, h) {
+    const reach = perFt * 1.5;
+    const same = (p, q, tol) => Math.abs(p.a - q.a) <= tol && Math.abs(p.b - q.b) <= tol;
+    /* stairs (four or more close together) and ruled lines or many treads (five or more evenly spaced), all with the same ends */
+    const thin = l => l.t <= Math.max(5, perFt * 0.25), close = Math.max(w, h) / 15;
+    const unruled = list => {
+      const out = new Set();
+      list.forEach(p => {
+        const near = list.filter(q => q.at > p.at && q.at - p.at < perFt * 1.2 && same(p, q, 6));
+        if (near.length >= 3) [p, ...near].forEach(q => out.add(q));
+        const group = list.filter(q => same(p, q, Math.max(10, (p.b - p.a) * 0.05))).sort((m, n) => m.at - n.at);
+        let run = 0;
+        for (let k = 2; k < group.length; k++) {
+          const g1 = group[k - 1].at - group[k - 2].at, g2 = group[k].at - group[k - 1].at;
+          if (Math.max(g1, g2) > close || Math.abs(g1 - g2) > 0.25 * Math.max(g1, g2)) { run = k - 1; continue; }
+          if (k - run >= 4) group.slice(run, k + 1).forEach(q => out.add(q));
+        }
+      });
+      return list.filter(l => !(thin(l) && out.has(l))); /* only thin lines: a thick wall is never a tread or a ruled line */
+    };
+    const clean = { h: unruled(lines.h), v: unruled(lines.v) };
+    const found = findWalls(clean, perFt);
     if (found.length >= 3) return found;
-    const again = findWalls(all, perFt);
-    if (again.length > found.length) found = again;
-    if (found.length >= 3) return found;
-    const long = l => l.b - l.a >= perFt * 3 && l.t <= perFt * 1.3;
-    const single = all.h.filter(long).map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(all.v.filter(long).map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })));
+    let hs = clean.h.filter(l => l.b - l.a >= perFt * 3 && l.t <= perFt * 1.3);
+    let vs = clean.v.filter(l => l.b - l.a >= perFt * 3 && l.t <= perFt * 1.3);
+    /* a border of the paper is long, near the edge, and no inner line comes to it */
+    const edge = (l, long, across) => l.b - l.a > 0.8 * long && (l.at < 0.1 * across || l.at > 0.9 * across);
+    const inH = hs.filter(l => !edge(l, w, h)), inV = vs.filter(l => !edge(l, h, w));
+    const joined = (s, cross) => cross.some(c => s.at >= c.a - reach && s.at <= c.b + reach && (Math.abs(c.a - s.at) <= reach || Math.abs(c.b - s.at) <= reach));
+    /* when an inner line comes to any side of it, it is the plan's own outer wall and all its sides are kept */
+    if (!hs.some(l => edge(l, w, h) && joined(l, inV)) && !vs.some(l => edge(l, h, w) && joined(l, inH))) { hs = inH; vs = inV; }
+    /* a dimension line: the outer one of two lines with the same ends, a little apart, with no wall ending on it between its ends */
+    const undimensioned = (list, cross) => {
+      const middle = list.reduce((sum, l) => sum + l.at, 0) / (list.length || 1);
+      return list.filter(p => !(list.some(q => q !== p && same(p, q, reach) && Math.abs(p.at - q.at) < perFt * 5 && Math.abs(p.at - middle) > Math.abs(q.at - middle)) &&
+        !cross.some(c => c.at > p.a + reach && c.at < p.b - reach && (Math.abs(c.a - p.at) <= reach || Math.abs(c.b - p.at) <= reach))));
+    };
+    [hs, vs] = [undimensioned(hs, vs), undimensioned(vs, hs)];
+    /* a wall runs from one crossing wall to another: each line is cut back to its outer crossings, and one with fewer than two is left out */
+    const trim = (list, cross) => list.map(s => {
+      const at = cross.filter(c => s.at >= c.a - reach && s.at <= c.b + reach && c.at >= s.a - reach && c.at <= s.b + reach).map(c => c.at);
+      return at.length > 1 && Math.max(...at) - Math.min(...at) > reach ? { at: s.at, a: Math.min(...at), b: Math.max(...at) } : null;
+    }).filter(Boolean);
+    for (let n = 0; n < 4; n++) [hs, vs] = [trim(hs, vs), trim(vs, hs)];
+    const single = hs.map(l => ({ x1: l.a, y1: l.at, x2: l.b, y2: l.at })).concat(vs.map(l => ({ x1: l.at, y1: l.a, x2: l.at, y2: l.b })));
     return single.length > found.length ? single : found;
   }
+
+  /* a length read from a plan, written so that a number keypad can edit it (feet, two decimals) */
+  const decimalFeet = v => String(Math.round(v * 100) / 100);
 
   /* slanted lines of a CAD file, as walls; segments are measured from the page centre and
      follow the quarter turns, then the picked box (box.x, box.y) and its enlargement k */
@@ -351,7 +391,7 @@
     return { segs: segs.filter(s => [s.x1, s.y1, s.x2, s.y2].every(Number.isFinite)), texts: texts.filter(t => Number.isFinite(t.x) && Number.isFinite(t.y)), feetPerUnit: FEET_PER_UNIT[unit] || 0 };
   }
 
-  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp, suggestWalls };
+  const api = { parseSize, parseLength, roomName, understand, clean, findLines, dropFrame, findWalls, slantWalls, findScale, readDxf, goodQuad, flatSize, quadMap, warp, suggestWalls, decimalFeet };
   if (typeof module !== "undefined") module.exports = api;
   else root.Reader = api;
 })(this);

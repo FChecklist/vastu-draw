@@ -313,7 +313,7 @@ function chakraSvg(v,size,astroLabels=true){
   s+=`</g>`}
  /* the 12 AstroVastu slices are unequal: each starts where the owner's table starts (astro.js); no value is added here */
  if(astro)s+=Astro.SIGNS.map(g=>{const q=on(R*Astro.RING_IN,g.start);return`<line data-astro-spoke="${g.index}" x1="${c.x}" y1="${c.y}" x2="${q.x}" y2="${q.y}" stroke="#6b4f9e" stroke-width="${1.6*k}"/>`}).join("");
- s+=`<g data-layer="plan" transform="rotate(${D.north} ${c.x} ${c.y})">${v.layer(k,size>500)}</g>`;
+ s+=`<g data-layer="plan" transform="rotate(${D.north} ${c.x} ${c.y})">${v.layer(k,true)}</g>`;
  /* the sign ring lies outside the 16-zone circle, so the box is wider when it is on */
  const half=astro?Astro.HALF*R:R*1.05,wide=astro?Astro.HALF*2*R:R*2.1;
  return{box:`${c.x-half} ${c.y-half} ${wide} ${wide}`,body:s+(astro?Astro.ring(c,R,size/wide,astroLabels):"")+dot(c,k)}}

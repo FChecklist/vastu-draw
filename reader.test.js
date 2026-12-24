@@ -98,7 +98,7 @@ const picture = (w, h, paper, inkShade, boxes) => {
 };
 const wallsOn = (px, w, h) => {
   const all = R.findLines(R.clean(px, w, h).ink, w, h, Math.round(Math.max(w, h) / 90));
-  return R.suggestWalls(R.dropFrame(all, w, h), all, w / 70);
+  return R.suggestWalls(R.dropFrame(all, w, h), w / 70, w, h);
 };
 const thick = [[200, 150, 1200, 30], [200, 920, 1200, 30], [200, 150, 30, 800], [1370, 150, 30, 800], [700, 150, 30, 800]];
 test("walls: thick solid walls are found", () => assert.ok(wallsOn(picture(1600, 1100, 255, 0, thick), 1600, 1100).length >= 5));
@@ -106,4 +106,51 @@ test("walls: a dim photo is read too", () => assert.ok(wallsOn(picture(1600, 110
 test("walls: a single-line sketch gives suggestions", () => {
   const lines = [[200, 150, 1200, 4], [200, 946, 1200, 4], [200, 150, 4, 800], [1396, 150, 4, 800]];
   assert.ok(wallsOn(picture(1600, 1100, 255, 0, lines), 1600, 1100).length >= 4);
+});
+
+/* VDRW 1.3.1, audit of PR 63 */
+const box4 = (x, y, w, h, t) => [[x, y, w, t], [x, y + h - t, w, t], [x, y, t, h], [x + w - t, y, t, h]];
+const sketch = box4(300, 250, 900, 600, 4);
+const found = (boxes, paper = 255, inkShade = 0) => wallsOn(picture(1600, 1100, paper, inkShade, boxes), 1600, 1100);
+const inside = (walls, x0, y0, x1, y1) => walls.every(w => [w.x1, w.x2].every(x => x >= x0 && x <= x1) && [w.y1, w.y2].every(y => y >= y0 && y <= y1));
+
+test("walls: faint lines on off-white paper are kept", () => {
+  const plan = [...box4(300, 250, 900, 600, 3), ...box4(315, 265, 870, 570, 3)];
+  assert.ok(found(plan, 220, 160).length >= 4);
+  assert.ok(found(plan, 190, 170).length >= 4);
+});
+test("walls: stair treads are not walls", () => {
+  const stairs = Array.from({ length: 8 }, (_, i) => [500, 400 + i * 24, 200, 3]).concat([[500, 400, 3, 171], [697, 400, 3, 171]]);
+  const walls = found([...sketch, ...stairs]);
+  assert.ok(walls.length >= 4);
+  assert.ok(!walls.some(w => w.y1 === w.y2 && w.y1 > 410 && w.y1 < 560), "a tread came back");
+  assert.equal(found(Array.from({ length: 6 }, (_, i) => [500, 400 + i * 40, 300, 3])).length, 0);
+});
+test("walls: ruled paper is not walls", () => {
+  const ruled = Array.from({ length: 16 }, (_, i) => [0, 60 + i * 66, 1600, 2]);
+  assert.equal(found(ruled).length, 0);
+  assert.equal(found([...ruled, ...box4(300, 226, 900, 600, 6)]).filter(w => w.x2 - w.x1 > 1000).length, 0);
+});
+test("walls: a dimension line is not a wall", () => {
+  const dimension = [[300, 170, 900, 3], [300, 155, 3, 34], [1197, 155, 3, 34]];
+  const short = found([...sketch, ...dimension]);
+  assert.ok(short.length >= 4 && inside(short, 290, 240, 1210, 860), JSON.stringify(short));
+  /* with long extension lines from the corners */
+  const long = found([...sketch, [300, 170, 900, 3], [300, 160, 3, 92], [1197, 160, 3, 92]]);
+  assert.ok(long.length >= 4 && inside(long, 290, 240, 1210, 860), JSON.stringify(long));
+});
+test("walls: the paper's border does not come back as walls", () => {
+  const border = box4(40, 40, 1520, 1020, 4);
+  assert.equal(found(border).length, 0);
+  const walls = found([...border, ...sketch]);
+  assert.ok(walls.length >= 4 && inside(walls, 290, 240, 1210, 860), JSON.stringify(walls));
+});
+test("walls: a single-line plan that fills the picture keeps its outer walls", () => {
+  assert.ok(found([...box4(40, 40, 1520, 1020, 4), [700, 40, 4, 1020]]).length >= 5);
+});
+test("a size read from a plan is written so a number keypad can edit it, and reads back", () => {
+  for (const v of [15 + 2 / 12, 22 + 5 / 12, 9.84]) {
+    assert.match(R.decimalFeet(v), /^\d+(\.\d{1,2})?$/);
+    assert.ok(Math.abs(R.parseLength(R.decimalFeet(v)) - v) <= 0.005);
+  }
 });

@@ -22,12 +22,18 @@ test('the drawing has room, and Wall, Move and Delete are on the screen', async 
   for (const s of ['[data-etool="move"]', '[data-etool="wall"]', '[data-edel]']) await onScreen(page, '#tools button' + s);
 });
 
-test('the on-screen chakra leaves out gate codes and plan words', async ({ page }) => {
+test('the on-screen chakra leaves out gate codes, and keeps room names and door and object labels, upright', async ({ page }) => {
   await loadGolden(page);
   await page.evaluate(() => go(5));
   await expect(page.locator('#board text[data-gate]')).toHaveCount(32);
   await expect(page.locator('#board text[data-gate]').first()).toBeHidden();
-  await expect(page.locator('#board [data-layer="plan"] text').first()).toBeHidden();
+  const words = page.locator('#board [data-layer="plan"] text');
+  for (const w of [/^R1/, /^R2/, /^D1 main$/, /^O1$/, /^O2$/]) await expect(words.filter({ hasText: w })).toBeVisible();
+  const boxes = await words.evaluateAll(list => list.map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, top: r.top, b: r.bottom }; }));
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+    const x = Math.min(a.r, b.r) - Math.max(a.l, b.l), y = Math.min(a.b, b.b) - Math.max(a.top, b.top);
+    expect(x > 3 && y > 3, `${a.t} lies on ${b.t}`).toBe(false);
+  }
 });
 
 test('the room in the middle keeps its name on the Entrances and Report steps', async ({ page }) => {
