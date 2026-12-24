@@ -2,7 +2,7 @@
 // Purpose: pictures of the main screens at two phone sizes (CI keeps the folder screenshots/ as an artifact), and a check that
 // no button or list is cut off: its words fit inside it and it does not leave the side of the screen.
 const { test, expect } = require('@playwright/test');
-const { loadGolden } = require('./helpers');
+const { fixture } = require('./helpers');
 
 const cutOff = page => page.evaluate(() => {
   const out = [];
@@ -42,7 +42,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await shot('02-straighten');
       await page.locator('#reader [data-r="cancel"]').tap();
 
-      await loadGolden(page);
+      /* the made-up plan is opened on the same page: a second visit to the page could read its own last save as another window's */
+      await page.evaluate(async txt => { await openFile({ text: async () => txt }); }, fixture('golden-plan.draw'));
       await page.evaluate(() => { change(() => { D.wallsSuggested = true; }); go(1); });
       await shot('03-suggested-walls');
       await page.evaluate(() => go(3));
