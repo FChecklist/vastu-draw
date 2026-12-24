@@ -13,6 +13,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Phone-size pictures of the main screens, made by e2e/screenshots.spec.js, to be looked at by a person.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-screens
+          path: screenshots/
       # Flakiness check: the photo test runs five times in a row; all five must pass.
       - run: npx playwright test e2e/photo-place.spec.js --repeat-each=5
       # The start-up photo-read test failed once in CI and could not be reproduced locally: repeat it ten times.

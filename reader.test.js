@@ -71,3 +71,20 @@ test("slanted CAD lines become walls, after turning and cropping", () => {
   assert.deepStrictEqual(turned, [{ x1: 150, y1: 100, x2: 50, y2: 300 }]);
   assert.strictEqual(R.slantWalls(segs, 0, 400, 200, { x: 150, y: 80, w: 100, h: 40 }, 1, 20).length, 0);
 });
+
+/* VDRW 1.3.0: four-corner straighten */
+test("straighten: the four corners map to the four corners of the flat page", () => {
+  const q = [{ x: 10, y: 20 }, { x: 110, y: 5 }, { x: 130, y: 90 }, { x: 2, y: 80 }], map = R.quadMap(q);
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => {
+    assert.ok(Math.abs(map(u, v).x - q[i].x) < 1e-6 && Math.abs(map(u, v).y - q[i].y) < 1e-6, "corner " + i);
+  });
+});
+test("straighten: crossed dots are refused, size is the longer sides, an upright box copies its pixels", () => {
+  const box = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }];
+  assert.equal(R.goodQuad(box), true);
+  assert.equal(R.goodQuad([box[0], box[2], box[1], box[3]]), false);
+  assert.deepEqual(R.flatSize([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 120, y: 50 }, { x: 0, y: 50 }], 60), { w: 60, h: 27 });
+  const src = Uint8Array.from({ length: 16 }, (_, i) => i), out = new Uint8Array(16);
+  R.warp(src, 2, 2, box, out, 2, 2);
+  assert.deepEqual([...out], [...src]);
+});

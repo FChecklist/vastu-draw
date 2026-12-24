@@ -3,7 +3,7 @@
    Project VDRW. Version 1.2.0. Change CHG-VDRW-20261217-001, 17 Dec 2026: the Astro caption in a per-floor report page only. */
 const LEVELS = ["Basement", "Ground", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 /* what belongs to one floor; the open floor lives in D itself, the others in D.floors */
-const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other"];
+const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other", "centreAt", "wallsSuggested"];
 /* numbers must be numbers, and no text may start a tag */
 const NUMBERS = new Set(["id", "no", "x", "y", "l", "w", "h", "rot", "t", "width", "height", "north", "perFt", "next", "wall", "a", "b", "d", "o", "face", "anchor"]);
 function safe(v, key) {
@@ -85,7 +85,7 @@ function onFloor(f, work) {
   /* every floor is seen at the stage that is open now */
   const want = keep.stage || "before", all = { ...f.other, [f.stage || "before"]: { items: f.items, marks: f.marks } };
   const at = all[want] || (want === "after" && all.suggested) || all.before || { items: f.items, marks: f.marks };
-  D = { ...keep, ...f, ...at, stage: want, info: { ...keep.info, floor: f.floor } }; sel = null;
+  D = { ...keep, centreAt: undefined, wallsSuggested: undefined, ...f, ...at, stage: want, info: { ...keep.info, floor: f.floor } }; sel = null;
   try { return work(); } finally { D = keep; sel = picked; }
 }
 function floorBar() {
@@ -129,7 +129,7 @@ const itemList = () => D.items.map(it => ({ ...it, q: { x: it.x, y: it.y }, floo
 
 function floorView() {
   const r = rooms();
-  return { mode: "floor", title: D.info.floor + " floor", faces: r, sk: skip, c: E.gravity(r, skip), pts: P().nodes, pf: D.perFt, ready: ready(),
+  return { mode: "floor", title: D.info.floor + " floor", faces: r, sk: skip, c: centre(r), pts: P().nodes, pf: D.perFt, ready: ready(),
     doors: doorList(), items: itemList(), layer: (k, names) => planSvg(r, k, { faint: true, names }) };
 }
 function roomsView(chosen, r = rooms()) {
@@ -145,7 +145,7 @@ function buildingView() {
   const anchor = f => (many && f.anchor && E.node(f.plan, f.anchor)) || null;
   const problems = [];
   for (const f of floors) {
-    if (!onFloor(f, () => rooms().length)) problems.push(`${f.floor} floor: close its outer walls (step 2)`);
+    if (!onFloor(f, () => rooms().length)) problems.push(f.wallsSuggested ? `${f.floor} floor: confirm its walls (step 2)` : `${f.floor} floor: close its outer walls (step 2)`);
     else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step 5)`);
   }
   const view = { mode: "building", title: "Whole building (" + floors.map(f => f.floor).join(", ") + ")", faces: [], sk: f => f.out, c: null, pts: [], pf: base.perFt,
@@ -153,12 +153,17 @@ function buildingView() {
   if (problems.length) return view;
   const zero = { x: 0, y: 0 }, b = anchor(base) || zero, layers = [];
   let groundFaces = [];
+  const byHand = []; /* floors whose centre the user placed: how far it is from the automatic one */
   for (const f of floors) onFloor(f, () => {
     const a = anchor(f) || zero, s = base.perFt / f.perFt;
     const move = q => ({ x: (q.x - a.x) * s + b.x, y: (q.y - a.y) * s + b.y });
     const r = rooms(), made = new Map(r.map(face => [face, { ...face, pts: face.pts.map(move), centre: move(face.centre), area: face.area * s * s, net: face.net * s * s, out: skip(face) }]));
     for (const [face, copy] of made) copy.within = face.within ? made.get(face.within) : face.within;
     view.faces.push(...made.values());
+    if (f.centreAt) {
+      const auto = E.gravity([...made.values()], view.sk), q = move(f.centreAt);
+      if (auto) byHand.push({ fid: f.fid, x: (q.x - auto.x) * auto.area, y: (q.y - auto.y) * auto.area });
+    }
     if (f.fid === base.fid) groundFaces = [...made.values()];
     view.pts.push(...P().nodes.map(move));
     view.doors.push(...doorList().map(d => ({ ...d, q: move(d.q) })));
@@ -166,6 +171,8 @@ function buildingView() {
     layers.push(k => onFloor(f, () => `<g transform="translate(${b.x} ${b.y}) scale(${s}) translate(${-a.x} ${-a.y})">${planSvg(rooms(), k / s, { faint: true, names: false })}</g>`));
   });
   view.c = E.gravity(D.buildingBy === "ground" ? groundFaces : view.faces, view.sk);
+  /* the building centre is the area-weighted average of the floor centres, so a hand-placed floor centre moves it by its share; with none, nothing changes */
+  if (view.c) for (const h of byHand) if (D.buildingBy !== "ground" || h.fid === base.fid) view.c = { x: view.c.x + h.x / view.c.area, y: view.c.y + h.y / view.c.area, area: view.c.area };
   view.ready = !!(D.mapped && floors.every(f => f.confirmed));
   /* the lowest floor is drawn last, so its items stay clear */
   view.layer = k => layers.slice().reverse().map(draw => draw(k)).join("");
@@ -192,7 +199,7 @@ function reportPage(v, heading) {
   if (!v.c) return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.why || "Not closed yet.")}</p>`;
   const chakra = chakraSvg(v, 800, false), chart = chartSvg(v.faces, v.c, v.sk), area = Math.round(v.c.area / v.pf / v.pf);
   if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step 5, on every floor used) and North (step 6) confirmed.</p>`;
-  return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}
+  return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}
     <h4>Doors</h4>${doorTable(v)}<h4>Items</h4>${itemTable(v)}<h4>Area by direction</h4><svg viewBox="0 0 750 360">${chart.body}</svg>${zoneTable(chart, v.pf)}`;
 }
 function extraPages() {

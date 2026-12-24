@@ -7,5 +7,6 @@ _patch.js
 dist/
 release/
 node_modules/
+screenshots/
 dist-upload/
 dist-upload.vdrw-mark

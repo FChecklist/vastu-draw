@@ -43,7 +43,7 @@
 
   /* ---- 1 open ---- */
   function open(file) {
-    S = { quarters: 0, pdfText: null, dxf: null };
+    S = { quarters: 0, pdfText: null, dxf: null, photo: false };
     frame(0, `<h3>Open your plan</h3><label class="btn primary">Choose a file<input data-r="file" type="file" accept=".pdf,.dxf,.dwg,image/*" hidden></label>
       ${note("PDF, scanned page, phone photo, hand sketch, or CAD saved as DXF.")}
       ${note("The file stays on this device. Nothing is uploaded.")}<div data-msg></div>`);
@@ -65,7 +65,7 @@
       const k = Math.min(1, MAX / Math.max(img.width, img.height)), c = canvas(img.width * k, img.height * k);
       white(c).drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      S.page = c; turnStage();
+      S.page = c; S.photo = true; turnStage();
     } catch (e) { console.error(e); say("This file could not be opened. Try a PDF, JPG, PNG or DXF."); }
   }
 
@@ -145,6 +145,49 @@
     el.onpointerdown = e => { from = at(e); try { el.setPointerCapture(e.pointerId); } catch {} };
     el.onpointermove = e => { if (!from) return; const p = at(e); S.pick = { x: Math.max(0, Math.min(from.x, p.x)), y: Math.max(0, Math.min(from.y, p.y)), w: Math.abs(p.x - from.x), h: Math.abs(p.y - from.y) }; paint(); };
     el.onpointerup = () => { from = null; box.querySelector("[data-r=picked]").disabled = !(S.pick && S.pick.w > 100 && S.pick.h > 100); };
+  }
+
+  /* VDRW 1.3.0: a photo taken at a slant is made flat by moving four dots to the corners of the paper. It can be skipped. */
+  function straightenStage() {
+    const W = S.page.width, H = S.page.height;
+    S.corners = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => ({ x, y }));
+    S.moved = false;
+    const pad = Math.round(Math.max(W, H) * 0.07); /* room round the picture, so a dot on a corner is whole */
+    frame(1, `<h3>Drag the 4 dots to the corners of the plan</h3><div data-msg></div>`, `<button data-r="no-straight">Skip</button><button class="primary" data-r="straight">Straighten</button>`);
+    const el = canvas(W + 2 * pad, H + 2 * pad);
+    el.className = "page pickable";
+    view().appendChild(el);
+    let held = -1;
+    const at = e => { const r = el.getBoundingClientRect(); return { x: Math.max(0, Math.min(W, ((e.clientX - r.left) * el.width) / r.width - pad)), y: Math.max(0, Math.min(H, ((e.clientY - r.top) * el.height) / r.height - pad)) }; };
+    const paint = () => {
+      const g = el.getContext("2d"), dot = 22 * el.width / (el.getBoundingClientRect().width || el.width);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = "#fff"; g.fillRect(0, 0, el.width, el.height);
+      g.translate(pad, pad);
+      g.drawImage(S.page, 0, 0);
+      g.strokeStyle = "#c8650a"; g.lineWidth = dot / 6; g.beginPath();
+      S.corners.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+      g.closePath(); g.stroke();
+      g.fillStyle = "rgba(200,101,10,.55)";
+      for (const p of S.corners) { g.beginPath(); g.arc(p.x, p.y, dot, 0, 7); g.fill(); }
+    };
+    el.onpointerdown = e => {
+      const p = at(e), far = c => Math.hypot(c.x - p.x, c.y - p.y);
+      held = S.corners.reduce((best, c, i) => (far(c) < far(S.corners[best]) ? i : best), 0);
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    };
+    el.onpointermove = e => { if (held < 0) return; S.corners[held] = at(e); S.moved = true; paint(); };
+    el.onpointerup = el.onpointercancel = () => { held = -1; };
+    paint();
+  }
+  function straighten() {
+    if (!S.moved) return floorStage(); /* no dot was moved: the whole picture is kept as it is */
+    if (!Reader.goodQuad(S.corners)) return say("The dots cross each other. Put one dot at each corner.");
+    const W = S.page.width, H = S.page.height, size = Reader.flatSize(S.corners, MAX), c = canvas(size.w, size.h), g = c.getContext("2d");
+    const out = g.createImageData(c.width, c.height);
+    Reader.warp(S.page.getContext("2d").getImageData(0, 0, W, H).data, W, H, S.corners, out.data, c.width, c.height);
+    g.putImageData(out, 0, 0);
+    S.page = c; floorStage();
   }
 
   /* ---- 4 read ---- */
@@ -241,7 +284,7 @@
     const guess = S.dxfPerFt ? { perFt: S.dxfPerFt * (S.plan.width / (S.pick ? S.pick.w : S.page.width)), support: 0, of: 0, cad: true } : Reader.findScale(S.sizes, S.lines);
     S.guess = guess;
     S.walls = wallsFor(guess.perFt || S.plan.width / 70);
-    S.points = []; S.known = 0; S.north = 0; S.useWalls = false;
+    S.points = []; S.known = 0; S.north = 0; S.useWalls = S.walls.length > 0; /* VDRW 1.3.0: walls are traced first and shown as suggestions */
     drawSizeStage();
   }
   function wallsFor(perFt) {
@@ -261,7 +304,7 @@
         note("<b>The size is not known yet.</b> Tap one wall to set it.", "warn");
     frame(5, `<h3>Size, walls and North</h3>${note(`1. Tap both ends of one length you know${example}, then type it.`)}
       <div class="row"><input data-r="length" placeholder="15'2" size="8" value="${esc(S.lengthText || "")}"><button data-r="set-length">Set size</button><button data-r="clear-points">Clear points</button></div>${status}
-      ${note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Start with the ${S.walls.filter(w => w.on).length} walls found (orange). <b>Rough: furniture is often taken as walls.</b> Leaving this unticked and tracing yourself is usually quicker.</label>`)}
+      ${note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Show the ${S.walls.filter(w => w.on).length} walls found (orange). They are only suggestions: you can move or delete them next.</label>`)}
       ${note(`3. On this page the North arrow points: <select data-r="north">${[["Up", 0], ["Up and right", 45], ["Right", 90], ["Down and right", 135], ["Down", 180], ["Down and left", 225], ["Left", 270], ["Up and left", 315]].map(([n, v]) => `<option value="${v}"${v === S.north ? " selected" : ""}>${n}</option>`).join("")}</select>`)}<div data-msg></div>`,
       `<button data-r="back-text">← Back</button><button class="primary" data-r="finish">Continue</button>`);
     const el = canvas(S.plan.width, S.plan.height);
@@ -327,6 +370,7 @@
     const floor = S.found.floor.toUpperCase(), floorName = !D.floors.length && /GROUND/.test(floor) ? "Ground" : !D.floors.length && /FIRST|UPPER/.test(floor) ? "1st" : null;
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
     if (floorName) data.info.floor = floorName; /* set on the copy, which only becomes the open drawing if loadDrawing accepts it */
+    if (data.plan.walls.length) data.wallsSuggested = true; /* shown dashed until the user confirms them */
     close();
     loadDrawing(data);
   }
@@ -339,7 +383,9 @@
     else if (r === "page") pdfPage(+t.dataset.n);
     else if (r === "left") turnBy(3);
     else if (r === "right") turnBy(1);
-    else if (r === "upright") floorStage();
+    else if (r === "upright") (S.photo ? straightenStage : floorStage)();
+    else if (r === "no-straight") floorStage();
+    else if (r === "straight") straighten();
     else if (r === "whole") { S.pick = null; readStage(); }
     else if (r === "picked") readStage();
     else if (r === "back-floor") floorStage();

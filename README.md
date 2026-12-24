@@ -21,10 +21,17 @@ How sync will keep your drawing private, once it is available (plain words, as c
 
 ## Astro layer (layer 2, 1.2.0)
 - `astro.js`: the owner's Astro Vastu table as data (12 signs over 32 padas, 11.25 degrees each, compass degrees clockwise, N1 at 315). `Astro.lookup(deg)` gives the sign and pada; `Astro.ring(...)` draws the outer ring. Source: owner's own document, not published; the caption says so.
-- Step 6 (North, the chakra) has an "Astro layer ring" on/off button (aria-pressed shows the state). A sign can also be chosen from a list under it, for keyboard users. It is off by default and saved with the drawing as `D.astro` (absent = off), through `transactNow`. Old drawings open as before.
+- Step 6 (North, the chakra) has a "12 signs (AstroVastu)" tick box, ticked unless the user unticks it (1.3.0), and a "16 zones" tick box. A sign can also be chosen from a list under it, for keyboard users. It is off by default and saved with the drawing as `D.astro` (absent = off), through `transactNow`. Old drawings open as before.
 - The ring sits outside the 16-zone circle and is in compass directions, like the 16 labels. Layer 1 is unchanged.
 - Tests: `node --test astro.test.js` (table, boundaries, 400 seeded angles, north rotation); `e2e/astro-layer.spec.js` at 360 x 740 and 1366 x 768.
 - Parked (owner decision, not built): the 108-nakshatra-pada ring and the 345 to 15 "Cancer at North" convention.
+
+## Easy start and layers (1.3.0)
+- First screen: Take a photo, Upload PDF, Upload image; small links for draw myself, open saved and DXF. Client details are on the Report step.
+- A photo can be straightened by four corners (skippable; dots that were not moved cut nothing). Walls found are suggestions: no rooms, areas, zones or report until the user confirms them.
+- A centre placed by hand stays through wall edits and is used in "Whole building" too.
+- CI keeps phone-size screenshots of the main screens (artifact `phone-screens`, `e2e/screenshots.spec.js`).
+- Chakra layers, bottom first: photo (only if "Show photo" is ticked), 16 zones, 12 AstroVastu slices, confirmed walls. The centre is automatic and can be dragged (step 5).
 
 ## Edit plan and About this plan (1.1.0)
 - `edit.js`: the "Edit plan" switch on every step: drag walls, doors, windows and items; add and delete; protected while Before is protected. `app.js` calls it only through a few hooks (`editBar`, `editPanel`, `editTap`, `editGrab`, `editDrag`, `editDrop`, `editHandles`, `editCheck`, `showCentreNote`, `wallsLocked`; `editNudge` and `editDelete` are used by `laptop.js`, which is not loaded since 1.2.1).

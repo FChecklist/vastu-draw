@@ -6,7 +6,7 @@
    finger, doors/windows/walls protected when Before is protected, the "centre moved" notice, and the About this plan form
    (see about.js). Lines added for this change are marked VDRW 1.1.0. */
 const E=Engine,KEY="vastudraw.app",$=s=>document.querySelector(s),svg=$("#board");
-const STEPS=["Details","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
+const STEPS=["Start","Trace walls","Rooms & openings","Place & edit","Centre","Chakra & North","Entrances","Area chart","Photos","Report"];
 const ROOMS=["Living room","Bedroom","Kitchen","Bathroom","Toilet","Puja room","Dining room","Store room","Study","Drawing room","Terrace","Balcony","Courtyard","Stairs","Lift","Shaft","Garage","Open area","Entrance","Passage","Verandah","Utility","Office","Work area"];
 const COUNTABLE=["Balcony","Verandah","Terrace","Courtyard","Stairs","Shaft","Lift","Garage","Open area"];
 const TINT={"Drawing room":"#fdf3dc",Terrace:"#e2f2da","Living room":"#fdf3dc",Bedroom:"#ece6f8",Kitchen:"#ffe4d1",Bathroom:"#dcedfa",Toilet:"#dcedfa","Puja room":"#fff6b8","Dining room":"#fbe1ea","Store room":"#eaded0",Study:"#e6efe0",Balcony:"#e2f2da",Courtyard:"#e2f2da",Stairs:"#e4e4e4",Lift:"#c9ccd1",Shaft:"#d8d8d8",Garage:"#dbe3ea","Open area":"#eef7e6",Entrance:"#fbeecf",Passage:"#eeeeee",Verandah:"#e2f2da",Utility:"#dcedfa",Office:"#e6efe0","Work area":"#e9e4da"};
@@ -32,6 +32,8 @@ let D=fresh(),stepNo=0,tool="wall",group="Kitchen",placing=null,sel=null,start=n
  editing=false,etool="move",centreNotice=false;
 /* VDRW 1.2.0: the sign last tapped on the Astro ring (index into Astro.SIGNS, or null). Only shown; never saved. */
 let astroPick=null;
+/* VDRW 1.3.0 (CHG-VDRW-20261224-001): "Show photo" under the two chakras. Off unless ticked; only shown, never saved. */
+let chakraPhoto=false;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const imgSrc=u=>typeof u==="string"&&u.startsWith("data:image/")?esc(u):"";
@@ -102,7 +104,9 @@ function planChanged(old){
  centreNotice=false;/* an older note never survives a new edit */
  const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
- if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=centre(E.rooms(P()));moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
+ if(was||!geometry){a=old.centreAt||E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=D.centreAt||E.gravity(E.rooms(P()),f=>!!D.leaveOut[f.name]);moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
+ /* a centre placed by hand stays where it was put; with no walls left there is nothing for it to belong to */
+ if(!P().walls.length){delete D.centreAt;delete D.wallsSuggested}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 /* round 28: whether the last change was saved. A toast that says something about a change is shown only when it was (see edit.js) */
 let lastChangeOk=true;
@@ -247,9 +251,12 @@ function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url
 
 /* ---- facts about the drawing ---- */
 const P=()=>D.plan,skip=f=>!!D.leaveOut[f.name];
-const centre=r=>E.gravity(r,skip);
+/* VDRW 1.3.0: the centre is worked out automatically. If the user dragged it (D.centreAt), that point is used; the counted area does not change. */
+const centre=r=>{const g=E.gravity(r,skip);return g&&D.centreAt?{x:D.centreAt.x,y:D.centreAt.y,area:g.area}:g};
+function dragCentre(p){D.centreAt={x:p.x,y:p.y};D.confirmed=false}
 /* rooms are numbered from the top of the drawing, left to right */
-const rooms=()=>{const row=f=>Math.round(f.centre.y/(5*D.perFt));return E.rooms(P()).sort((a,b)=>row(a)-row(b)||a.centre.x-b.centre.x)};
+/* VDRW 1.3.0: walls found by the software are only suggestions, so they make no room, area, zone or report until the user confirms them */
+const rooms=()=>{if(D.wallsSuggested)return[];const row=f=>Math.round(f.centre.y/(5*D.perFt));return E.rooms(P()).sort((a,b)=>row(a)-row(b)||a.centre.x-b.centre.x)};
 /* something standing on the centre has no direction */
 const dirAt=(c,q)=>E.dist(c,q)<D.perFt?"Centre":E.zone(E.bearing(c,q,D.north));
 const ft=u=>{let i=Math.round(u/D.perFt*12);const f=Math.floor(i/12);i%=12;return`${f}'${i?i+'"':""}`};
@@ -274,9 +281,11 @@ const line=(a,b,col,w,extra="")=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="
 function planSvg(r,k,o={}){
  let s="";const traced=o.photo&&D.photo&&showPhoto;
  if(traced)s+=`<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".55"/>`;
+ const suggested=!!D.wallsSuggested;
  const only=o.only,wallOn=w=>!only||onOutline({x:(E.node(P(),w.a).x+E.node(P(),w.b).x)/2,y:(E.node(P(),w.a).y+E.node(P(),w.b).y)/2},only);
- (only||r).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.5:.95}"/>`);
- P().walls.filter(wallOn).forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on?"#c8650a":"#1c2b3a",(on?8:5)*k,'stroke-linecap="round"')});
+ (only||r).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.18:.95}"/>`);
+ /* VDRW 1.3.0: walls the software found are orange and dashed until the user confirms them; on the chakras only confirmed walls are drawn */
+ if(!(suggested&&o.faint))P().walls.filter(wallOn).forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on||suggested?"#c8650a":"#1c2b3a",(on?8:5)*k,suggested&&!on?`data-suggested="1" stroke-linecap="round" stroke-dasharray="${9*k} ${7*k}"`:'stroke-linecap="round"')});
  D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q||only&&!onOutline(q,only))return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
   s+=line({x:q.x-u.x*half,y:q.y-u.y*half},{x:q.x+u.x*half,y:q.y+u.y*half},on?"#c8650a":op.type==="door"?"#8a5a2b":"#3b8fd0",9*k)+text(q.x,q.y-12*k,label(op)+(op.main?" main":""),10,"#1c2b3a",700,k)});
  if(o.paint)s+=paintSvg(k);
@@ -288,19 +297,25 @@ function planSvg(r,k,o={}){
  if(o.corners)P().nodes.forEach((n,i)=>s+=`<circle cx="${n.x}" cy="${n.y}" r="${6*k}" fill="#0e7c6e"/>`+text(n.x,n.y-14*k,"C"+(i+1),10,"#0e7c6e",700,k));
  return s}
 const dot=(c,k)=>`<circle cx="${c.x}" cy="${c.y}" r="${6*k}" fill="#c8650a" stroke="#fff" stroke-width="${2*k}"/>`;
-/* the chakra stands still with north at the top; the drawing turns under it */
+/* the chakra stands still with north at the top; the drawing turns under it.
+   VDRW 1.3.0 layers, bottom first: the photo (only if "Show photo" is ticked), the 16-zone watermark, the 12 unequal AstroVastu slices, the confirmed walls on top.
+   Each chakra has its own tick box; both are on unless the user unticks one (D.zones16, D.astro). */
+const astroOn=()=>D.astro!==false,zonesOn=()=>D.zones16!==false;
 function chakraSvg(v,size,astroLabels=true){
- const c=v.c,R=Math.max(...v.pts.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size;
+ const c=v.c,R=Math.max(...v.pts.map(n=>E.dist(c,n)))*1.35,k=R*2.2/size,astro=astroOn();
  const on=(rad,deg)=>({x:c.x+rad*Math.sin(deg*Math.PI/180),y:c.y-rad*Math.cos(deg*Math.PI/180)});
  let s=`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="#fffaf2"/>`;
- s+=`<g transform="rotate(${D.north} ${c.x} ${c.y})">${v.layer(k,size>500)}</g>`;
- s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-width="${k}"/>`).join("");
- for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
- for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
- /* VDRW 1.2.0: the Astro layer (layer 2) is an outer ring, OFF unless the owner switched it on (D.astro). With it off the box and the
-    drawing are exactly as in 1.1.1. With it on the box is wider so the ring fits; layer 1 keeps its own numbers and colours. The ring
-    is in compass directions (north at the top), like the 16 labels: the plan turns under it and the ring does not. */
- const astro=D.astro===true,half=astro?Astro.HALF*R:R*1.05,wide=astro?Astro.HALF*2*R:R*2.1;
+ if(chakraPhoto&&D.photo&&v.mode!=="building")s+=`<g data-layer="photo" transform="rotate(${D.north} ${c.x} ${c.y})"><image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".3"/></g>`;
+ if(zonesOn()){s+=`<g data-layer="z16">`;
+  s+=[R,R*.9,R*.8].map(q=>`<circle cx="${c.x}" cy="${c.y}" r="${q}" fill="none" stroke="#c8650a" stroke-opacity=".6" stroke-width="${k}"/>`).join("");
+  for(let i=0;i<16;i++){const d=i*22.5,q=on(R*.85,d);s+=line(c,on(R*.9,d-11.25),"#c8650a",k,`stroke-opacity=".55" stroke-dasharray="${7*k} ${4*k}"`)+text(q.x,q.y,E.DIRS[i],i%4?9:13,"#a24f05",700,k)}
+  for(let i=0;i<32;i++){const d=315+i*11.25,q=on(R*.95,d+5.625);s+=line(on(R*.9,d),on(R,d),"#e5b887",k)+text(q.x,q.y,"NESW"[Math.floor(i/8)]+(i%8+1),size>500?9:7,"#8a4a0c",400,k)}
+  s+=`</g>`}
+ /* the 12 AstroVastu slices are unequal: each starts where the owner's table starts (astro.js); no value is added here */
+ if(astro)s+=Astro.SIGNS.map(g=>{const q=on(R*Astro.RING_IN,g.start);return`<line data-astro-spoke="${g.index}" x1="${c.x}" y1="${c.y}" x2="${q.x}" y2="${q.y}" stroke="#6b4f9e" stroke-width="${1.6*k}"/>`}).join("");
+ s+=`<g data-layer="plan" transform="rotate(${D.north} ${c.x} ${c.y})">${v.layer(k,size>500)}</g>`;
+ /* the sign ring lies outside the 16-zone circle, so the box is wider when it is on */
+ const half=astro?Astro.HALF*R:R*1.05,wide=astro?Astro.HALF*2*R:R*2.1;
  return{box:`${c.x-half} ${c.y-half} ${wide} ${wide}`,body:s+(astro?Astro.ring(c,R,size/wide,astroLabels):"")+dot(c,k)}}
 /* VDRW 1.2.0: the Astro layer switch and its one-line result, shown on step 6 (North) with the chakra. The caption is the owner's wording. */
 /* VDRW 1.2.0: the sign legend under the ring in the report. The ring has no text in the report (the scaled sheet would make it smaller
@@ -308,10 +323,10 @@ function chakraSvg(v,size,astroLabels=true){
 function astroLegend(){return`<table class="astro-legend" style="font-size:13px"><tr><th>Sign</th><th>Zone</th><th>Padas</th><th>Degrees (compass)</th></tr>${Astro.SIGNS.map(s=>`<tr><td>${s.symbol} ${esc(s.name)}</td><td>${esc(s.zone)}</td><td>${s.padas.join(", ")}</td><td>${s.start} to ${s.end}</td></tr>`).join("")}</table>`}/* the one line about the chosen sign (set by a tap on the ring, or by the list below for keyboard users) */
 function astroText(){return astroPick===null?"Tap a sign on the outer ring, or choose one in the list, to see its zone, padas and degrees.":Astro.describe(Astro.SIGNS[astroPick])}
 function astroPanel(){
- const on=D.astro===true;
+ const on=astroOn(),box=(attr,ticked,label)=>`<label class="check"><input type="checkbox" ${attr}${ticked?" checked":""}> ${label}</label>`;
  /* the list is a keyboard route to each sign's line (the ring arcs are pointer targets only) */
  const list=`<label for="astroSign">Sign</label><select id="astroSign" data-astro-pick><option value="">Choose a sign</option>${Astro.SIGNS.map(s=>`<option value="${s.index}"${astroPick===s.index?" selected":""}>${esc(s.name)}</option>`).join("")}</select>`;
- return`<button data-astro-on aria-pressed="${on}">Astro layer ring</button><p class="note">${esc(Astro.SOURCE)}</p>`+(on?`${list}<p id="astroLine" aria-live="polite">${esc(astroText())}</p>`:"")}
+ return(D.wallsSuggested?`<p class="warn">The walls are only suggestions. <button data-go="1">Check walls</button></p>`:"")+box("data-zones16",zonesOn(),"16 zones")+box("data-astro-on",on,"12 signs (AstroVastu)")+(D.photo?box("data-chakraphoto",chakraPhoto,"Show photo"):"")+`<p class="note">${esc(Astro.SOURCE)}</p>`+(on?`${list}<p id="astroLine" aria-live="polite">${esc(astroText())}</p>`:"")}
 /* each zone against the average of the 16. Upper line: half way from the average to the largest zone.
    Lower line: half way from the average to the smallest zone. */
 const LEVEL={higher:"#c8650a",balanced:"#4f8a4c",lower:"#2f6f9f"};
@@ -353,6 +368,14 @@ function draw(){
 /* ---- tool bar and side panel ---- */
 const opt=(list,cur)=>list.map(v=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(v)||"-"}</option>`).join("");
 /* a label is tied to its box (for/id); pre keeps the ids different when the Details panel and the About sheet are both on the page */
+/* VDRW 1.3.0: the first screen. Three large buttons; the other choices are small links below. Client details are asked at the Report step. */
+const pick=(cls,label,attrs)=>`<button class="${cls}" data-pickfile>${label}</button><input data-upload type="file" ${attrs} hidden>`;
+function startPanel(){
+ return`<div class="startbox"><h2>Start with your plan</h2>${pick("bigpick","📷 Take a photo",'accept="image/*" capture="environment"')}${pick("bigpick","📄 Upload PDF",'accept=".pdf,application/pdf"')}${pick("bigpick","🖼 Upload image",'accept="image/*"')}
+ <div class="startlinks"><button class="link" data-manual>Draw it myself</button>${pick("link","Open saved drawing","")}${pick("link","DXF file",'accept=".dxf"')}</div></div>`+
+ (D.plan.walls.length||D.floors.length?`<label for="p-floor">Floor</label><select id="p-floor" data-info="floor">${opt(LEVELS.includes(D.info.floor)?LEVELS:[...LEVELS,D.info.floor],D.info.floor)}</select>`+floorTools():"")}
+/* sizes are picked from a list; a size that is not in the list is kept and shown */
+const sizeList=(cur,from,to,step)=>{const l=[];for(let v=from;v<=to+1e-9;v+=step)l.push(Math.round(v*100)/100);if(cur!==""&&cur!=null&&!l.includes(+cur))l.push(+cur);return opt(l.sort((a,b)=>a-b),cur===""||cur==null?"":+cur)};
 const field=(k,l,pre="p-")=>`<label for="${pre}${k}">${l}</label><input id="${pre}${k}" data-info="${k}" value="${esc(D.info[k])}">`;
 const notYet=`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
 // Area chart (step 8) waits for the same two steps, but its message must name the chart (PHONE-8: it used the Directions text).
@@ -382,6 +405,8 @@ function chrome_(r,c){
  bar.innerHTML=t;bar.style.display=t?"flex":"none";if(keep)bar.querySelector(keep)?.focus();
  nav.scrollLeft=navX;bar.scrollLeft=barX;
  if(shownStep!==stepNo){shownStep=stepNo;nav.querySelector(".sel").scrollIntoView({block:"nearest",inline:"center"});$("#side").scrollTop=0}
+ document.body.classList.toggle("start",stepNo===0&&!editing);/* VDRW 1.3.0: the first screen covers the empty board */
+ if(stepNo===0&&!editing&&!P().walls.length)bar.style.display="none";
  $("#hint").textContent=editing&&typeof EDIT_HINT!=="undefined"?EDIT_HINT:HINTS[stepNo];
  if(typeof showCentreNote==="function")showCentreNote();
  $("#back").disabled=stepNo===0;$("#next").disabled=stepNo===9;$("#undo").disabled=!past.length;$("#redo").disabled=!future.length;
@@ -400,23 +425,26 @@ const floorCol=v=>v.mode==="building";
 function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${v.items.map(it=>`<tr>${floorCol(v)?`<td>${esc(it.floor)}</td>`:""}<td>O${+it.no}</td><td>${esc(it.name)}</td><td>${v.c&&v.ready?dirAt(v.c,it.q):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items here.</p>"}
 function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
 function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
+/* VDRW 1.3.0: the clear confirm step, shown from step 3 on while the walls are not confirmed */
+const wallsGate=`<p class="warn"><b>First confirm your walls.</b> The orange dashed walls are only suggestions, so there are no rooms, areas, directions or report yet.</p><div class="row"><button class="primary" data-go="1">Check walls</button></div>`;
 function stepPanel(r,c){const i=D.info;
- if(stepNo===0)return`<button class="primary upload" data-pickfile>⬆ Upload PDF, image or drawing</button><input data-upload type="file" hidden><button class="upload manual" data-manual>✏ Draw it yourself</button>`+field("client","Client name")+field("house","House / flat number")+`<label for="p-type">Property</label><select id="p-type" data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select><label for="p-floor">Floor</label><select id="p-floor" data-info="floor">${opt(LEVELS.includes(i.floor)?LEVELS:[...LEVELS,i.floor],i.floor)}</select>`+floorTools()+field("expert","Astrologer / Vastu expert")+(typeof aboutDate==="function"?aboutDate():"");
- if(stepNo===1)return`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
+ if(D.wallsSuggested&&stepNo>=2&&stepNo<9)return wallsGate;
+ if(stepNo===0)return startPanel();
+ if(stepNo===1)return(D.wallsSuggested?`<p class="warn"><b>Orange dashed walls are suggestions.</b> Move or delete wrong ones with your finger, add missing ones.</p><div class="row"><button class="primary" data-wallsok>✓ These walls are right</button></div>`:"")+(D.wallsSuggested?"<b>Rooms are counted after you confirm.</b> ":`<b>${r.length} room(s)</b> · `)+`${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
   if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Length, like 15'2 or 15.2</label><input id="real" value="${esc(ft(ask.len).replace(/"/g,""))}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
   const op=sel?.t==="op"&&D.openings.find(o=>o.id===sel.id);
-  if(op)return`<b>${label(op)} on ${wallNo(op.wall)}</b><div class="row">${op.type==="door"?`<button data-main class="${op.main?"sel":""}">Main door</button>`:""}<button data-delop>🗑 Delete</button><button class="primary" data-done>✓ Done</button></div><label>Width (ft)</label><input data-op="width" type="number" step="0.25" min="0.5" value="${+op.width}"><label>Height (ft)</label><input data-op="height" type="number" step="0.25" min="0.5" value="${+op.height}"><label>Position along the wall (%)</label><input data-op="t" type="number" min="2" max="98" value="${Math.round(op.t*100)}">`;
-  return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${nameTable(r)}${checkTable(r)}<label>Ceiling height (ft)</label><input data-info="ceiling" type="number" step="0.5" value="${esc(i.ceiling)}">`}
+  if(op)return`<b>${label(op)} on ${wallNo(op.wall)}</b><div class="row">${op.type==="door"?`<button data-main class="${op.main?"sel":""}">Main door</button>`:""}<button data-delop>🗑 Delete</button><button class="primary" data-done>✓ Done</button></div><label>Width (ft)</label><select data-op="width">${sizeList(+op.width,1,12,.25)}</select><label>Height (ft)</label><select data-op="height">${sizeList(+op.height,1,10,.25)}</select><label>Position along the wall (%)</label><input data-op="t" type="number" min="2" max="98" value="${Math.round(op.t*100)}">`;
+  return`<p>Sizes are <b>${D.measured?"set from your real length":"approximate: use 📏 Real length"}</b>. ${doors().length} door(s), ${D.openings.filter(o=>o.type==="window").length} window(s).</p>${nameTable(r)}${checkTable(r)}<label>Ceiling height (ft)</label><select data-info="ceiling">${sizeList(i.ceiling,7,20,.5)}</select>`}
  if(stepNo===3){const it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
   if(it){const n=(k,l)=>`<div><label>${l}</label><input data-item="${k}" type="number" step="0.25" min="0.25" value="${+it[k]}"></div>`;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
   return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${objectList()}`}
  if(stepNo===8)return photoPanel();
- if(stepNo===9)return(typeof aboutBanner==="function"?aboutBanner():"")+`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
+ if(stepNo===9)return(D.wallsSuggested?wallsGate:"")+(typeof aboutBanner==="function"?aboutBanner():"")+field("client","Client name")+field("house","House / flat number")+`<label for="p-type">Property</label><select id="p-type" data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select>`+(typeof aboutDate==="function"?aboutDate():"")+field("expert","Astrologer / Vastu expert")+`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
- if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
+ if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><p>${D.centreAt?"<b>You placed the centre by hand.</b> It stays where you put it, also when walls change.":"The orange dot is found for you. Drag it with your finger to change it."}</p>${D.centreAt?`<div class="row"><button data-autocentre>Use automatic centre</button></div>`:""}<div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
  if(stepNo===5)return scopeBar(v)+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
  if(!v.c)return scopeBar(v);
@@ -425,6 +453,7 @@ function stepPanel(r,c){const i=D.info;
  return scopeBar(v)+zoneTable(zoneShares(v.faces,v.c,v.sk),v.pf)}
 
 function report(){
+ if(D.wallsSuggested){toast("First confirm your walls (step 2)");return}
  const r=rooms(),c=centre(r),i=D.info;if(!c){toast("Close the outer walls first");return}
  const keep=sel;sel=null;
  const whole=floorView(),ch=chakraSvg(whole,800,false),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
@@ -434,7 +463,7 @@ function report(){
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
- <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${D.astro===true?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
+ <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
  <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
@@ -467,6 +496,7 @@ function tap(p){
    const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);const saved=commit(before);start=!saved||!end||closing?null:{x:end.x,y:end.y}}
   else if(tool==="erase"){const w=wallAt(p);if(w)change(()=>{E.deleteWall(P(),w.wall.id);D.openings=D.openings.filter(o=>o.wall!==w.wall.id)})}}
  else if(stepNo===2){
+  if(D.wallsSuggested){toast("First confirm your walls");return}
   const op=openingAt(p);ask=null;
   if(tool==="name"){const f=rooms().filter(f=>E.inside(p,f.pts)).sort((a,b)=>a.area-b.area)[0];sel=null;if(f)ask={room:f};else toast("That space is not closed yet")}
   else if(tool==="length"){const w=wallAt(p);if(w){ask={len:E.dist(E.node(P(),w.wall.a),E.node(P(),w.wall.b)),wall:w.wall.id};sel={t:"wall",id:w.wall.id}}}
@@ -502,6 +532,8 @@ svg.addEventListener("pointerdown",e=>{
  if(editing&&typeof editGrab==="function")drag=editGrab(p);
  else if(stepNo===1&&tool==="move"){const n=nearestNode(p,reachPlan(1.5));if(n)drag=typeof wallsLockedQuiet==="function"&&wallsLockedQuiet()?{edit:"locked",before:snapshot()}:{node:n.id,before:snapshot()}}/* locked: the reason is said only when the finger really moves */
  if(!editing&&stepNo===3&&!placing&&!locked()){const it=itemAt(p);if(it)drag={item:it.id,dx:it.x-p.x,dy:it.y-p.y,before:snapshot()}}
+ /* VDRW 1.3.0: on the Centre step the orange dot can be dragged */
+ if(!editing&&stepNo===4){const c=centre(rooms());if(c&&E.dist(p,c)<=tol()*1.6)drag={centre:true,before:snapshot()}}
  if(drag){drag.epoch=epoch;drag.D=D}});
 svg.addEventListener("pointermove",e=>{
  if(photoBusy)return;
@@ -510,7 +542,8 @@ svg.addEventListener("pointermove",e=>{
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch){if(fingers.size<2)return;const n=two(),r=svg.getBoundingClientRect();view.w=Math.min(8000,Math.max(120,pinch.w*pinch.d/n.d));view.x=pinch.anchor.x-(n.x-r.left)/scale();view.y=pinch.anchor.y-(n.y-r.top)/scale();draw();return}
  if(!press)return;if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;if(!press.moved)return;const p=at(e);
- if(drag?.node){E.moveNode(P(),drag.node,p);drawSoon()}
+ if(drag?.centre){dragCentre(p);drawSoon()}
+ else if(drag?.node){E.moveNode(P(),drag.node,p);drawSoon()}
  else if(drag?.item){const it=D.items.find(x=>x.id===drag.item);it.x=p.x+drag.dx;it.y=p.y+drag.dy;sel={t:"item",id:it.id};drawSoon()}
  else if(drag?.edit){editDrag(drag,p);drawSoon()}/* VDRW 1.1.0: a wall or a door/window being dragged */
  /* VDRW 1.1.0: a finger drag never draws a wall (it pans); only tap, tap draws on touch. A mouse still drags to draw. */
@@ -537,7 +570,7 @@ function fit(){
  if(!xs.length){view={x:-40,y:-40,w:Math.max(500,svg.clientWidth)};return draw()}
  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
 /* the tool bar can change the board's height, so draw first and then fit */
-function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;draw();fit()}
+function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;if(stepNo===1&&D.wallsSuggested)tool="move";draw();fit()}
 const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}transactNow("This change",()=>{D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360});document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});draw()};
 
 document.addEventListener("click",async e=>{
@@ -567,12 +600,13 @@ document.addEventListener("click",async e=>{
  else if("copy" in d)change(()=>{const n={...it,id:newId(),no:D.nextNo.o++,x:it.x+D.perFt,y:it.y+D.perFt};D.items.push(n);sel={t:"item",id:n.id}});
  else if("del" in d)change(()=>{D.items=D.items.filter(x=>x!==it);sel=null});
  else if("done" in d){sel=null;start=hover=placing=null;draw()}/* VDRW 1.1.0: Done also ends a wall chain, so the next tap does not continue it */
+ else if("wallsok" in d)change(()=>{delete D.wallsSuggested});
+ else if("autocentre" in d)change(()=>{delete D.centreAt;D.confirmed=false});
  else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(change(()=>D.confirmed=!D.confirmed))centreNotice=false;}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good (round 29: only when the change was saved) */
  else if("mapped" in d)change(()=>D.mapped=!D.mapped);
- else if("manual" in d){go(1);if(typeof openAbout==="function")openAbout(true)}/* VDRW 1.1.0: ask for the client name first */
+ else if("manual" in d)go(1);/* VDRW 1.3.0: client details are asked at the Report step */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
- else if("astroOn" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}astroPick=null;const on=D.astro!==true;transactNow("This change",()=>{D.astro=on});draw()}/* VDRW 1.2.0: the Astro layer switch is a saved setting: transactNow rolls it back if the save is refused */
  else if("report" in d)report();else if("close" in d)$("#sheet").hidden=true;else if("print" in d)print();
  else if("download" in d&&photosBlocked)toast(DOWNLOAD_REFUSED);
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
@@ -619,6 +653,7 @@ function drawingProblem(d,pics,noRender){
  if(!openingsOk(d.openings,d.plan))return "a door or window is on a wall that does not exist, is placed outside its wall, or has a size that is not more than 0 and at most 100 feet";
  if(!itemsOk(d.items))return "an item has no place or size, or does not face one of the four sides";
  if(!plainObj(d.info)||!plainObj(d.nextNo)||!plainObj(d.leaveOut))return "the details of the drawing are not in the expected form";
+ if(d.centreAt!=null&&!(isNum(d.centreAt.x)&&isNum(d.centreAt.y)))return "its centre point has no place";
  if(!isNum(d.perFt)||d.perFt<0.01||d.perFt>100000)return "the scale is out of range";
  if(!["client","house","expert","notes","type"].every(k=>typeof d.info[k]==="string")||!(d.info.date==null||typeof d.info.date==="string")||typeof d.info.floor!=="string")return "the About details are not text";
  if(!listOk(d.info.readings)||!listOk(d.info.readingsOut))return "the compass readings are not in the expected form";
@@ -685,6 +720,9 @@ async function onChange(e){const t=e.target,d=t.dataset,f=t.files?.[0];
   try{await openFile(f)}catch(e){toast(e.userMessage||"This drawing file could not be opened because of an unexpected error. Nothing was changed.")}}
  else if(d.room!==undefined){const f=rooms()[+d.room],v=t.value;if(!f)return;if(v==="*"){t.blur();ask={room:f};draw()}else change(()=>E.setName(P(),f,v))}
  else if(d.pick!==undefined)change(()=>pickRoom(+d.pick,t.checked));
+ else if("astroOn" in d){astroPick=null;const on=t.checked;transactNow("This change",()=>{D.astro=on});draw()}/* a saved setting: transactNow rolls it back if the save is refused */
+ else if("zones16" in d){const on=t.checked;transactNow("This change",()=>{D.zones16=on});draw()}
+ else if("chakraphoto" in d){chakraPhoto=t.checked;draw()}
  else if("roompages" in d)change(()=>D.roomPages=t.checked);
  else if("by" in d){t.blur();change(()=>D.buildingBy=t.value)}
  else if("anchor" in d){t.blur();change(()=>D.anchor=t.value?+t.value:null)}
