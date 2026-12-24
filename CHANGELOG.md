@@ -12,7 +12,8 @@ Minor: an easier start and clearer layers. Change CHG-VDRW-20261224-001. Not dep
 - Photos can be straightened by moving four dots; this can be skipped.
 - Walls found by the software are shown as dashed orange suggestions until the user confirms them.
 - Chakra step: the 16-zone watermark, the 12 unequal AstroVastu slices and the confirmed walls, each chakra with a tick box, both on by default. The photo shows there only when "Show photo" is ticked.
-- The centre is automatic and can be dragged.
+- The centre is automatic and can be dragged. A hand-placed centre stays through wall edits and counts in "Whole building".
+- Until the suggested walls are confirmed there are no rooms, areas, zones or report.
 - Door and window sizes and the ceiling height are chosen from lists.
 - Sync relay notes (audit AUD-VDR-01): the README names the current app and a later release for the ticket field.
 

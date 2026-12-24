@@ -85,7 +85,7 @@ function onFloor(f, work) {
   /* every floor is seen at the stage that is open now */
   const want = keep.stage || "before", all = { ...f.other, [f.stage || "before"]: { items: f.items, marks: f.marks } };
   const at = all[want] || (want === "after" && all.suggested) || all.before || { items: f.items, marks: f.marks };
-  D = { ...keep, ...f, ...at, stage: want, info: { ...keep.info, floor: f.floor } }; sel = null;
+  D = { ...keep, centreAt: undefined, wallsSuggested: undefined, ...f, ...at, stage: want, info: { ...keep.info, floor: f.floor } }; sel = null;
   try { return work(); } finally { D = keep; sel = picked; }
 }
 function floorBar() {
@@ -145,7 +145,7 @@ function buildingView() {
   const anchor = f => (many && f.anchor && E.node(f.plan, f.anchor)) || null;
   const problems = [];
   for (const f of floors) {
-    if (!onFloor(f, () => rooms().length)) problems.push(`${f.floor} floor: close its outer walls (step 2)`);
+    if (!onFloor(f, () => rooms().length)) problems.push(f.wallsSuggested ? `${f.floor} floor: confirm its walls (step 2)` : `${f.floor} floor: close its outer walls (step 2)`);
     else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step 5)`);
   }
   const view = { mode: "building", title: "Whole building (" + floors.map(f => f.floor).join(", ") + ")", faces: [], sk: f => f.out, c: null, pts: [], pf: base.perFt,
@@ -153,12 +153,17 @@ function buildingView() {
   if (problems.length) return view;
   const zero = { x: 0, y: 0 }, b = anchor(base) || zero, layers = [];
   let groundFaces = [];
+  const byHand = []; /* floors whose centre the user placed: how far it is from the automatic one */
   for (const f of floors) onFloor(f, () => {
     const a = anchor(f) || zero, s = base.perFt / f.perFt;
     const move = q => ({ x: (q.x - a.x) * s + b.x, y: (q.y - a.y) * s + b.y });
     const r = rooms(), made = new Map(r.map(face => [face, { ...face, pts: face.pts.map(move), centre: move(face.centre), area: face.area * s * s, net: face.net * s * s, out: skip(face) }]));
     for (const [face, copy] of made) copy.within = face.within ? made.get(face.within) : face.within;
     view.faces.push(...made.values());
+    if (f.centreAt) {
+      const auto = E.gravity([...made.values()], view.sk), q = move(f.centreAt);
+      if (auto) byHand.push({ fid: f.fid, x: (q.x - auto.x) * auto.area, y: (q.y - auto.y) * auto.area });
+    }
     if (f.fid === base.fid) groundFaces = [...made.values()];
     view.pts.push(...P().nodes.map(move));
     view.doors.push(...doorList().map(d => ({ ...d, q: move(d.q) })));
@@ -166,6 +171,8 @@ function buildingView() {
     layers.push(k => onFloor(f, () => `<g transform="translate(${b.x} ${b.y}) scale(${s}) translate(${-a.x} ${-a.y})">${planSvg(rooms(), k / s, { faint: true, names: false })}</g>`));
   });
   view.c = E.gravity(D.buildingBy === "ground" ? groundFaces : view.faces, view.sk);
+  /* the building centre is the area-weighted average of the floor centres, so a hand-placed floor centre moves it by its share; with none, nothing changes */
+  if (view.c) for (const h of byHand) if (D.buildingBy !== "ground" || h.fid === base.fid) view.c = { x: view.c.x + h.x / view.c.area, y: view.c.y + h.y / view.c.area, area: view.c.area };
   view.ready = !!(D.mapped && floors.every(f => f.confirmed));
   /* the lowest floor is drawn last, so its items stay clear */
   view.layer = k => layers.slice().reverse().map(draw => draw(k)).join("");

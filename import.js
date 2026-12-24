@@ -150,13 +150,20 @@
   /* VDRW 1.3.0: a photo taken at a slant is made flat by moving four dots to the corners of the paper. It can be skipped. */
   function straightenStage() {
     const W = S.page.width, H = S.page.height;
-    S.corners = [[0.06, 0.06], [0.94, 0.06], [0.94, 0.94], [0.06, 0.94]].map(([x, y]) => ({ x: x * W, y: y * H }));
+    S.corners = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => ({ x, y }));
+    S.moved = false;
+    const pad = Math.round(Math.max(W, H) * 0.07); /* room round the picture, so a dot on a corner is whole */
     frame(1, `<h3>Drag the 4 dots to the corners of the plan</h3><div data-msg></div>`, `<button data-r="no-straight">Skip</button><button class="primary" data-r="straight">Straighten</button>`);
-    const el = show(S.page, "pickable");
+    const el = canvas(W + 2 * pad, H + 2 * pad);
+    el.className = "page pickable";
+    view().appendChild(el);
     let held = -1;
-    const at = e => { const r = el.getBoundingClientRect(); return { x: Math.max(0, Math.min(W, ((e.clientX - r.left) * W) / r.width)), y: Math.max(0, Math.min(H, ((e.clientY - r.top) * H) / r.height)) }; };
+    const at = e => { const r = el.getBoundingClientRect(); return { x: Math.max(0, Math.min(W, ((e.clientX - r.left) * el.width) / r.width - pad)), y: Math.max(0, Math.min(H, ((e.clientY - r.top) * el.height) / r.height - pad)) }; };
     const paint = () => {
-      const g = el.getContext("2d"), dot = 22 * W / (el.getBoundingClientRect().width || W);
+      const g = el.getContext("2d"), dot = 22 * el.width / (el.getBoundingClientRect().width || el.width);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = "#fff"; g.fillRect(0, 0, el.width, el.height);
+      g.translate(pad, pad);
       g.drawImage(S.page, 0, 0);
       g.strokeStyle = "#c8650a"; g.lineWidth = dot / 6; g.beginPath();
       S.corners.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
@@ -169,11 +176,12 @@
       held = S.corners.reduce((best, c, i) => (far(c) < far(S.corners[best]) ? i : best), 0);
       try { el.setPointerCapture(e.pointerId); } catch {}
     };
-    el.onpointermove = e => { if (held < 0) return; S.corners[held] = at(e); paint(); };
+    el.onpointermove = e => { if (held < 0) return; S.corners[held] = at(e); S.moved = true; paint(); };
     el.onpointerup = el.onpointercancel = () => { held = -1; };
     paint();
   }
   function straighten() {
+    if (!S.moved) return floorStage(); /* no dot was moved: the whole picture is kept as it is */
     if (!Reader.goodQuad(S.corners)) return say("The dots cross each other. Put one dot at each corner.");
     const W = S.page.width, H = S.page.height, size = Reader.flatSize(S.corners, MAX), c = canvas(size.w, size.h), g = c.getContext("2d");
     const out = g.createImageData(c.width, c.height);

@@ -104,8 +104,9 @@ function planChanged(old){
  centreNotice=false;/* an older note never survives a new edit */
  const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
- if(was||!geometry){a=E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=E.gravity(E.rooms(P()),f=>!!D.leaveOut[f.name]);moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
- if(geometry)delete D.centreAt;/* changed walls: the centre is automatic again */
+ if(was||!geometry){a=old.centreAt||E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=D.centreAt||E.gravity(E.rooms(P()),f=>!!D.leaveOut[f.name]);moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
+ /* a centre placed by hand stays where it was put; with no walls left there is nothing for it to belong to */
+ if(!P().walls.length){delete D.centreAt;delete D.wallsSuggested}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
 /* round 28: whether the last change was saved. A toast that says something about a change is shown only when it was (see edit.js) */
 let lastChangeOk=true;
@@ -254,7 +255,8 @@ const P=()=>D.plan,skip=f=>!!D.leaveOut[f.name];
 const centre=r=>{const g=E.gravity(r,skip);return g&&D.centreAt?{x:D.centreAt.x,y:D.centreAt.y,area:g.area}:g};
 function dragCentre(p){D.centreAt={x:p.x,y:p.y};D.confirmed=false}
 /* rooms are numbered from the top of the drawing, left to right */
-const rooms=()=>{const row=f=>Math.round(f.centre.y/(5*D.perFt));return E.rooms(P()).sort((a,b)=>row(a)-row(b)||a.centre.x-b.centre.x)};
+/* VDRW 1.3.0: walls found by the software are only suggestions, so they make no room, area, zone or report until the user confirms them */
+const rooms=()=>{if(D.wallsSuggested)return[];const row=f=>Math.round(f.centre.y/(5*D.perFt));return E.rooms(P()).sort((a,b)=>row(a)-row(b)||a.centre.x-b.centre.x)};
 /* something standing on the centre has no direction */
 const dirAt=(c,q)=>E.dist(c,q)<D.perFt?"Centre":E.zone(E.bearing(c,q,D.north));
 const ft=u=>{let i=Math.round(u/D.perFt*12);const f=Math.floor(i/12);i%=12;return`${f}'${i?i+'"':""}`};
@@ -423,9 +425,12 @@ const floorCol=v=>v.mode==="building";
 function itemTable(v){return v.items.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>No.</th><th>Item</th><th>Zone</th><th>Facing</th></tr>${v.items.map(it=>`<tr>${floorCol(v)?`<td>${esc(it.floor)}</td>`:""}<td>O${+it.no}</td><td>${esc(it.name)}</td><td>${v.c&&v.ready?dirAt(v.c,it.q):"-"}</td><td>${it.face!=null?sideName(it.face):""}</td></tr>`).join("")}</table>`:"<p>No items here.</p>"}
 function doorTable(v){return v.doors.length?`<table><tr>${floorCol(v)?"<th>Floor</th>":""}<th>Door</th><th>Wall</th><th>Gate</th><th>Zone</th></tr>${v.doors.map(d=>{const b=E.bearing(v.c,d.q,D.north);return`<tr>${floorCol(v)?`<td>${esc(d.floor)}</td>`:""}<td>${d.label}${d.main?" (main)":""}</td><td>${d.wall}</td><td><b>${E.gate(b)}</b></td><td>${E.zone(b)}</td></tr>`}).join("")}</table>`:"<p>No doors here. Add them in step 3.</p>"}
 function panel(r,c){return floorBar()+(typeof stageBar==="function"?stageBar():"")+(typeof editPanel==="function"?editPanel():"")+stepPanel(r,c)}
+/* VDRW 1.3.0: the clear confirm step, shown from step 3 on while the walls are not confirmed */
+const wallsGate=`<p class="warn"><b>First confirm your walls.</b> The orange dashed walls are only suggestions, so there are no rooms, areas, directions or report yet.</p><div class="row"><button class="primary" data-go="1">Check walls</button></div>`;
 function stepPanel(r,c){const i=D.info;
+ if(D.wallsSuggested&&stepNo>=2&&stepNo<9)return wallsGate;
  if(stepNo===0)return startPanel();
- if(stepNo===1)return(D.wallsSuggested?`<p class="warn"><b>Orange dashed walls are suggestions.</b> Move or delete wrong ones with your finger, add missing ones.</p><div class="row"><button class="primary" data-wallsok>✓ These walls are right</button></div>`:"")+`<b>${r.length} room(s)</b> · ${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
+ if(stepNo===1)return(D.wallsSuggested?`<p class="warn"><b>Orange dashed walls are suggestions.</b> Move or delete wrong ones with your finger, add missing ones.</p><div class="row"><button class="primary" data-wallsok>✓ These walls are right</button></div>`:"")+(D.wallsSuggested?"<b>Rooms are counted after you confirm.</b> ":`<b>${r.length} room(s)</b> · `)+`${P().walls.length} walls · ${P().nodes.length} corners${r.length?roomTable(r):"<p>Close the outer walls to make a room.</p>"}<div class="row">${start&&tool==="wall"?`<button data-finish class="primary">Finish wall</button>`:""}<button data-new>New drawing</button></div>`;
  if(stepNo===2){
   if(ask?.room)return`<b>Name this room</b><div class="row">${ROOMS.map(n=>`<button data-name="${n}">${n}</button>`).join("")}<button data-name="">No name</button></div><label>Or type your own name</label><input id="own" maxlength="40" value="${esc(ask.room.name)}"><div class="row"><button class="primary" data-own>Use this name</button></div>`;
   if(ask?.len)return`<b>Real length of ${wallNo(ask.wall)}</b><label>Length, like 15'2 or 15.2</label><input id="real" value="${esc(ft(ask.len).replace(/"/g,""))}"><div class="row"><button class="primary" data-real>Set length</button></div>`;
@@ -437,9 +442,9 @@ function stepPanel(r,c){const i=D.info;
    return`<b>O${+it.no} ${esc(it.name)}</b>${c&&ready()?` · zone ${dirAt(c,it)}`:""}<div class="row"><button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button><button data-del>🗑 Delete</button><button data-done class="primary">✓ Done</button></div><div class="two">${n("l","Length ft")}${n("w","Width ft")}${n("h","Height ft")}</div>${FACE[it.name]?`<label>${FACE[it.name]}</label><select data-item="face"><option value="">Not set</option>${[0,1,2,3].map(s=>`<option value="${s}"${it.face===s?" selected":""}>${sideName(s)}</option>`).join("")}</select>`:""}<label>Colour</label><input data-item="colour" type="color" value="${esc(it.colour)}"><label>Material / description</label><textarea data-item="note" rows="2">${esc(it.note)}</textarea>`}
   return`<div class="row">${Object.keys(ITEMS[group]).map(n=>`<button data-place="${esc(n)}" class="pic${placing===n?" sel":""}"><svg viewBox="-23 -18 46 36" aria-hidden="true">${Pictures.picture(n,...thumb(ITEMS[group][n]),ITEMS[group][n][2])}</svg>+ ${esc(n)}</button>`).join("")}</div>${objectList()}`}
  if(stepNo===8)return photoPanel();
- if(stepNo===9)return(typeof aboutBanner==="function"?aboutBanner():"")+field("client","Client name")+field("house","House / flat number")+`<label for="p-type">Property</label><select id="p-type" data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select>`+(typeof aboutDate==="function"?aboutDate():"")+field("expert","Astrologer / Vastu expert")+`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
+ if(stepNo===9)return(D.wallsSuggested?wallsGate:"")+(typeof aboutBanner==="function"?aboutBanner():"")+field("client","Client name")+field("house","House / flat number")+`<label for="p-type">Property</label><select id="p-type" data-info="type">${opt(["House","Flat","Plot","Factory","Office","Shop"],i.type)}</select>`+(typeof aboutDate==="function"?aboutDate():"")+field("expert","Astrologer / Vastu expert")+`<label>Astrologer's notes</label><textarea data-info="notes" rows="4">${esc(i.notes)}</textarea><label class="check"><input type="checkbox" data-roompages ${D.roomPages?"checked":""}> Add a page for each room (only the ticked rooms, if any are ticked)</label>${D.roomPages?roomTicks(r):""}${D.floors.length?"<p>The whole building is added at the end.</p>":""}<div class="row"><button class="primary" data-report>Open report</button><button data-download>Download drawing</button><label class="btn">Open a drawing<input data-open type="file" accept=".draw,application/json" hidden></label><button data-new>New drawing</button></div>`;
  if(!c)return need;
- if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><p>The orange dot is found for you. Drag it with your finger to change it.</p>${D.centreAt?`<div class="row"><button data-autocentre>Use automatic centre</button></div>`:""}<div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
+ if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><p>${D.centreAt?"<b>You placed the centre by hand.</b> It stays where you put it, also when walls change.":"The orange dot is found for you. Drag it with your finger to change it."}</p>${D.centreAt?`<div class="row"><button data-autocentre>Use automatic centre</button></div>`:""}<div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
  if(stepNo===5)return scopeBar(v)+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
  if(!v.c)return scopeBar(v);
@@ -448,6 +453,7 @@ function stepPanel(r,c){const i=D.info;
  return scopeBar(v)+zoneTable(zoneShares(v.faces,v.c,v.sk),v.pf)}
 
 function report(){
+ if(D.wallsSuggested){toast("First confirm your walls (step 2)");return}
  const r=rooms(),c=centre(r),i=D.info;if(!c){toast("Close the outer walls first");return}
  const keep=sel;sel=null;
  const whole=floorView(),ch=chakraSvg(whole,800,false),bar=chartSvg(r,c),xs=P().nodes.map(n=>n.x).concat(D.items.map(n=>n.x)),ys=P().nodes.map(n=>n.y).concat(D.items.map(n=>n.y)),m=3*D.perFt,
@@ -490,6 +496,7 @@ function tap(p){
    const before=snapshot(),closing=E.snap(P(),p,tol()).node&&P().walls.length>1,end=addWall(start,p);const saved=commit(before);start=!saved||!end||closing?null:{x:end.x,y:end.y}}
   else if(tool==="erase"){const w=wallAt(p);if(w)change(()=>{E.deleteWall(P(),w.wall.id);D.openings=D.openings.filter(o=>o.wall!==w.wall.id)})}}
  else if(stepNo===2){
+  if(D.wallsSuggested){toast("First confirm your walls");return}
   const op=openingAt(p);ask=null;
   if(tool==="name"){const f=rooms().filter(f=>E.inside(p,f.pts)).sort((a,b)=>a.area-b.area)[0];sel=null;if(f)ask={room:f};else toast("That space is not closed yet")}
   else if(tool==="length"){const w=wallAt(p);if(w){ask={len:E.dist(E.node(P(),w.wall.a),E.node(P(),w.wall.b)),wall:w.wall.id};sel={t:"wall",id:w.wall.id}}}

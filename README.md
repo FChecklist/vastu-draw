@@ -28,7 +28,9 @@ How sync will keep your drawing private, once it is available (plain words, as c
 
 ## Easy start and layers (1.3.0)
 - First screen: Take a photo, Upload PDF, Upload image; small links for draw myself, open saved and DXF. Client details are on the Report step.
-- A photo can be straightened by four corners (skippable). Walls found are suggestions until the user confirms them.
+- A photo can be straightened by four corners (skippable; dots that were not moved cut nothing). Walls found are suggestions: no rooms, areas, zones or report until the user confirms them.
+- A centre placed by hand stays through wall edits and is used in "Whole building" too.
+- CI keeps phone-size screenshots of the main screens (artifact `phone-screens`, `e2e/screenshots.spec.js`).
 - Chakra layers, bottom first: photo (only if "Show photo" is ticked), 16 zones, 12 AstroVastu slices, confirmed walls. The centre is automatic and can be dragged (step 5).
 
 ## Edit plan and About this plan (1.1.0)

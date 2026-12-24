@@ -51,8 +51,19 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
 
   await expect(page.locator('#side')).toContainText('suggestions');
   expect(await page.locator('#board line[data-suggested]').count()).toBeGreaterThanOrEqual(4);
-  expect(await page.evaluate(() => rooms().length), 'the suggested walls close at least one room').toBeGreaterThan(0);
+  expect(await page.evaluate(() => rooms().length), 'no room from walls that are only suggestions').toBe(0);
+  for (const step of ['2', '4', '5', '7']) {
+    await page.locator('#stepPick').selectOption(step);
+    await expect(page.locator('#side'), 'step ' + step).toContainText('First confirm your walls');
+    await expect(page.locator('#side table'), 'no table on step ' + step).toHaveCount(0);
+  }
+  await page.locator('#stepPick').selectOption('9');
+  await page.locator('#side button[data-report]').tap();
+  await expect(page.locator('#toast')).toContainText('First confirm your walls');
+  await expect(page.locator('#sheet')).toBeHidden();
+  await page.locator('#side button[data-go="1"]').tap();
   await page.locator('#side button[data-wallsok]').tap();
+  expect(await page.evaluate(() => rooms().length), 'the confirmed walls close at least one room').toBeGreaterThan(0);
   await expect(page.locator('#board line[data-suggested]')).toHaveCount(0);
 
   await page.locator('#stepPick').selectOption('4');
@@ -89,4 +100,36 @@ test('a drawing saved by an older version opens with solid (confirmed) walls and
   await page.evaluate(() => go(1));
   await expect(page.locator('#board line[data-suggested]')).toHaveCount(0);
   expect(await page.evaluate(() => [D.wallsSuggested, D.centreAt])).toEqual([undefined, undefined]);
+});
+
+test('a centre placed by hand stays through a wall edit, and counts in "Whole building"', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => change(() => { D.anchor = P().nodes[0].id; })); /* the common point two floors need */
+  const building = () => page.evaluate(() => { const c = buildingView().c; return { x: c.x, y: c.y, area: c.area }; });
+  const auto = await building();
+  await page.evaluate(() => { const c = centre(rooms()); change(() => dragCentre({ x: c.x + 40, y: c.y })); });
+  const placed = await page.evaluate(() => D.centreAt);
+  const moved = await building();
+  expect(moved.x).toBeCloseTo(auto.x + 40, 6);
+  expect(moved.y).toBeCloseTo(auto.y, 6);
+  expect(moved.area).toBeCloseTo(auto.area, 6);
+  await page.evaluate(() => change(() => addWall({ x: 900, y: 0 }, { x: 900, y: 100 })));
+  expect(await page.evaluate(() => D.centreAt), 'an unrelated wall does not move it').toEqual(placed);
+  await page.evaluate(() => go(4));
+  await expect(page.locator('#side')).toContainText('You placed the centre by hand');
+  /* a second floor without a hand-placed centre does not borrow the first floor's */
+  await page.evaluate(() => addFloor(true));
+  await page.evaluate(() => change(() => { delete D.centreAt; }));
+  const two = await building();
+  expect(two.x).toBeCloseTo(auto.x + 20, 0);
+});
+
+test('Straighten with untouched dots keeps the whole picture', async ({ page }) => {
+  await page.goto('/index.html');
+  const png = await planPng(page);
+  await page.locator('#side input[data-upload]').nth(2).setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await page.locator('#reader [data-r="upright"]').tap();
+  await page.locator('#reader [data-r="straight"]').tap();
+  await expect(page.locator('#reader')).toContainText('Drag a box around one floor');
+  expect(await page.evaluate(() => [PlanReader.state().page.width, PlanReader.state().page.height])).toEqual([1000, 800]);
 });
