@@ -290,7 +290,7 @@
     drawSizeStage();
   }
   function wallsFor(perFt) {
-    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : Reader.suggestWalls(S.lines, perFt, S.plan.width, S.plan.height);
+    let found = Reader.findWalls(S.lines, perFt);
     /* a CAD file drawn with single lines: every long line is a wall */
     if (S.dxfPerFt && found.length < 3) {
       const box = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };
@@ -306,7 +306,7 @@
         note("<b>The size is not known yet.</b> Tap one wall to set it.", "warn");
     frame(5, `<h3>Size, walls and North</h3>${note(`1. Tap both ends of one length you know${example}, then type it.`)}
       <div class="row"><input data-r="length" inputmode="decimal" placeholder="15.5" size="8" value="${esc(S.lengthText || "")}"><button data-r="set-length">Set size</button><button data-r="clear-points">Clear points</button></div>${status}
-      ${S.walls.length ? note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Show the ${S.walls.filter(w => w.on).length} walls found (orange). They are only suggestions: you can move or delete them next.</label>`) : note("2. <b>No walls were found in this picture.</b> Press Continue, then tap ✎ Wall and tap from corner to corner.", "warn")}
+      ${S.walls.length ? note(`2. <label><input type="checkbox" data-r="use-walls" ${S.useWalls ? "checked" : ""}> Show the ${S.walls.filter(w => w.on).length} walls found (orange). They are only suggestions: you can move or delete them next.</label>`) : note("2. <b>No walls were found. Trace them yourself:</b> press Continue, then tap ✎ Wall and tap from corner to corner.", "warn")}
       ${note(`3. On this page the North arrow points: <select data-r="north">${[["Up", 0], ["Up and right", 45], ["Right", 90], ["Down and right", 135], ["Down", 180], ["Down and left", 225], ["Left", 270], ["Up and left", 315]].map(([n, v]) => `<option value="${v}"${v === S.north ? " selected" : ""}>${n}</option>`).join("")}</select>`)}<div data-msg></div>`,
       `<button data-r="back-text">← Back</button><button class="primary" data-r="finish">Continue</button>`);
     const el = canvas(S.plan.width, S.plan.height);
