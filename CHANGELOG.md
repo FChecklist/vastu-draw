@@ -6,7 +6,7 @@
 
 ## 1.3.1 - 2026-12-24
 
-Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. Not deployed. No calculation change.
+Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. On preview only (https://preview-v1-3-1.vastu-draw.pages.dev); not in production, which is 1.2.0. No calculation change.
 
 - Walls: finding is unchanged from 1.3.0; when none are found the app says so and asks the user to trace them. Better finding is a separate task.
 - More drawing room: a two-row top bar and a lower panel. The on-screen chakra leaves out the small gate codes; room names and door and object labels stay, upright.
@@ -16,7 +16,7 @@ Patch: phone audit of 1.3.0. Change CHG-VDRW-20261224-002. Not deployed. No calc
 
 ## 1.3.0 - 2026-12-24
 
-Minor: an easier start and clearer layers. Change CHG-VDRW-20261224-001. Not deployed. Calculations are not changed and drawings saved by older versions open.
+Minor: an easier start and clearer layers. Change CHG-VDRW-20261224-001. Put on a preview site only (https://preview-v1-3-0.vastu-draw.pages.dev); not in production. Calculations are not changed and drawings saved by older versions open.
 
 - First screen: three large buttons (Take a photo, Upload PDF, Upload image); Draw it myself, Open saved drawing and DXF file are small links. Client details are asked at the Report step.
 - Photos can be straightened by moving four dots; this can be skipped.
