@@ -22,7 +22,8 @@ function load(enabled) {
     fetch: async (url, options = {}) => {
       const method = options.method || 'GET';
       seen.requests.push({ url, method, body: options.body });
-      const reply = method === 'PUT' ? { rev: 1 } : { rev: 0, photos: [] };
+      /* the stand-in reports the revision a new device starts with (-1), so the round goes straight to the upload */
+      const reply = method === 'PUT' ? { rev: 1 } : { rev: -1, photos: [] };
       return { ok: true, status: 200, json: async () => reply };
     },
     D: { info: { client: MARK }, fid: 'f1', floors: [] },
