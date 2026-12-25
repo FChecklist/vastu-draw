@@ -22,7 +22,12 @@
     thick: 0.003,    /* where most walls are thick (two faces, heavy pen), thinner lines than this are left out */
     crossings: 0.14, /* a line meeting only one other must be this long (dimension ticks, furniture) */
     stripes: 3,      /* this many parallel neighbours side by side are floor boards, stairs or hatching */
-    group: 0.55      /* a connected group with less than this share of the biggest one is left out */
+    group: 0.55,     /* a connected group with less than this share of the biggest one is left out */
+    clean: 0.5,      /* more than this share of pure white: a clean page, read by the earlier rules */
+    frame: 0.12,     /* how near the edge a sheet frame can be */
+    frameLong: 0.6,  /* and how long its sides are at least */
+    ring: 0.5,       /* walls closing less than this share of the outline get its sides as walls */
+    cover: 0.5       /* if the outline covers at least this share of the box round the walls */
   };
 
   /* grey working copy; strongly coloured pixels become paper */
@@ -246,7 +251,7 @@
     return cut(pts.slice(0, m + 1)).slice(0, -1).concat(cut(pts.slice(m).concat(pts[0])).slice(0, -1));
   }
 
-  function detect(rgba, w, h, options) {
+  function fresh(rgba, w, h, options) {
     const p = Object.assign({}, P, options);
     const { grey, W, H, k } = shrink(rgba, w, h, p), size = Math.max(W, H);
     let ink = threshold(grey, W, H, p);
@@ -270,7 +275,75 @@
     return { walls, outline: ring.map(q => back(q.x, q.y)), angle };
   }
 
-  const api = { detect, skew, outline, simplify, defaults: P };
+  const engine = () => root.Engine || require("./engine.js");
+
+  /* a clean page (CAD print, scan) is mostly pure white; a photo or a pencil sketch is not */
+  function whiteShare(rgba) {
+    let white = 0, all = 0;
+    for (let i = 0; i < rgba.length; i += 64) { all++; if (rgba[i + 1] >= 240) white++; }
+    return white / all;
+  }
+
+  /* a sheet frame: long lines near at least three edges of the picture */
+  function unframe(walls, w, h, p) {
+    const side = l => {
+      const level = Math.abs(l.y2 - l.y1) < Math.abs(l.x2 - l.x1), at = level ? (l.y1 + l.y2) / 2 / h : (l.x1 + l.x2) / 2 / w;
+      const long = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) > p.frameLong * (level ? w : h);
+      return long && at < p.frame ? (level ? "top" : "left") : long && at > 1 - p.frame ? (level ? "bottom" : "right") : "";
+    };
+    let sides = walls.map(side);
+    /* rooms are built against real outer walls, never against a sheet frame: a long edge line that other walls meet is kept */
+    const touch = p.reach * Math.max(w, h);
+    const meets = (f, i) => walls.some((l, j) => !sides[j] && [[l.x1, l.y1], [l.x2, l.y2]].some(([x, y]) => {
+      const dx = f.x2 - f.x1, dy = f.y2 - f.y1, t = Math.max(0, Math.min(1, ((x - f.x1) * dx + (y - f.y1) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - f.x1 - t * dx, y - f.y1 - t * dy) <= touch;
+    }));
+    sides = sides.map((v, i) => (v && !meets(walls[i], i) ? v : ""));
+    return new Set(sides.filter(Boolean)).size >= 3 ? walls.filter((_, i) => !sides[i]) : walls;
+  }
+
+  /* the floor area the drawing screen will find inside these walls */
+  function closed(walls, w) {
+    const E = engine(), plan = E.empty(), tol = 0.7 * w / 70;
+    for (const l of walls) E.addWall(plan, { x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }, tol);
+    return E.rooms(plan).filter(f => !f.within).reduce((n, f) => n + f.area, 0);
+  }
+
+  /* The drawing screen only shows an outline that the walls close. When they close far less than the outline found,
+     the sides of that outline are added as walls, and the walls they replace are left out. */
+  function enclose(walls, w, h, p) {
+    if (!p.ring || !walls.length) return { walls, outline: [] };
+    const k = Math.min(1, p.work / Math.max(w, h)), size = Math.max(w, h) * k;
+    const level = walls.map(l => Math.abs(l.y2 - l.y1) < Math.abs(l.x2 - l.x1)
+      ? { d: "h", at: (l.y1 + l.y2) / 2 * k, a: Math.min(l.x1, l.x2) * k, b: Math.max(l.x1, l.x2) * k }
+      : { d: "v", at: (l.x1 + l.x2) / 2 * k, a: Math.min(l.y1, l.y2) * k, b: Math.max(l.y1, l.y2) * k });
+    const ring = outline(level, Math.round(w * k), Math.round(h * k), size, p).map(q => ({ x: q.x / k, y: q.y / k }));
+    const area = Math.abs(ring.reduce((n, a, i) => { const b = ring[(i + 1) % ring.length]; return n + a.x * b.y - b.x * a.y; }, 0)) / 2;
+    if (ring.length < 3 || closed(walls, w) >= p.ring * area) return { walls, outline: ring };
+    const sides = ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }; });
+    const near = p.reach * Math.max(w, h);
+    const off = (x, y, s) => {
+      const dx = s.x2 - s.x1, dy = s.y2 - s.y1, t = Math.max(0, Math.min(1, ((x - s.x1) * dx + (y - s.y1) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - s.x1 - t * dx, y - s.y1 - t * dy);
+    };
+    const inner = walls.filter(l => !sides.some(s => off(l.x1, l.y1, s) <= near && off(l.x2, l.y2, s) <= near && off((l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2, s) <= near));
+    const joined = sides.concat(inner), xs = walls.flatMap(l => [l.x1, l.x2]), ys = walls.flatMap(l => [l.y1, l.y2]);
+    /* only an outline that covers most of what was found, and that the screen does close, is worth adding */
+    const spread = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    if (area < p.cover * spread || closed(joined, w) < p.ring * area) return { walls, outline: ring };
+    return { walls: joined, outline: ring };
+  }
+
+  /* options.today: the walls the earlier rules find. A clean page keeps them, so it is never read worse than before */
+  function detect(rgba, w, h, options) {
+    const p = Object.assign({}, P, options);
+    const clean = p.today && whiteShare(rgba) > p.clean;
+    const found = clean ? { walls: p.today, angle: 0 } : fresh(rgba, w, h, p);
+    const framed = p.frame ? unframe(found.walls, w, h, p) : found.walls;
+    return Object.assign({ angle: found.angle, clean: !!clean }, enclose(framed, w, h, p));
+  }
+
+  const api = { detect, whiteShare, skew, outline, simplify, defaults: P };
   if (typeof module !== "undefined") module.exports = api;
   else root.Walls = api;
 })(this);

@@ -290,14 +290,14 @@
     drawSizeStage();
   }
   /* a picture: walls.js looks at the picture itself, so the answer does not depend on the size. It is kept, as setting the size asks again */
-  function pictureWalls() {
-    if (S.seen && S.seen.plan === S.plan) return S.seen.walls;
+  function pictureWalls(perFt) {
+    if (S.seen && S.seen.plan === S.plan && S.seen.perFt === perFt) return S.seen.walls;
     const c = S.plan, rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-    S.seen = { plan: c, walls: Walls.detect(rgba, c.width, c.height).walls };
+    S.seen = { plan: c, perFt, walls: Walls.detect(rgba, c.width, c.height, { today: Reader.findWalls(S.lines, perFt) }).walls };
     return S.seen.walls;
   }
   function wallsFor(perFt) {
-    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : pictureWalls();
+    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : pictureWalls(perFt);
     /* a CAD file drawn with single lines: every long line is a wall */
     if (S.dxfPerFt && found.length < 3) {
       const box = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };
