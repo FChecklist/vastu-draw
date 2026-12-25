@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Walls in pictures: a new finder (walls.js) for sketches, graph-paper photos and overlaid plans. It levels a tilted picture, drops coloured marks, faint grid and boards or stair stripes, and keeps the main connected group of lines. CAD (DXF) files are read as before. Not released.
+
 - Relay Worker `vastu-draw-sync` (sync-relay/, not deployed; sync stays off in this app): tickets, the 7-day erase, the hourly sweep, the CORS rule for the app origin. This relay work is recorded here only; it is not an app release entry.
 
 ## 1.3.1 - 2026-12-24

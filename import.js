@@ -289,8 +289,15 @@
     S.points = []; S.known = 0; S.north = 0; S.useWalls = S.walls.length > 0; /* VDRW 1.3.0: walls are traced first and shown as suggestions */
     drawSizeStage();
   }
+  /* a picture: walls.js looks at the picture itself, so the answer does not depend on the size. It is kept, as setting the size asks again */
+  function pictureWalls() {
+    if (S.seen && S.seen.plan === S.plan) return S.seen.walls;
+    const c = S.plan, rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    S.seen = { plan: c, walls: Walls.detect(rgba, c.width, c.height).walls };
+    return S.seen.walls;
+  }
   function wallsFor(perFt) {
-    let found = Reader.findWalls(S.lines, perFt);
+    let found = S.dxfPerFt ? Reader.findWalls(S.lines, perFt) : pictureWalls();
     /* a CAD file drawn with single lines: every long line is a wall */
     if (S.dxfPerFt && found.length < 3) {
       const box = S.pick || { x: 0, y: 0, w: S.page.width, h: S.page.height };
