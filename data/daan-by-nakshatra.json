@@ -1,0 +1,179 @@
+{
+  "title": "Daan (gift) by nakshatra",
+  "text_source": "Mahabharata, Anushasana Parva, chapter 64 (Narada to Devaki), as cited by the source below",
+  "taken_from": "https://x.com/TvamAstrology/status/2136036210284040347 (Saurabh Mohnot, 24 Dec 2026)",
+  "read_on": "2026-12-25",
+  "verification": "Summarised from the post; not checked against the Sanskrit text or a printed translation.",
+  "rule": "Per the source: give the daan of the nakshatra the Moon is in that day. Under Uttara Phalguni any daan bears great fruit (verse 63.15, as cited).",
+  "nakshatras": [
+    {
+      "number": 1,
+      "nakshatra": "Ashwini",
+      "daan": "A chariot with horses",
+      "with_a_fast": false
+    },
+    {
+      "number": 2,
+      "nakshatra": "Bharani",
+      "daan": "Til dhenu, a cow shaped from sesame",
+      "with_a_fast": false
+    },
+    {
+      "number": 3,
+      "nakshatra": "Krittika",
+      "daan": "Kheer (payasam) with ghee",
+      "with_a_fast": false
+    },
+    {
+      "number": 4,
+      "nakshatra": "Rohini",
+      "daan": "Urad, rice, ghee and milk; the verse also names meat",
+      "with_a_fast": false
+    },
+    {
+      "number": 5,
+      "nakshatra": "Mrigashira",
+      "daan": "A milk cow with her calf",
+      "with_a_fast": false
+    },
+    {
+      "number": 6,
+      "nakshatra": "Ardra",
+      "daan": "Khichdi with til (sesame) oil",
+      "with_a_fast": true
+    },
+    {
+      "number": 7,
+      "nakshatra": "Punarvasu",
+      "daan": "Sweet cakes (apupa)",
+      "with_a_fast": false
+    },
+    {
+      "number": 8,
+      "nakshatra": "Pushya",
+      "daan": "Gold",
+      "with_a_fast": false
+    },
+    {
+      "number": 9,
+      "nakshatra": "Ashlesha",
+      "daan": "Silver, or a bull",
+      "with_a_fast": false
+    },
+    {
+      "number": 10,
+      "nakshatra": "Magha",
+      "daan": "Pots filled with til (sesame)",
+      "with_a_fast": false
+    },
+    {
+      "number": 11,
+      "nakshatra": "Purva Phalguni",
+      "daan": "Food with sugarcane syrup",
+      "with_a_fast": true
+    },
+    {
+      "number": 12,
+      "nakshatra": "Uttara Phalguni",
+      "daan": "Shashtika rice with ghee and milk",
+      "with_a_fast": false
+    },
+    {
+      "number": 13,
+      "nakshatra": "Hasta",
+      "daan": "A chariot with four elephants",
+      "with_a_fast": false
+    },
+    {
+      "number": 14,
+      "nakshatra": "Chitra",
+      "daan": "A bull and fine fragrances",
+      "with_a_fast": false
+    },
+    {
+      "number": 15,
+      "nakshatra": "Swati",
+      "daan": "The wealth you hold dearest (no object named)",
+      "with_a_fast": false
+    },
+    {
+      "number": 16,
+      "nakshatra": "Vishakha",
+      "daan": "An ox, a milk cow, a cart of grain, and cloth",
+      "with_a_fast": false
+    },
+    {
+      "number": 17,
+      "nakshatra": "Anuradha",
+      "daan": "A shawl and clothes",
+      "with_a_fast": true
+    },
+    {
+      "number": 18,
+      "nakshatra": "Jyeshtha",
+      "daan": "Kalashaka, a leafy green, with its roots",
+      "with_a_fast": false
+    },
+    {
+      "number": 19,
+      "nakshatra": "Mula",
+      "daan": "Roots and fruit",
+      "with_a_fast": false
+    },
+    {
+      "number": 20,
+      "nakshatra": "Purva Ashadha",
+      "daan": "Pots of curd",
+      "with_a_fast": true
+    },
+    {
+      "number": 21,
+      "nakshatra": "Uttara Ashadha",
+      "daan": "A barley drink with ghee and honey",
+      "with_a_fast": false
+    },
+    {
+      "number": 22,
+      "nakshatra": "Shravana",
+      "daan": "A blanket",
+      "with_a_fast": false
+    },
+    {
+      "number": 23,
+      "nakshatra": "Dhanishta",
+      "daan": "An ox cart with cloth",
+      "with_a_fast": false
+    },
+    {
+      "number": 24,
+      "nakshatra": "Shatabhisha",
+      "daan": "Agarwood and sandalwood",
+      "with_a_fast": false
+    },
+    {
+      "number": 25,
+      "nakshatra": "Purva Bhadrapada",
+      "daan": "Rajamasha beans (the author reads this as lobia)",
+      "with_a_fast": false
+    },
+    {
+      "number": 26,
+      "nakshatra": "Uttara Bhadrapada",
+      "daan": "Mutton, offered for the ancestors",
+      "with_a_fast": false
+    },
+    {
+      "number": 27,
+      "nakshatra": "Revati",
+      "daan": "A cow with a bronze milking pail",
+      "with_a_fast": false
+    }
+  ],
+  "extra": [
+    {
+      "nakshatra": "Abhijit",
+      "note": "The 28th nakshatra",
+      "daan": "Milk with honey and ghee"
+    }
+  ]
+}
