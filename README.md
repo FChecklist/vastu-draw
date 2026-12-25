@@ -54,6 +54,10 @@ Before a deploy run `python build_upload.py --for-deploy` and upload `dist-uploa
 
 Follow `VERSIONING.md`: bump VERSION, version.json, the app header and CHANGELOG together; run `python check_version.py`; commit; tag `vX.Y.Z`; deploy only a committed tag; record the deployment and rollback IDs in `DEPLOYS.md`. No deploy without a version bump.
 
+## Finding walls in a picture
+
+`walls.js` finds wall suggestions and the outer outline in a photo, sketch or printed plan, on the phone itself. A clean page (mostly pure white, such as a CAD print or a scan) keeps the walls of the earlier rules. When the walls close far less than the outline found, the sides of that outline are added. It is written for this app; no outside code, model or data set was added. Ready-made models trained on CubiCasa5k were not used (the data set is for non-commercial use), and no AGPL code is used. The result is a suggestion: the user checks and corrects it. To measure it, see `tools/score.js`; drawings used for scoring are kept outside the repository.
+
 ## Licence and third-party code
 Third-party files and their licences are listed in `vendor/LICENSES.txt` (ONNX Runtime, pdf.js, PaddleOCR models). The product licence is not yet chosen: owner decision (see `docs/drafts/`).
 
