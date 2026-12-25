@@ -5,7 +5,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("@playwright/test");
-const Reader = require("../reader.js"), Walls = require("../walls.js"), synth = require("./synth.js");
+const Reader = require("../reader.js"), Walls = require("../walls.js"), Engine = require("../engine.js"), synth = require("./synth.js");
 
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i < 0 ? fallback : process.argv[i + 1]; };
 
@@ -45,22 +45,34 @@ function iou(a, b, w, h) {
   }
   return any ? both / any : 0;
 }
+/* overlap of the true outline with the rooms the drawing screen closes from these walls (nothing closed scores 0) */
+function shown(walls, truth, w, h) {
+  const plan = Engine.empty(), tol = 0.7 * w / 70;
+  for (const l of walls) Engine.addWall(plan, { x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }, tol);
+  const faces = Engine.rooms(plan).map(f => f.pts.map(q => [q.x, q.y]));
+  let both = 0, any = 0;
+  const step = Math.max(w, h) / 300;
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+    const p = faces.some(f => inside(x, y, f)), q = inside(x, y, truth);
+    if (p && q) both++;
+    if (p || q) any++;
+  }
+  return any ? both / any : 0;
+}
 function score(found, truth, w, h) {
   const xs = truth.outline.map(p => p[0]), ys = truth.outline.map(p => p[1]);
   const T = 0.015 * Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   const real = truth.walls.map(x => x.line), got = found.walls.map(x => [[x.x1, x.y1], [x.x2, x.y2]]);
   const P = covered(got, real, T), R = covered(real, got, T);
-  return { P, R, walls: P + R ? 2 * P * R / (P + R) : 0, outline: iou(found.outline.map(p => [p.x, p.y]), truth.outline, w, h) };
+  return { P, R, walls: P + R ? 2 * P * R / (P + R) : 0, outline: shown(found.walls, truth.outline, w, h) };
 }
 
 /* ---------- the two methods ---------- */
-/* before: what version 1.3.1 does. It has no outline finder, so its outline is what its own walls close (same closing as the new one, radius 1) */
+/* before: what version 1.3.1 does */
 function old(rgba, w, h) {
   const { ink } = Reader.clean(rgba, w, h);
   const lines = Reader.dropFrame(Reader.findLines(ink, w, h, Math.round(Math.max(w, h) / 90)), w, h);
-  const walls = Reader.findWalls(lines, w / 70);
-  const level = walls.map(l => Math.abs(l.y1 - l.y2) < 1 ? { d: "h", at: l.y1, a: l.x1, b: l.x2 } : { d: "v", at: l.x1, a: l.y1, b: l.y2 });
-  return { walls, outline: Walls.outline(level, w, h, Math.max(w, h), { close: 0.004 }) };
+  return { walls: Reader.findWalls(lines, w / 70) };
 }
 
 /* ---------- pictures: opened in a real browser, sized as the app sizes them ---------- */
@@ -110,8 +122,16 @@ async function main() {
   }
   const rows = [];
   for (const c of cases) {
-    const { px, truth } = await c.load(), from = Date.now();
-    const found = method === "old" ? old(px.data, px.w, px.h) : Walls.detect(px.data, px.w, px.h, opt);
+    let got;
+    try { got = await c.load(); }
+    catch (e) {
+      /* a drawing that cannot be opened scores 0 */
+      console.error(c.name + " could not be opened: " + e.message.split("\n")[0]);
+      rows.push({ name: c.name, ms: 0, P: 0, R: 0, walls: 0, outline: 0 });
+      continue;
+    }
+    const { px, truth } = got, from = Date.now();
+    const found = method === "old" ? old(px.data, px.w, px.h) : Walls.detect(px.data, px.w, px.h, Object.assign({ today: old(px.data, px.w, px.h).walls }, opt));
     const s = score(found, truth, px.w, px.h);
     rows.push(Object.assign({ name: c.name, ms: Date.now() - from }, s));
   }
@@ -123,4 +143,4 @@ async function main() {
   console.log(`${"MEAN".padEnd(24)}${pc(mean("P"))}${pc(mean("R"))}${pc(mean("walls"))}${pc(mean("outline"))}`);
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-module.exports = { score, covered, iou, pixels, scaled };
+module.exports = { score, covered, iou, pixels, scaled, old };
