@@ -2,11 +2,10 @@
 
 ## 1.3.3 - 2026-12-25
 
-Patch: the bottom bar stays above the phone's navigation bar. Change CHG-VDRW-20261225-002. Not deployed.
+Patch: safe-area spacing for phones that draw the page behind their own bars. Change CHG-VDRW-20261225-002. Not deployed.
 
-- The page had no safe-area handling, so on an Android phone that draws behind its navigation bar the bottom buttons could be covered. The page now asks for the safe area (`viewport-fit=cover`) and keeps the bottom bar, messages and full-screen boxes above it. Tested in Chromium with an emulated bar; not yet checked on a real phone.
-
-- Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.
+- The page had no safe-area handling. It now sets `viewport-fit=cover` and keeps the page, the bottom bar, messages and the full-screen boxes clear of the areas a phone reports as covered, on all four sides.
+- A covered bottom bar was not observed on a real phone for this app. Tested only in Chromium with stand-in inset values.
 
 ## 1.3.2 - 2026-12-25
 

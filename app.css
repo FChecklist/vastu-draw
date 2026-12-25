@@ -114,5 +114,6 @@ button.link{border:0;background:none;text-decoration:underline;font-size:14px;mi
    The values are 0 where nothing is covered. body.app is index.html only, so the other pages are unchanged. */
 body.app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.app #toast{bottom:calc(60px + env(safe-area-inset-bottom))}
-body.app #sheet,body.app #reader,body.app #compare,body.app #syncBox,body.app #aboutBox{border-bottom:env(safe-area-inset-bottom) solid transparent}
+/* full-screen boxes: a see-through edge on all four sides. Their own background shows there, and scrolled content stays inside it. */
+body.app #sheet,body.app #reader,body.app #compare,body.app #syncBox,body.app #aboutBox{border-style:solid;border-color:transparent;border-width:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 @media print{body.app{padding:0}body.app #sheet{border:0}}
