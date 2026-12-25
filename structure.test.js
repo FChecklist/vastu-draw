@@ -41,6 +41,7 @@ const ALLOWED = {
 };
 // Single lines that are allowed wherever they sit: each one is a revert or a check that never saves.
 const ALLOWED_LINES = [
+  { re: /for \(const l of walls\) E\.addWall\(plan, /, why: 'walls.js: tries the found walls on a scratch plan of its own to see what they close; the drawing is not touched' },
   { re: /D=JSON\.parse\(drag\.before\)/, why: 'reverts an unsaved drag to the saved text (the disk already holds that text)' },
   { re: /try\{D=d;|finally\{D=keep\.D;/, why: 'checks that every screen can be built from a drawing, without saving it' },
   { re: /^let\s/, why: 'declares the variable with its first value (no change)' },
