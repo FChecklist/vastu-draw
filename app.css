@@ -109,3 +109,10 @@ body.start #handle{display:none}
 #side button.bigpick{display:block;width:100%;min-height:76px;margin:10px 0;font-size:20px;font-weight:700;background:#1c2b3a;border:2px solid #1c2b3a;color:#fff;border-radius:14px}
 .startlinks{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;margin-top:6px}
 button.link{border:0;background:none;text-decoration:underline;font-size:14px;min-width:44px;min-height:44px}
+/* VDRW 1.3.3 (CHG-VDRW-20261225-002, 2026-12-25): keep the bottom bar and the full-screen boxes clear of the phone's navigation bar.
+   With viewport-fit=cover (index.html) the phone reports how much of the screen its bar covers, as env(safe-area-inset-*).
+   The values are 0 where nothing is covered. body.app is index.html only, so the other pages are unchanged. */
+body.app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.app #toast{bottom:calc(60px + env(safe-area-inset-bottom))}
+body.app #sheet,body.app #reader,body.app #compare,body.app #syncBox,body.app #aboutBox{border-bottom:env(safe-area-inset-bottom) solid transparent}
+@media print{body.app{padding:0}body.app #sheet{border:0}}
