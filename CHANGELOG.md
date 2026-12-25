@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.
+
 ## 1.3.2 - 2026-12-25
 
 Patch: better wall and outline finding in pictures of plans (PR 67). Change CHG-VDRW-20261225-001.
