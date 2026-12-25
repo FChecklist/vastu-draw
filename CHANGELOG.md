@@ -1,5 +1,9 @@
 # Version notes
 
+## Unreleased
+
+- Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.
+
 ## 1.3.3 - 2026-12-25
 
 Patch: safe-area spacing for phones that draw the page behind their own bars. Change CHG-VDRW-20261225-002. Not deployed.
