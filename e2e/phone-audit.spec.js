@@ -5,7 +5,10 @@ const { loadGolden } = require('./helpers');
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
 const onScreen = async (page, selector) => {
-  const b = await page.locator(selector).boundingBox();
+  // The app can rebuild the tool bar just as it is measured, and a replaced button has no box (null).
+  // Measure again until the button has a box; a button that never shows still fails here.
+  let b = null;
+  await expect.poll(async () => (b = await page.locator(selector).boundingBox()), { message: selector }).not.toBeNull();
   expect(b.x, selector).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width, selector).toBeLessThanOrEqual(360.5);
 };
