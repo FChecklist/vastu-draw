@@ -1,0 +1,136 @@
+{
+  "title": "Muhurta: the seven classes of the 27 nakshatras",
+  "taken_from": "https://x.com/astrobrajesh/status/2136418320886698323",
+  "author": "Divine astrology (@astrobrajesh) on X, posted 25 Dec 2026",
+  "read_on": "2026-12-26",
+  "verification": "unverified: rewritten in our own words from one social media post; not checked against a classical muhurta text. A traditional claim, not a measured result.",
+  "not_covered": "The post gives no tithi, weekday, yoga or karana rules, does not mention Abhijit, and states no activities to avoid (the avoid lists are empty on purpose). Weekday, tithi and nakshatra must still be judged together elsewhere.",
+  "classes": [
+    {
+      "class": "Dhruva",
+      "also_called": "Sthira (fixed)",
+      "meaning": "stable",
+      "nakshatras": [
+        "Rohini",
+        "Uttara Phalguni",
+        "Uttara Ashadha",
+        "Uttara Bhadrapada"
+      ],
+      "favourable_for": [
+        "work meant to last",
+        "planting trees",
+        "buying a house or other property",
+        "constructing buildings"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Ugra",
+      "also_called": "fierce",
+      "meaning": "harsh and forceful",
+      "nakshatras": [
+        "Bharani",
+        "Magha",
+        "Purva Phalguni",
+        "Purva Ashadha",
+        "Purva Bhadrapada"
+      ],
+      "favourable_for": [
+        "work with fire",
+        "destruction and demolition",
+        "weapons and use of great force",
+        "confronting enemies or rivals"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Chara",
+      "also_called": "movable",
+      "meaning": "moving",
+      "nakshatras": [
+        "Punarvasu",
+        "Swati",
+        "Shravana",
+        "Dhanishta",
+        "Shatabhisha"
+      ],
+      "favourable_for": [
+        "buying a vehicle",
+        "journeys and travel",
+        "anything with moving parts or movement"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Mridu",
+      "also_called": "tender",
+      "meaning": "gentle",
+      "nakshatras": [
+        "Mrigashira",
+        "Chitra",
+        "Anuradha",
+        "Revati"
+      ],
+      "favourable_for": [
+        "enjoyment and leisure",
+        "writing poetry",
+        "making new friends",
+        "starting a drama or dance"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Tikshna",
+      "also_called": "sharp",
+      "meaning": "piercing",
+      "nakshatras": [
+        "Ardra",
+        "Ashlesha",
+        "Jyeshtha",
+        "Mula"
+      ],
+      "favourable_for": [
+        "hard or unpleasant work",
+        "filing for divorce",
+        "occult rites and spells",
+        "exorcism",
+        "hypnotism"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Kshipra",
+      "also_called": "swift",
+      "meaning": "quick",
+      "nakshatras": [
+        "Ashwini",
+        "Pushya",
+        "Hasta"
+      ],
+      "favourable_for": [
+        "money matters and loans",
+        "trade and commerce",
+        "education and admission",
+        "starting medicine",
+        "journeys and travel"
+      ],
+      "avoid": []
+    },
+    {
+      "class": "Mishra",
+      "also_called": "Misra (mixed)",
+      "meaning": "both kinds",
+      "nakshatras": [
+        "Krittika",
+        "Vishakha"
+      ],
+      "favourable_for": [
+        "routine work",
+        "worship",
+        "fire ceremonies",
+        "buying electronics and furniture"
+      ],
+      "avoid": []
+    }
+  ]
+}
