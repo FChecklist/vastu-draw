@@ -25,30 +25,29 @@
   }
   const firstUnfinished = () => { let n = 0; while (n < 9 && !blocked(n)) n++; return n; };
 
-  /* one plain sentence for the state the step is in */
+  /* one plain sentence for the state the step is in. Kept short, so it fits in two lines and the drawing keeps its size */
   function todo() {
-    if (editing) return "Drag a wall, door or item to move it. Tap one, then Delete. Tap Edit plan to finish.";
-    if (D.wallsSuggested && stepNo > 1) return "Go back to step 2 and confirm your walls first.";
-    if ((stepNo === 4 || stepNo === 5) && !rooms().length) return "Go back to step 2 and close your walls into a room first.";
+    if (editing) return "Drag a part to move it, or tap it and press Delete.";
+    if (D.wallsSuggested && stepNo > 1) return "Go back to step 2 and confirm your walls.";
+    if ((stepNo === 4 || stepNo === 5) && !rooms().length) return "First close your walls into a room in step 2.";
     switch (stepNo) {
-      case 0: return hasDrawing() ? "Your drawing is added. Press Next to check the walls." : "Press one of the big buttons below to add your floor plan.";
+      case 0: return hasDrawing() ? "Your drawing is added. Press Next." : "Press a big button below to add your plan.";
       case 1:
-        if (D.wallsSuggested) return "Check the orange dashed walls, fix wrong ones, then press “These walls are right”.";
-        if (rooms().length) return "Your walls are ready. Press Next to add the doors.";
-        return "Press “Draw wall”, tap each corner, then tap the first corner again to close.";
+        if (D.wallsSuggested) return "Fix wrong walls, then press “These walls are right”.";
+        if (rooms().length) return "Your walls are ready. Press Next.";
+        return "Press “Draw wall”, then tap each corner in turn.";
       case 2:
-        if (tool === "door") return "Tap the wall where the door is. Your first door is the main entrance.";
-        if (tool === "window") return "Tap the wall where the window is.";
-        if (tool === "length") return "Tap a wall whose real length you know, then type the length.";
-        return doors().length ? "Name the rooms and add all doors and windows, then press Next."
-          : "Press “Add door”, then tap the wall where your main entrance is.";
-      case 3: return "Pick an item, then tap the plan to place it. You may skip this step.";
-      case 4: return D.confirmed ? "The centre is confirmed. Press Next." : "Look at the orange dot marked Centre, then press “Confirm centre”.";
-      case 5: return D.mapped ? "North is confirmed. Press Next." : "Read a compass at the main door, type the readings, then press “Confirm North”.";
-      case 6: return "Check the direction of each door in the table, then press Next.";
-      case 7: return "See how much floor falls in each direction, then press Next.";
-      case 8: return "Tap a room, then add photos and notes. You may skip this step.";
-      default: return "Type the client details, then press “Open report” to print or save it.";
+        if (tool === "door") return "Tap the wall that has the door. Main door first.";
+        if (tool === "window") return "Tap the wall that has the window.";
+        if (tool === "length") return "Tap a wall you have measured, then type it.";
+        return doors().length ? "Name rooms, add doors and windows, then Next." : "Press “Add door”, then tap your main door wall.";
+      case 3: return "Pick an item, tap the plan. You may skip this.";
+      case 4: return D.confirmed ? "Centre confirmed. Press Next." : "Check the Centre dot, press “Confirm centre”.";
+      case 5: return D.mapped ? "North is confirmed. Press Next." : "Type compass readings, press “Confirm North”.";
+      case 6: return "Check each door's direction, then press Next.";
+      case 7: return "See the floor share by direction. Press Next.";
+      case 8: return "Tap a room to add photos. You may skip this.";
+      default: return "Fill in the details, then press “Open report”.";
     }
   }
 
