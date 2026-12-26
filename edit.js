@@ -7,7 +7,7 @@
    because it uses locked() (the "Before is protected" rule). */
 
 const EDIT_HINT = "Edit plan is on: drag a wall, door, window or item to move it. Tap to select it, then use Delete. Tap Done or Finish wall when finished.";
-const EDIT_TOOLS = [["move", "☝ Move"], ["wall", "✎ Wall"], ["door", "🚪 Door"], ["window", "▦ Window"]];
+const EDIT_TOOLS = [["move", ICON("hand") + "Move"], ["wall", ICON("pencil") + "Wall"], ["door", ICON("door") + "Door"], ["window", ICON("window") + "Window"]];
 const BEFORE_MSG = "Before is protected. Choose Suggested.";
 
 /* Walls, doors and windows are part of "Before", so they are protected together with the items.
@@ -25,8 +25,8 @@ function editBar(stepTools) {
   if (!editing) return stepNo === 1 ? stepTools.replace('<button class="primary" data-pickfile>', sw + '<button class="primary" data-pickfile>') : sw + stepTools;
   const [move, wall, door, win] = EDIT_TOOLS.map(([k, l]) => `<button data-etool="${k}" class="${etool === k ? "sel" : ""}">${l}</button>`);
   const add = `<select data-eadd aria-label="Add an item"><option value="">＋ Add item…</option>${Object.entries(ITEMS).map(([g, list]) => `<optgroup label="${esc(g)}">${Object.keys(list).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select>`;
-  const keep = stepNo === 1 ? `<button data-pickfile>⬆ Upload</button><input data-upload type="file" hidden>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
-  return sw + move + wall + `<button data-edel>🗑 Delete</button>` + door + win + add + `<button data-eundo>↶ Undo</button>` + keep;
+  const keep = stepNo === 1 ? `<button data-pickfile>Upload</button><input data-upload type="file" hidden>${D.photo ? `<button data-hidephoto>${showPhoto ? "Hide" : "Show"} photo</button>` : ""}` : "";
+  return sw + move + wall + `<button data-edel>${ICON("bin")}Delete</button>` + door + win + add + `<button data-eundo>↶ Undo</button>` + keep;
 }
 /* what is selected, and what can be done with it (shown at the top of the side panel) */
 function editPanel() {
@@ -40,7 +40,7 @@ function editPanel() {
   if (op) { what = `Selected: ${label(op)} (${op.type}). Drag it along the wall.`; if (op.type === "door") extra = `<button data-main class="${op.main ? "sel" : ""}">Main door</button>`; }
   if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
   if (start) extra += `<button data-finish class="primary">Finish wall</button>`;
-  return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel && sel.t !== "node" ? "" : "disabled"}>🗑 Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
+  return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel && sel.t !== "node" ? "" : "disabled"}>${ICON("bin")}Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
 }
 
 /* ---- handles: round dots on the selected thing, so it is clear what a drag will move ---- */

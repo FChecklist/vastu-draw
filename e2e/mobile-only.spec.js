@@ -25,8 +25,6 @@ test.describe('V1: phones only', () => {
         const note = page.locator('#desktopNote');
         await expect(note).toBeVisible();
         await expect(note).toContainText('Vastu Draw is made for phones');
-        // the 139 mark is on every page, so it is in the note too (the header is hidden at this width)
-        await expect(note.locator('.m139')).toBeVisible();
         for (const part of ['header', 'main', '#board', 'footer', '#tools']) await expect(page.locator(part), `${part} is hidden`).toBeHidden();
         expect(asked.filter(p => /laptop\.(css|js)$/.test(p)), 'laptop.css and laptop.js are not asked for').toEqual([]);
         expect(await page.evaluate(() => document.body.classList.contains('laptop')), 'no laptop layout').toBe(false);
@@ -44,7 +42,7 @@ test.describe('V1: phones only', () => {
         await page.goto('/index.html');
         await ready(page);
         await expect(page.locator('#desktopNote')).toBeHidden();
-        for (const part of ['header', '#board', 'footer', '#stepPick']) await expect(page.locator(part), `${part} is visible`).toBeVisible();
+        for (const part of ['header', '#board', 'footer', '#steps']) await expect(page.locator(part), `${part} is visible`).toBeVisible();
         expect(await page.evaluate(() => [document.body.classList.contains('phone'), Screen.mode]), 'the phone screen is used').toEqual([true, 'phone']);
         expect(pageErrors, 'no page errors').toEqual([]);
       });
@@ -172,12 +170,12 @@ test.describe('the step 4 search box and object rows at 360 x 740', () => {
     await page.goto('/index.html');
     await ready(page);
     const m = await page.locator('footer').evaluate(el => ({ h: el.getBoundingClientRect().height, parts: ['#back', '#zoomers', '#next'].map(s => s + ' ' + Math.round(document.querySelector(s).getBoundingClientRect().width)).join(', ') }));
-    expect(m.h, 'one line of 44 px buttons plus the bar padding (widths: ' + m.parts + ')').toBeLessThan(60);
+    expect(m.h, 'one line of 56 px buttons plus the bar padding (widths: ' + m.parts + ')').toBeLessThan(72);
   });
 });
 
 // Round-2 audit MJ1: the V1 hide rule is for the app page only. The other pages load app.css too (privacy, terms, 404, sample);
-// at every width they must show their header (with the 139 mark) and their text, exactly as before 1.2.1.
+// at every width they must show their header and their text, exactly as before 1.2.1.
 for (const viewport of [{ width: 1366, height: 768 }, { width: 1000, height: 700 }, { width: 360, height: 740 }]) {
   test.describe(`the other pages at ${viewport.width} x ${viewport.height}`, () => {
     test.use({ viewport });
@@ -185,7 +183,6 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 1000, height: 700
       test(`${file} shows its header and its text`, async ({ page }) => {
         await page.goto('/' + file);
         await expect(page.locator('header.pagehead'), 'the header').toBeVisible();
-        await expect(page.locator('header.pagehead .m139'), 'the 139 mark').toBeVisible();
         await expect(page.locator('body > div').first(), 'the page text').toBeVisible();
         await expect(page.getByText(words).first(), `"${words}" is shown`).toBeVisible();
       });

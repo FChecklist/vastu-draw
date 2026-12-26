@@ -1,5 +1,16 @@
 # Version notes
 
+## 1.4.0 - 2026-12-26
+
+Minor: guided phone screen. Change CHG-VDRW-20261226-001. Not deployed. No change to calculations, reading of walls or text, sync or sign-in.
+
+- All ten steps are listed at the top; the current one is highlighted, finished ones are ticked and can be tapped. One sentence says what to do now.
+- Next stays off, with the reason, until the step is complete.
+- Step 1 has three big options (photo, PDF, image) with new wording, a chosen file is shown with "Use this" and "Choose another", and a wrong or very large (over 40 MB) file is refused in plain words.
+- A photo that looks very dark, blurred or strongly tilted gets "Photo not clear, retake", with "Retake" and "Use it anyway". The check runs on the phone only.
+- "Try with a sample drawing": a made-up practice plan, labelled SAMPLE, with one button back to your own drawing.
+- "Start again" (asks first), new colours, drawn icons, system font, larger buttons. The mark in the headers was removed (owner request).
+
 ## Unreleased
 
 - Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.

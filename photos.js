@@ -64,7 +64,7 @@ function placeRow(p) {
   const file = (text, extra) => `<label class="btn">${text}<input data-addphoto="${k}" type="file" accept="image/*" ${extra} hidden></label>`;
   return `<div class="place"><b>${esc(p.name)}</b>
     ${photo ? `<div class="shot"><img src="${imgSrc(photo.src)}" alt=""><button data-delphoto="${esc(photo.id)}">Remove</button></div>` : ""}
-    <div class="row">${file("📷 Take photo", 'capture="environment"')}${file("⬆ Upload", "")}</div>
+    <div class="row">${file(ICON("camera") + " Take photo", 'capture="environment"')}${file("Upload", "")}</div>
     <div class="row colour"><select data-colour="${k}" aria-label="Colour"><option value="">Colour…</option>${opt(Object.keys(COLOURS), known)}${m.hex && !known ? `<option value="*" selected>From palette</option>` : ""}</select>
       <input data-palette="${k}" type="color" value="${esc(m.hex || "#ffffff")}" title="Pick from palette"></div>
     <input data-comment="${k}" lang="en" maxlength="300" placeholder="Comment" value="${esc(m.note)}"></div>`;

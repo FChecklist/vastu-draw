@@ -1,0 +1,120 @@
+/* Project VDRW. Version 1.4.0. Change CHG-VDRW-20261226-001. Date 2026-12-26.
+   Purpose: the guided screen. All ten steps are always shown, one plain sentence says what to do now, and Next stays
+   switched off, with the reason, until the step is complete. It also loads the practice (sample) drawing.
+   It reads the drawing to decide these things; it does not change how anything is worked out. Loaded last. */
+(() => {
+  "use strict";
+  const NAMES = ["Upload the drawing", "Confirm the walls", "Rooms and doors", "Place items", "Confirm the centre",
+    "Set North", "Check entrances", "Area chart", "Add photos", "Get the report"];
+  /* steps that must be finished by an action of the user; the others can be passed */
+  const MUST = [0, 1, 2, 4, 5];
+  let reached = 0;
+
+  const hasDrawing = () => !!(D.plan.walls.length || D.photo || D.floors.length);
+
+  /* why step n is not finished yet ("" when it is) */
+  function blocked(n) {
+    if (n === 0) return hasDrawing() ? "" : "Next opens after you add a drawing.";
+    if (D.wallsSuggested) return "Next opens after you press “These walls are right”.";
+    if (n === 1) return rooms().length ? "" : "Next opens when your walls close a room.";
+    if (n === 2) return doors().length ? "" : "Next opens after you add a door.";
+    if (n === 4) return D.confirmed ? "" : "Next opens after you press “Confirm centre”.";
+    if (n === 5) return D.mapped ? "" : "Next opens after you press “Confirm North”.";
+    return "";
+  }
+  const firstUnfinished = () => { let n = 0; while (n < 9 && !blocked(n)) n++; return n; };
+
+  /* one plain sentence for the state the step is in */
+  function todo() {
+    if (editing) return "Drag a wall, door or item to move it. Tap one, then Delete. Tap Edit plan to finish.";
+    if (D.wallsSuggested && stepNo > 1) return "Go back to step 2 and confirm your walls first.";
+    switch (stepNo) {
+      case 0: return hasDrawing() ? "Your drawing is added. Press Next to check the walls." : "Press one of the big buttons below to add your floor plan.";
+      case 1:
+        if (D.wallsSuggested) return "Check the orange dashed walls, fix wrong ones, then press “These walls are right”.";
+        if (rooms().length) return "Your walls are ready. Press Next to add the doors.";
+        return "Press “Draw wall”, tap each corner, then tap the first corner again to close.";
+      case 2:
+        if (tool === "door") return "Tap the wall where the door is. Your first door is the main entrance.";
+        if (tool === "window") return "Tap the wall where the window is.";
+        if (tool === "length") return "Tap a wall whose real length you know, then type the length.";
+        return doors().length ? "Name the rooms and add all doors and windows, then press Next."
+          : "Press “Add door”, then tap the wall where your main entrance is.";
+      case 3: return "Pick an item, then tap the plan to place it. You may skip this step.";
+      case 4: return D.confirmed ? "The centre is confirmed. Press Next." : "Look at the orange dot marked Centre, then press “Confirm centre”.";
+      case 5: return D.mapped ? "North is confirmed. Press Next." : "Read a compass at the main door, type the readings, then press “Confirm North”.";
+      case 6: return "Check the direction of each door in the table, then press Next.";
+      case 7: return "See how much floor falls in each direction, then press Next.";
+      case 8: return "Tap a room, then add photos and notes. You may skip this step.";
+      default: return "Type the client details, then press “Open report” to print or save it.";
+    }
+  }
+
+  const put = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+
+  function guide() {
+    reached = Math.max(hasDrawing() ? reached : 0, stepNo);
+    const stop = firstUnfinished();
+    let done = true;
+    put($("#steps"), NAMES.map((name, i) => {
+      done = done && !blocked(i);
+      const tick = done && i !== stepNo && (MUST.includes(i) || i < reached), locked = i > Math.max(stop, stepNo);
+      return `<button data-go="${i}" class="${i === stepNo ? "sel" : tick ? "done" : locked ? "locked" : ""}"${i === stepNo ? ' aria-current="step"' : ""} aria-label="Step ${i + 1} - ${name}${tick ? ", done" : ""}"><i>${tick ? ICON("tick") : i + 1}</i>${STEPS[i]}</button>`;
+    }).join(""));
+    put($("#hint"), `<h1>Step ${stepNo + 1}: ${NAMES[stepNo]}${D.sample ? ' <span class="sampletag">SAMPLE, not yours</span>' : ""}</h1><p><b>What to do now:</b> ${esc(todo())}</p>`);
+    const reason = stepNo < 9 && !editing ? blocked(stepNo) : "";
+    put($("#why"), reason ? `<span>${esc(reason)}</span>` : "");
+    $("#next").disabled = stepNo === 9 || !!reason;
+    /* one button, always in the same place: on the sample it leads back to the user's own drawing */
+    const again = $("#startAgain");
+    again.hidden = nothingYet() && !D.sample;
+    put(again, D.sample ? "Use my drawing" : "Start again");
+    /* the report step has a long form and no drawing to touch, so its panel takes the whole middle of the screen */
+    document.body.classList.toggle("full", stepNo === 9 && !editing);
+    document.body.classList.toggle("sample", !!D.sample);
+  }
+
+  /* the reason line lives at the bottom edge of the drawing */
+  $("main").insertBefore($("#why"), $("#handle"));
+
+  const base = chrome_;
+  chrome_ = function (r, c) {
+    base(r, c);
+    if (!held && !(drag && press && press.moved)) guide();
+  };
+
+  /* a later step in the list opens only when the ones before it are finished: the reason is said instead */
+  $("#steps").addEventListener("click", e => {
+    const b = e.target.closest("[data-go]");
+    if (!b) return;
+    const n = +b.dataset.go, stop = firstUnfinished();
+    if (n <= Math.max(stop, stepNo)) return;
+    e.stopPropagation();
+    toast(`First finish step ${stop + 1}: ${NAMES[stop]}.`);
+  });
+
+  /* ---- the practice drawing: a simple made-up house, 30 ft by 24 ft ---- */
+  function sample() {
+    const d = fresh(), at = (x, y) => ({ x: x * d.perFt, y: y * d.perFt });
+    /* the corners of the made-up house in feet, then the walls as pairs of corner numbers (counted from 1) */
+    d.plan.nodes = [[0, 0], [18, 0], [30, 0], [30, 10], [30, 24], [18, 24], [0, 24], [0, 12], [18, 12], [18, 10]]
+      .map(([x, y], i) => ({ id: i + 1, ...at(x, y) }));
+    d.plan.walls = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 1], [2, 10], [10, 9], [9, 6], [8, 9], [10, 4]]
+      .map(([a, b], i) => ({ id: 101 + i, a, b }));
+    d.plan.next = 200;
+    d.plan.names = [["Living room", 9, 18], ["Bedroom", 9, 6], ["Kitchen", 24, 5], ["Bathroom", 24, 17]]
+      .map(([name, x, y]) => ({ ...at(x, y), name }));
+    [[9, 24, true], [9, 12], [18, 5], [18, 17]].forEach(([x, y, main]) => {
+      const hit = E.nearestWall(d.plan, at(x, y));
+      d.openings.push({ id: d.plan.next++, type: "door", no: d.nextNo.d++, wall: hit.wall.id, t: hit.t, width: 3, height: 7, main: !!main });
+    });
+    d.measured = true;
+    d.wallsSuggested = true;
+    d.sample = true;
+    return d;
+  }
+  document.addEventListener("click", e => { if (e.target.closest("[data-sample]") && nothingYet()) loadDrawing(sample()); });
+
+  draw();
+  fit();
+})();

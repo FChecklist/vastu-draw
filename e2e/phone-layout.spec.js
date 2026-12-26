@@ -1,7 +1,7 @@
 // Project VDRW. Version 1.0.8 (test only). Change: phone layout fixes from the OnePlus run of 13 Dec 2026 (rows 054 and 059).
 // Covers three fixes at phone width (360 by 800 pixels, the OnePlus width in CSS pixels):
 //  PHONE-2: the Privacy and Terms links are visible in the top bar on a phone (they were hidden).
-//  PHONE-3: the step selector shows short labels such as "8/10 Area chart" (the names were cut off).
+//  PHONE-3: the step names are short and are not cut off (1.4.0: a list of ten buttons).
 //  PHONE-8: step 8 (Area chart), while it waits for the centre and North, does not show the Directions text.
 // Not covered here: how the text looks on a real screen. That is checked on the device (rows 054, 059).
 const { test, expect } = require('@playwright/test');
@@ -17,20 +17,13 @@ test('the Privacy and Terms links are visible in the top bar at phone width', as
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
-test('the step selector shows short labels for all ten steps', async ({ page }) => {
+test('all ten steps are listed, numbered, with names that fit their buttons', async ({ page }) => {
   await page.goto('/index.html');
-  const labels = await page.locator('#stepPick option').allInnerTexts();
-  expect(labels.length, 'ten steps').toBe(10);
-  labels.forEach((text, i) => expect(text, `step ${i + 1} label`).toMatch(new RegExp(`^${i + 1}/10 `)));
-  // The longest label must fit in the selector. This measures the text with the selector's font and compares it
-  // with the width left inside the selector (about 24 px is kept for the arrow). Approximate: the device check is row 059.
-  const fit = await page.locator('#stepPick').evaluate(el => {
-    const cs = getComputedStyle(el), ctx = document.createElement('canvas').getContext('2d');
-    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const widest = Math.max(...[...el.options].map(o => ctx.measureText(o.text).width));
-    return { widest, room: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24 };
-  });
-  expect(fit.widest, 'the longest step label fits the selector at 360 px').toBeLessThanOrEqual(fit.room);
+  const steps = page.locator('#steps button');
+  await expect(steps).toHaveCount(10);
+  for (let i = 0; i < 10; i++) await expect(steps.nth(i)).toBeVisible();
+  const cut = await page.locator('#steps button').evaluateAll(all => all.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent));
+  expect(cut, 'no step name is cut off at 360 px').toEqual([]);
 });
 
 test('step 8 (Area chart) does not show the Directions text while it waits', async ({ page }) => {

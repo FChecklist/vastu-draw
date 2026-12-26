@@ -19,7 +19,7 @@ const planPng = page => page.evaluate(() => {
 test('the first screen: three large buttons, small links, no client boxes', async ({ page }) => {
   await page.goto('/index.html');
   const big = page.locator('#side button.bigpick');
-  await expect(big).toHaveText([/Take a photo/, /Upload PDF/, /Upload image/]);
+  await expect(big).toHaveText([/Option 1 - Take a photo of the drawing/, /Option 2 - Upload a PDF of the drawing/, /Option 3 - Upload an image of the drawing/]);
   for (let i = 0; i < 3; i++) {
     const b = await big.nth(i).boundingBox();
     expect(b.height).toBeGreaterThanOrEqual(70);
@@ -37,7 +37,7 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   await page.goto('/index.html');
   const png = await planPng(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('#side button.bigpick', { hasText: 'Upload image' }).tap();
+  await page.locator('#side button.bigpick', { hasText: 'Upload an image' }).tap();
   await (await chooser).setFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await page.locator('#reader [data-r="upright"]').tap();
   await expect(page.locator('#reader')).toContainText('Drag the 4 dots');
@@ -53,11 +53,11 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   expect(await page.locator('#board line[data-suggested]').count()).toBeGreaterThanOrEqual(4);
   expect(await page.evaluate(() => rooms().length), 'no room from walls that are only suggestions').toBe(0);
   for (const step of ['2', '4', '5', '7']) {
-    await page.locator('#stepPick').selectOption(step);
+    await page.evaluate(n => go(n), +step);
     await expect(page.locator('#side'), 'step ' + step).toContainText('First confirm your walls');
     await expect(page.locator('#side table'), 'no table on step ' + step).toHaveCount(0);
   }
-  await page.locator('#stepPick').selectOption('9');
+  await page.evaluate(() => go(9));
   await page.locator('#side button[data-report]').tap();
   await expect(page.locator('#toast')).toContainText('First confirm your walls');
   await expect(page.locator('#sheet')).toBeHidden();
@@ -66,7 +66,7 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   expect(await page.evaluate(() => rooms().length), 'the confirmed walls close at least one room').toBeGreaterThan(0);
   await expect(page.locator('#board line[data-suggested]')).toHaveCount(0);
 
-  await page.locator('#stepPick').selectOption('4');
+  await page.evaluate(() => go(4));
   const c = await page.evaluate(() => centre(rooms()));
   const from = await screenOf(page, c);
   await pointerDrag(page, 'touch', from, { x: from.x + 30, y: from.y });
@@ -77,7 +77,7 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   expect(await page.evaluate(() => centre(rooms()).x)).toBeCloseTo(c.x, 6);
   await page.locator('#side button[data-confirm]').tap();
 
-  await page.locator('#stepPick').selectOption('5');
+  await page.evaluate(() => go(5));
   await page.locator('#side button[data-mapped]').tap();
   await expect(page.locator('#side input[data-zones16]')).toBeChecked();
   await expect(page.locator('#side input[data-astro-on]')).toBeChecked();
@@ -87,7 +87,7 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   await expect(page.locator('#board [data-layer="photo"] image')).toHaveCount(1);
   expect(await layers()).toEqual(['photo', 'z16', 'spoke', 'plan']);
 
-  await page.locator('#stepPick').selectOption('9');
+  await page.evaluate(() => go(9));
   await page.locator('#side input[data-info="client"]').fill('Asha Test');
   await page.locator('#side button[data-report]').tap();
   await expect(page.locator('#sheet')).toContainText('Asha Test');
