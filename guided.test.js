@@ -14,5 +14,5 @@ test('step 1 has the three options in the agreed words', () => {
 test('no served page or script shows the removed mark', () => {
   const served = fs.readdirSync(__dirname).filter(f => /\.(html|js|css)$/.test(f) && !/\.(test|config)\.js$/.test(f));
   assert.ok(served.includes('index.html'));
-  for (const f of served) assert.ok(!read(f).includes('१३९'), f);
+  for (const f of served) assert.ok(!read(f).includes('१३९') && !read(f).includes("m139"), f);
 });

@@ -64,8 +64,6 @@ button.pic svg{width:46px;height:36px;flex:none}
 .plans{display:flex;gap:10px;align-items:flex-start}.plans figure{flex:1;min-width:0;margin:0}.plans svg{width:100%;height:auto;border:1px solid #e3ded4}figcaption{font-weight:700;margin-bottom:4px}
 @media print{#compare{display:none!important}}
 
-/* 139 mark: centred at the top of every page (owner rule: mandatory) */
-.m139{margin:0 auto;font-weight:700;color:#f5820a;white-space:nowrap}
 
 /* VDRW 1.1.0 (CHG-VDRW-20261214-001): Edit plan bar, the "Centre moved" note, and the About this plan sheet */
 #aboutBtn{min-height:44px;padding:3px 10px;font-size:13px;margin-left:8px}

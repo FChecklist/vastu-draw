@@ -71,6 +71,8 @@ function deleteBackups(){if(readOnly||pendingForeign){toast(RO_MSG);return false
 function downloadBackups(){const parts=backupKeys().map(k=>localStorage.getItem(k));if(damagedBlob!==null)parts.push(damagedBlob);
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([parts.join("\n\n")],{type:"text/plain"}));a.download="vastu-draw-unreadable-saved-drawing.txt";a.click()}
 function save(){if(readOnly||pendingForeign)return false;
+ /* 1.4.0: once the user has drawn a wall or added a floor it is their own drawing, not the sample */
+ if(D.sample&&!sampleOnly())delete D.sample;
  if(foreignOnDisk()){if(photoBusy)pendingForeign=true;else goReadOnly();return false}/* another window wrote since this page last did: never write over it */
  /* VDRW 1.1.0 round 24: if the saved drawing already holds exactly this text, there is nothing to save. Writing anyway would put this window's mark on disk
     and make another open window think it had changed (a hidden or closed window's last save did exactly that). */
@@ -377,6 +379,10 @@ const choice=(icon,title,hint)=>`${ICON(icon)}<span><b>${title}</b><small>${hint
 const nothingYet=()=>!D.plan.walls.length&&!D.items.length&&!D.floors.length&&!D.photo&&!photos.length;
 /* the sample's own walls are numbered below 200; a wall with a higher number, or another floor, is the user's own work */
 const sampleOnly=()=>!!D.sample&&!D.floors.length&&!D.plan.walls.some(w=>w.id>=200);
+/* leaving the sample: name everything that goes with it, so nothing the user put in disappears unannounced */
+const leaveSampleQuestion=()=>{const n=(c,w)=>c?`${c} ${w}${c>1?"s":""}`:"";
+ const gone=["the sample walls and doors",n(D.items.length,"item"),n(photos.length,"photo"),Object.keys(D.marks||{}).length?"room colours and comments":""].filter(Boolean);
+ return `Use your own drawing? This removes ${gone.join(", ")}. Your typed details (client, house number, notes) are kept.`};
 function startPanel(){
  return`<div class="startbox">${pick("bigpick photo",choice("camera","Option 1 - Take a photo of the drawing","Lay the paper flat in good light."),'accept="image/*" capture="environment"')}${pick("bigpick pdf",choice("pdf","Option 2 - Upload a PDF of the drawing","A PDF file saved on this phone."),'accept=".pdf,application/pdf"')}${pick("bigpick image",choice("image","Option 3 - Upload an image of the drawing","A picture already in your gallery."),'accept="image/*"')}
  ${nothingYet()?`<button class="samplepick" data-sample>${choice("sample","Try with a sample drawing","Practice only. It is not your drawing.")}</button>`:""}
@@ -620,13 +626,14 @@ document.addEventListener("click",async e=>{
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm(sampleOnly()?"Leave the sample and use your own drawing? The sample is removed.":"Start a new drawing? The drawing and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
+ else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}const typed=D.sample?D.info:null;/* details typed while on the sample stay */
+  if(!confirm(typed?leaveSampleQuestion():"Start a new drawing? The walls, doors, items, typed details and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
   /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
   const tok=busyOn(); const wasSyncing=!!(typeof Sync!=="undefined"&&Sync.code); /* round 27: Sync.stop() is not undone by a refused save, so the user is told to start it again */
   try{
    const started=await transact("The new drawing",async()=>{
     await photoStore.apply([{op:"clear"}],{recover:true});
-    D=fresh();forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
+    D=fresh();if(typed)D.info=typed;forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
     try{if(typeof Sync!=="undefined"&&Sync.code)Sync.stop()}catch{}/* a synced device must not send the empty drawing to the other one: sync is stopped now that the drawing is replaced, before it is saved */
    });
    if(started){clearOutOfStep();deleteBackups()/* "New drawing" also deletes the kept copy of an unreadable saved drawing, but only after the new drawing was saved */}

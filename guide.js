@@ -8,7 +8,7 @@
     "Set North", "Check entrances", "Area chart", "Add photos", "Get the report"];
   /* steps that must be finished by an action of the user; the others can be passed */
   const MUST = [0, 1, 2, 4, 5];
-  let reached = 0;
+  let reached = 0, shown = -1, roomy = false;
 
   const hasDrawing = () => !!(D.plan.walls.length || D.photo || D.floors.length);
 
@@ -72,6 +72,11 @@
     put(again, sampleOnly() ? "Use my drawing" : "Start again");
     /* the report step has a long form and no drawing to touch, so its panel takes the whole middle of the screen */
     document.body.classList.toggle("full", stepNo === 9 && !editing);
+    if (shown !== stepNo) { shown = stepNo; roomy = [1, 4, 5].includes(stepNo) && !!blocked(stepNo); }
+    if (stepNo === 1 && D.wallsSuggested) roomy = true;
+    document.body.classList.toggle("roomy", roomy && !editing);
+    /* 3: on the Walls and Rooms steps every tool is on the screen, none slid off the side */
+    document.body.classList.toggle("fit", (stepNo === 1 || stepNo === 2) && !editing);
     document.body.classList.toggle("again", !again.hidden);
   }
 
@@ -97,6 +102,7 @@
   /* ---- the practice drawing: a simple made-up house, 30 ft by 24 ft ---- */
   function sample() {
     const d = fresh(), at = (x, y) => ({ x: x * d.perFt, y: y * d.perFt });
+    d.info = { ...D.info }; /* what the user has already typed is not blanked by the sample */
     /* the corners of the made-up house in feet, then the walls as pairs of corner numbers (counted from 1) */
     d.plan.nodes = [[0, 0], [18, 0], [30, 0], [30, 10], [30, 24], [18, 24], [0, 24], [0, 12], [18, 12], [18, 10]]
       .map(([x, y], i) => ({ id: i + 1, ...at(x, y) }));

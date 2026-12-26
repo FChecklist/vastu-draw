@@ -110,3 +110,96 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 480, height: 900 }
     });
   });
 }
+
+/* 1.4.0 audit: nothing the user has to read or fill in lies under a button or off the panel, at the smallest phone */
+test.describe('nothing is covered at 360 x 740', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  /* true when the control is on screen and nothing lies over its middle or near its four edges */
+  const clear = loc => loc.evaluate(el => {
+    document.querySelector('#toast').hidden = true;
+    const t = el.closest('label') || el;
+    t.scrollIntoView({ block: 'nearest' });
+    const r = t.getBoundingClientRect();
+    return [[r.width / 2, r.height / 2], [r.width / 2, 3], [r.width / 2, r.height - 3], [3, r.height / 2], [r.width - 3, r.height / 2]]
+      .every(([x, y]) => { const at = document.elementFromPoint(r.left + x, r.top + y); return !!at && (t === at || t.contains(at)); });
+  });
+  const sample = async page => { await page.goto('/index.html'); await page.locator('#side button[data-sample]').click(); };
+
+  test('step 2: the explanation and the confirm button are both in sight', async ({ page }) => {
+    await sample(page);
+    expect(await clear(page.locator('#side button[data-wallsok]'))).toBe(true);
+    expect(await clear(page.locator('#side p.warn'))).toBe(true);
+  });
+
+  test('steps 5 and 6: every box can be filled in, and the confirm button stays in sight', async ({ page }) => {
+    await sample(page);
+    await page.locator('#side button[data-wallsok]').click();
+    await page.evaluate(() => go(4));
+    for (const box of await page.locator('#side input[data-count]').all()) {
+      await box.check();
+      expect(await clear(box)).toBe(true);
+    }
+    expect(await clear(page.locator('#side button[data-confirm]'))).toBe(true);
+    await page.locator('#side button[data-confirm]').click();
+    await page.evaluate(() => go(5));
+    const boxes = page.locator('#side input[data-read], #side input[data-declination]');
+    expect(await boxes.count()).toBe(7);
+    for (let i = 0; i < 7; i++) {
+      const box = boxes.nth(i);
+      await box.fill(i < 3 ? '90' : i < 6 ? '270' : '0');
+      expect(await clear(box), `box ${i + 1}`).toBe(true);
+      expect(await clear(page.locator('#side button[data-mapped]')), 'Confirm North').toBe(true);
+    }
+  });
+
+  test('step 10: every box can be filled in with nothing over it', async ({ page }) => {
+    await sample(page);
+    await page.evaluate(() => { go(1); });
+    await page.locator('#side button[data-wallsok]').click();
+    await page.evaluate(() => go(9));
+    expect(await clear(page.locator('#side button[data-report]'))).toBe(true);
+    for (const box of await page.locator('#side input[data-info], #side textarea[data-info]').all()) {
+      if (await box.getAttribute('type') === 'date') continue;
+      await box.fill('Test');
+      expect(await clear(box)).toBe(true);
+    }
+  });
+
+  test('step 3: "Real length" is fully in sight when the guidance or panel names it', async ({ page }) => {
+    await sample(page);
+    await page.locator('#side button[data-wallsok]').click();
+    await page.evaluate(() => { change(() => { D.measured = false; }); go(2); });
+    for (const tool of await page.locator('#tools button').all()) {
+      const r = await tool.boundingBox();
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width).toBeLessThanOrEqual(360.5);
+    }
+  });
+
+  test('the SAMPLE mark goes once the user draws a wall or adds a floor', async ({ page }) => {
+    await sample(page);
+    await page.locator('#side button[data-wallsok]').click();
+    await page.evaluate(() => change(() => addWall({ x: 800, y: 0 }, { x: 800, y: 200 })));
+    await expect(page.locator('#hint')).not.toContainText('SAMPLE');
+    expect(await page.evaluate(() => !!D.sample)).toBe(false);
+    await page.evaluate(() => { D = fresh(); go(0); });
+    await page.locator('#side button[data-sample]').click();
+    await page.evaluate(() => { addFloor(false); });
+    expect(await page.evaluate(() => !!D.sample)).toBe(false);
+  });
+
+  test('leaving the sample names what goes, and typed details are kept', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.evaluate(() => { D.info.client = 'Asha Test'; });
+    await page.locator('#side button[data-sample]').click();
+    expect(await page.evaluate(() => D.info.client)).toBe('Asha Test');
+    await page.locator('#side button[data-wallsok]').click();
+    await page.evaluate(() => change(() => { D.items.push({ id: D.plan.next++, no: 1, name: 'Bed', x: 100, y: 100, l: 6, w: 5, h: 3, rot: 0, face: null, colour: '#888888', note: '' }); }));
+    let asked = '';
+    page.once('dialog', d => { asked = d.message(); d.accept(); });
+    await page.locator('#startAgain').click();
+    await expect.poll(() => page.evaluate(() => D.plan.walls.length)).toBe(0);
+    expect(asked).toContain('1 item');
+    expect(await page.evaluate(() => D.info.client)).toBe('Asha Test');
+  });
+});
