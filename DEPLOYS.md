@@ -41,6 +41,7 @@
 | 1.3.1 (5e8f3c2) | 2026-12-25 | 820a8f49-2efb-48fa-9dcc-009870adad62 | 9e824628-0a3c-4bd8-a33a-0c4f675a46af |
 | 1.3.2 (d8c5630, tag v1.3.2) | 2026-12-25 | dc5ae518-27e8-44a5-b11c-c0ffade11299 | 820a8f49-2efb-48fa-9dcc-009870adad62 (1.3.1) |
 | 1.3.3 (75c11e3, tag v1.3.3) | 2026-12-25 | 8fa22aff-389a-4a29-b8c8-00d9d4f77021 | dc5ae518-27e8-44a5-b11c-c0ffade11299 (1.3.2) |
+| 1.4.0 (92154c3, tag v1.4.0, PR 76, audited head c591fdd) | 2026-12-26 | 965e18b2-8e1e-402e-a068-51fe369a4aa7 | 8fa22aff-389a-4a29-b8c8-00d9d4f77021 (1.3.3) |
 
 Live link: https://vastu-draw.pages.dev (Pages project `vastu-draw`). Search indexing: allowed (owner decision 2026-12-10); no noindex header is set.
 
