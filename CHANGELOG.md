@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reference data only: muhurta classes of the 27 nakshatras in `docs/muhurta-nakshatra-classes.json`, rewritten from a post by @astrobrajesh (link in the file; unverified), with `muhurta.test.js`. The app does not read or show it; nothing that ships changed, so no version number change. Change CHG-VDRW-20261226-MUH.
+
 - Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.
 
 ## 1.3.3 - 2026-12-25
