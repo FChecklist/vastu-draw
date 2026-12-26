@@ -64,8 +64,6 @@ button.pic svg{width:46px;height:36px;flex:none}
 .plans{display:flex;gap:10px;align-items:flex-start}.plans figure{flex:1;min-width:0;margin:0}.plans svg{width:100%;height:auto;border:1px solid #e3ded4}figcaption{font-weight:700;margin-bottom:4px}
 @media print{#compare{display:none!important}}
 
-/* 139 mark: centred at the top of every page (owner rule: mandatory) */
-.m139{margin:0 auto;font-weight:700;color:#f5820a;white-space:nowrap}
 
 /* VDRW 1.1.0 (CHG-VDRW-20261214-001): Edit plan bar, the "Centre moved" note, and the About this plan sheet */
 #aboutBtn{min-height:44px;padding:3px 10px;font-size:13px;margin-left:8px}
@@ -117,3 +115,31 @@ body.app #toast{bottom:calc(60px + env(safe-area-inset-bottom))}
 /* full-screen boxes: a see-through edge on all four sides. Their own background shows there, and scrolled content stays inside it. */
 body.app #sheet,body.app #reader,body.app #compare,body.app #syncBox,body.app #aboutBox{border-style:solid;border-color:transparent;border-width:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 @media print{body.app{padding:0}body.app #sheet{border:0}}
+
+/* VDRW 1.4.0 (CHG-VDRW-20261226-001, 2026-12-26): one colour set with readable contrast (WCAG AA), larger buttons,
+   drawn icons, and the guided screen. Only the look changes; the drawing's own colours are set in the scripts. */
+:root{--pri:#3b4cca;--photo:#c2410c;--pdf:#0f766e;--image:#6d28d9;--ok:#15803d;--ink:#172033;--soft:#eef0fc;--line:#d5d9ee}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--ink);background:#f7f8fd}
+header{background:#232b6b}
+button,.btn,select,input,textarea{color:var(--ink);border-color:var(--line);border-radius:10px}
+button.sel{border-color:var(--pri);background:var(--soft);box-shadow:inset 0 0 0 1px var(--pri)}
+button.primary,.btn.primary{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-within{outline-color:var(--pri)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+#tools button,#side button[data-del],#side button[data-delop]{min-height:56px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.sel .ic{color:var(--pri)}
+#side .row button,.rfoot button,.rfoot .btn{min-height:56px}
+button[data-wallsok],button[data-confirm].primary,button[data-mapped].primary{background:var(--ok);border-color:var(--ok);color:#fff}
+#side button.bigpick,#side button.samplepick{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:8px 14px;text-align:left;white-space:normal;border-radius:14px;line-height:1.3;color:#fff;border:2px solid transparent}
+#side button.bigpick{min-height:72px}
+#side button.samplepick{min-height:56px;background:#fff;color:var(--pri);border:2px dashed var(--pri)}
+#side button.bigpick .ic,#side button.samplepick .ic{width:30px;height:30px}
+.bigpick span,.samplepick span{display:flex;flex-direction:column;min-width:0}
+.bigpick b,.samplepick b{font-size:16px}.bigpick small,.samplepick small{font-size:13px;font-weight:400}
+#side button.bigpick.photo{background:var(--photo)}#side button.bigpick.pdf{background:var(--pdf)}#side button.bigpick.image{background:var(--image)}
+.rtitle{margin:0;padding:8px 12px;background:#232b6b;color:#fff;font-weight:700}
+.rhead span.on{background:var(--pri)}.rhead span.done{color:var(--ok)}
+.readbar i{background:var(--pri)}.wheel{border-top-color:var(--pri)}
+p.warn,.unclear{background:#fff4e5;border:1px solid #c2410c;border-radius:10px;padding:8px 12px}
+.unclear h3{margin:0 0 4px}.unclear ul{margin:4px 0;padding-left:18px}
+.desktop-note a{color:var(--pri)}

@@ -31,8 +31,6 @@ body.phone #zoomers button{padding:7px 4px;min-width:44px}
 body.phone #steps,body.phone #hint{display:none}
 body.phone #tools{padding:4px 8px}
 
-/* 139 mark stays visible on phones, centred in the top bar (owner rule: mandatory) */
-body.phone header .m139{display:inline;margin:0 auto;font-size:13px;color:#f5820a;white-space:nowrap}
 
 /* VDRW 1.3.1 (CHG-VDRW-20261224-002), 2026-12-24: more room for the drawing. The top bar is two rows (name, 139, About, Sync, links; then the
    step list), the panel is lower, tool buttons are narrower, and on the on-screen chakra the small gate codes and plan words are not drawn
@@ -43,3 +41,92 @@ body.phone header #aboutBtn,body.phone header #syncButton{margin:0;padding:2px 6
 body.phone aside{height:26dvh}
 body.phone #tools button{padding:7px 8px}
 #board [data-gate]{display:none}
+
+/* VDRW 1.4.0 (CHG-VDRW-20261226-001), 2026-12-26: the guided screen on a phone: all ten steps, one instruction,
+   the work area, then Back and Next. */
+body.phone header{padding:1px 4px;gap:2px}
+body.phone header b{margin-right:auto;font-size:13px}
+/* when "Start again" (or "Use my drawing") is shown it takes the place of the name, so the header stays one row with any font */
+body.phone.again header b{display:none}
+body.phone.again header #startAgain{margin-right:auto}
+body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{margin:0;color:#fff}
+body.phone header #startAgain,body.phone header #aboutBtn,body.phone header #syncButton{margin:0;min-height:44px;min-width:44px;padding:2px 4px;font-size:12px}
+body.phone header #startAgain[hidden]{display:none}
+body.phone #steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px;overflow:visible}
+body.phone #steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;min-width:0;padding:2px 0;font-size:11px;line-height:1.15}
+body.phone #steps i{display:flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:var(--soft);font-style:normal;font-weight:700;font-size:11px}
+body.phone #steps .ic{width:13px;height:13px;stroke-width:3}
+body.phone #steps button.sel{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
+body.phone #steps button.sel i{background:#fff;color:var(--pri)}
+body.phone #steps button.done{border-color:var(--ok);color:var(--ok)}
+body.phone #steps button.done i{background:var(--ok);color:#fff}
+body.phone #steps button.locked{background:#f1f2f7;color:#4b5268}
+body.phone #hint{display:block;height:auto;min-height:64px;overflow:visible;padding:3px 10px;background:var(--soft)}
+body.phone #hint h1{margin:0;font-size:16px;line-height:1.3}
+body.phone #hint p{margin:0;font-size:13px;line-height:1.3}
+body.phone #hint .sampletag{display:inline-block;padding:0 6px;border-radius:6px;background:#9a3412;color:#fff;font-size:11px;vertical-align:2px}
+body.phone footer{border-top:0;padding:2px 4px 4px;gap:2px}
+body.phone #back,body.phone #next,body.phone #zoomers button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:2px 0}
+body.phone #back,body.phone #next{min-width:58px}
+body.phone #zoomers button{min-width:44px}
+body.phone footer small{font-size:10.5px;line-height:1.2}
+body.phone #tools{padding:2px 8px}
+body.phone #roomBar{padding:2px 8px}
+body.phone #steps{padding:2px 4px;gap:2px}
+body.phone.tall aside{height:52dvh}
+/* tool buttons: icon over word, so Edit plan, Move, Wall and Delete fit side by side on a narrow phone */
+body.phone #tools button{flex:none;flex-direction:column;gap:1px;min-width:56px;padding:4px 7px;font-size:12px;line-height:1.2}
+body.phone.full #handle{display:none}
+body.start .startbox{text-align:left}
+body.app #toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+/* a phone turned sideways has little height: the step list becomes one sliding row */
+@media(max-height:600px){
+  body.phone #steps{display:flex;overflow-x:auto}
+  body.phone #steps button{flex:0 0 68px}
+  body.phone #hint{min-height:0}
+  body.phone #hint h1{font-size:14px}
+}
+
+/* VDRW 1.4.0 (CHG-VDRW-20261226-001): the middle of the screen is three rows that never lie over each other:
+   the drawing; the reason Next is off beside the panel button; the panel. A bigger panel only takes room from the drawing. */
+body.phone{--panel:13dvh}
+body.phone.lean{--panel:19dvh}
+body.phone.tall{--panel:52dvh}
+body.phone.gone{--panel:0px}
+body.phone main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(24px,1fr) auto minmax(0,var(--panel));overflow:hidden}
+body.phone #board{grid-area:1/1/2/-1;width:100%;height:100%;min-height:0}
+body.phone main #tools{grid-area:2/1;border:0;padding:0 4px;align-items:center}
+body.phone #why{grid-area:2/2;align-self:center;min-width:0;padding:0 4px;font-size:12px;line-height:1.25;color:#9a3412}
+body.phone #handle{grid-area:2/3;align-self:stretch;padding:3px 10px}
+body.phone aside,body.phone.tall aside{grid-area:3/1/4/-1;height:auto;min-height:0;overflow:auto;padding:4px 8px}
+body.phone.gone aside{display:block;padding:0;border:0;overflow:hidden}
+body.phone main:has(>aside [data-wallsok],>aside [data-confirm],>aside [data-mapped]){--panel-min:72px;grid-template-rows:minmax(24px,1fr) auto minmax(0,max(var(--panel),72px))}
+body.phone.gone main:has(>aside [data-wallsok],>aside [data-confirm],>aside [data-mapped]) aside{padding:4px 8px;overflow:auto}
+/* the step's own "confirm" button comes first in the panel, in the ordinary flow */
+body.phone #side:has([data-confirm],[data-mapped]){display:flex;flex-direction:column}
+body.phone #side:has([data-confirm],[data-mapped])>*{flex:none}
+body.phone #side .row:has(>[data-confirm],>[data-mapped]){order:-1;margin:0 0 4px}
+/* step 2: the button and the sentence about the dashed walls sit side by side, so both are seen at once */
+body.phone #side:has([data-wallsok]){display:grid;grid-template-columns:128px minmax(0,1fr);gap:0 8px;align-content:start}
+body.phone #side:has([data-wallsok])>*{grid-column:1/-1;margin-top:0}
+body.phone #side:has([data-wallsok])>.row:has(>[data-wallsok]){grid-area:1/1;margin:0;align-content:start}
+body.phone #side:has([data-wallsok])>p.warn{grid-area:1/2;margin:0;padding:3px 8px;font-size:12.5px;line-height:1.25}
+body.phone #side [data-wallsok]{width:100%;min-height:56px;padding:4px 6px;white-space:normal}
+/* the first and last steps: the form covers the drawing's own cell (the drawing keeps its size, hidden behind it) */
+body.phone.start #side,body.phone.full #side{grid-area:1/1/2/-1;position:static;inset:auto;width:auto;height:auto;z-index:2;border:0;padding:8px 12px}
+body.phone.start #why,body.phone.full #why{grid-area:2/1/3/-1;text-align:right}
+/* step 10: the report buttons are at the top of the form, so they never cover a field */
+body.phone.full #side{display:flex;flex-direction:column}
+body.phone.full #side>*{flex:none}
+body.phone.full #side .row:has(>[data-report]){order:-1}
+/* every tool of the Walls and Rooms steps side by side, words on two lines where needed */
+body.phone.fit #tools{gap:2px;padding:2px}
+body.phone.fit #tools button{flex:1 1 0;min-width:44px;padding:4px 0;font-size:11px;white-space:normal}
+/* a little less space between the choices of step 1, so its small links stay in sight too */
+body.phone #side button.bigpick,body.phone #side button.samplepick{margin:5px 0}
+body.phone #side .startlinks{margin-top:0}
+/* on the narrowest phones the bottom bar stays one row: every button 44 px wide, so the drawing keeps the height */
+@media(max-width:359px){
+  body.phone footer{gap:0;padding:2px 2px 4px}
+  body.phone #back,body.phone #next{min-width:44px}
+}

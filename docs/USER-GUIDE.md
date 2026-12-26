@@ -1,10 +1,12 @@
-# Vastu Draw — short user guide (version 1.3.2)
+# Vastu Draw — short user guide (version 1.4.0)
 
 Vastu Draw helps you draw a house plan room by room and record what you observe. Your drawings and photos stay on your device. Nothing needs a sign-in. Vastu Draw is made for phones.
 
 ## The main task in ten steps
 
-1. **Start** — choose Take a photo, Upload PDF or Upload image. Smaller links: Draw it myself, Open saved drawing, DXF file. A photo can be straightened by moving four dots, or skip this.
+The ten steps are always shown at the top, with one sentence saying what to do now. Next opens when the step is complete.
+
+1. **Upload the drawing** — take a photo, upload a PDF or upload an image, or try the sample drawing. Smaller links: Draw it myself, Open saved drawing, DXF file. A photo can be straightened by moving four dots, or skip this.
 2. **Trace walls** — tap corner to corner to draw walls; tap the first corner to close a room. Walls found in a picture show as dashed orange lines. Correct them, then press **These walls are right**. If none are found, trace them.
 3. **Rooms & openings** — name each room and add doors and windows. To mark the main door, select the door and set it as **Main door**.
 4. **Place & edit** — move, rotate or delete objects. Undo and redo are at the bottom.
