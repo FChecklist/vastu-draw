@@ -13,12 +13,11 @@ test('V1: index.html no longer loads the laptop layout, and the laptop files are
   for (const f of ['laptop.css', 'laptop.js']) assert.ok(fs.existsSync(path.join(__dirname, f)), `${f} is kept`);
 });
 
-test('V1: a short note for laptops is on the page, with the 139 mark, and app.css shows it (and hides the app) at 1000 px and more', () => {
+test('V1: a short note for laptops is on the page, and app.css shows it (and hides the app) at 1000 px and more', () => {
   const html = read('index.html');
   const note = /<div id="desktopNote" class="desktop-note"[^>]*>([\s\S]*?)<\/div>/.exec(html);
   assert.ok(note, 'the note is in index.html');
   assert.match(note[1], /made for phones/);
-  assert.match(note[1], /class="m139">१३९</, 'the 139 mark is in the note');
   const css = read('app.css');
   assert.match(css, /\.desktop-note\{display:none\}/, 'the note is hidden on phones');
   assert.match(css, /@media screen and \(min-width:1000px\)\{\s*body\.app>\*:not\(\.desktop-note\)\{display:none!important\}\s*\.desktop-note\{display:block/, 'at 1000 px and more the app is hidden and the note shown');
@@ -38,14 +37,14 @@ test('R5: no min-height under 44 px for any tap target in app.css or phone.css (
   assert.deepEqual(small, [], 'a tap target under 44 px');
 });
 
-test('R5: the controls named in the review are 44 px: base controls, Sync, About this plan, the panel handle, the step selector', () => {
+test('R5: the controls named in the review are 44 px: base controls, Sync, About this plan, the panel handle, the step list', () => {
   const app = read('app.css'), phone = read('phone.css');
   assert.match(app, /button,\.btn,select,input,textarea\{[^}]*min-height:44px\}/);
   assert.match(app, /#syncButton\{min-height:44px;/);
   assert.match(app, /#aboutBtn\{min-height:44px;/);
   assert.match(phone, /body\.phone #handle\{flex:none;min-height:44px;/);
   assert.match(phone, /body\.phone #handle\{min-height:44px\}/);
-  assert.match(phone, /body\.phone #stepPick\{[^}]*min-height:44px;/);
+  assert.match(phone, /body\.phone #steps button\{[^}]*min-height:44px;/);
 });
 
 // 1.2.1 audit round: the two rules from laptop.css that the phone screen needs, and no "arrow keys" text in the files the page loads

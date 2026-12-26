@@ -92,7 +92,7 @@ function floorBar() {
   if (!D.floors.length) return "";
   return `<div class="row floors"><b>Floor:</b>${allFloors().map(f => `<button data-floor="${esc(f.fid)}" class="${f.fid === D.fid ? "sel" : ""}">${esc(f.floor)}</button>`).join("")}</div>`;
 }
-const floorTools = () => `<div class="row"><button data-addfloor>+ Add floor</button><button data-addfloor="copy">+ Copy this floor</button>${D.floors.length ? `<button data-delfloor>🗑 Delete this floor</button>` : ""}</div>`;
+const floorTools = () => `<div class="row"><button data-addfloor>+ Add floor</button><button data-addfloor="copy">+ Copy this floor</button>${D.floors.length ? `<button data-delfloor>${ICON("bin")}Delete this floor</button>` : ""}</div>`;
 function anchorPanel() {
   if (!D.floors.length) return "";
   return `<label>Common point of the building: choose the same real corner (a staircase or lift corner) on every floor</label><select data-anchor><option value="">Not chosen</option>${P().nodes.map((n, i) => `<option value="${n.id}"${D.anchor === n.id ? " selected" : ""}>C${i + 1}</option>`).join("")}</select>`;

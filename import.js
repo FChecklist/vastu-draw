@@ -1,6 +1,8 @@
 /* "Read a plan": a step by step reader for PDF, picture and CAD (DXF) files. The user confirms everything. */
+/* VDRW 1.4.0 (CHG-VDRW-20261226-001, 26 Dec 2026): the chosen file is previewed, unclear photos are warned about, plain file errors. */
 (function () {
   "use strict";
+  const MAX_BYTES = 40 * 1024 * 1024;
   const MAX = 2400, STAGES = ["Open", "Turn", "Pick floor", "Read", "Check text", "Size & walls", "Finish"];
   const box = document.createElement("div");
   box.id = "reader"; box.hidden = true;
@@ -19,7 +21,7 @@
 
   function frame(stage, body, buttons = "") {
     box.hidden = false;
-    box.innerHTML = `<div class="rhead">${STAGES.map((s, i) => `<span class="${i === stage ? "on" : i < stage ? "done" : ""}">${i + 1} ${s}</span>`).join("")}</div>
+    box.innerHTML = `<p class="rtitle">Step 1: Upload the drawing</p><div class="rhead">${STAGES.map((s, i) => `<span class="${i === stage ? "on" : i < stage ? "done" : ""}">${i + 1} ${s}</span>`).join("")}</div>
       <div class="rbody">${body}</div><div class="rfoot"><button data-r="cancel">Cancel</button><span>${buttons}</span></div>`;
   }
   const view = () => box.querySelector(".rbody");
@@ -53,6 +55,11 @@
 
   async function load(file) {
     const name = file.name.toLowerCase();
+    /* 1.4.0: a wrong or huge file is turned away at once, with what to do next */
+    if (!/\.(pdf|dxf|dwg|jpe?g|png|webp|gif|bmp|heic|heif|avif)$/.test(name) && !(file.type || "").startsWith("image/") && file.type !== "application/pdf")
+      return say("<b>This kind of file cannot be used.</b> Press “Choose a file” and pick a photo, a picture (JPG or PNG), a PDF or a DXF file.");
+    if (file.size > MAX_BYTES)
+      return say("<b>This file is too big (over 40 MB).</b> Take a photo of the drawing instead, or choose a smaller file.");
     try {
       if (name.endsWith(".dwg")) return say("<b>DWG cannot be read in a browser.</b> In your CAD program use <i>Save As → DXF</i>, then open that file.");
       say(busy());
@@ -66,7 +73,7 @@
       white(c).drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
       S.page = c; S.photo = true; turnStage();
-    } catch (e) { console.error(e); say("This file could not be opened. Try a PDF, JPG, PNG or DXF."); }
+    } catch (e) { console.error(e); say("<b>This file could not be opened.</b> It may be damaged. Press “Choose a file” and pick another, or take a new photo of the drawing."); }
   }
 
   async function loadPdf(file) {
@@ -121,8 +128,28 @@
     view().appendChild(el);
     return el;
   }
+  /* 1.4.0: the chosen file is shown first. A photo is also checked here, on this phone, for being dark, blurred or tilted */
+  const FAULTS = {
+    dark: "It is too dark. Move near a window or switch on a light.",
+    blurry: "It is blurred. Hold the phone still and tap the drawing to focus before you take it.",
+    tilted: "It is strongly tilted. Hold the phone straight above the paper, with the edges level."
+  };
+  function faultsOf() {
+    if (!S.photo || S.anyway) return [];
+    const k = Math.min(1, 1000 / Math.max(S.page.width, S.page.height)), c = canvas(S.page.width * k, S.page.height * k), g = white(c);
+    g.imageSmoothingQuality = "high"; /* thin lines must survive being made smaller */
+    g.drawImage(S.page, 0, 0, c.width, c.height);
+    return Quality.check(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height).problems;
+  }
   function turnStage() {
-    frame(1, `<h3>Is the writing the right way up?</h3>`, `<button data-r="left">⟲ Turn left</button><button data-r="right">Turn right ⟳</button><button class="primary" data-r="upright">Yes, continue</button>`);
+    const faults = faultsOf();
+    const pickers = `<input data-r="file" data-another type="file" accept=".pdf,.dxf,.dwg,image/*" hidden><input data-r="file" data-retake type="file" accept="image/*" capture="environment" hidden><div data-msg></div>`;
+    if (faults.length)
+      frame(1, `<div class="warn unclear" role="alert"><h3>Photo not clear, retake</h3><ul>${faults.map(p => `<li>${FAULTS[p]}</li>`).join("")}</ul></div>${pickers}`,
+        `<button data-r="anyway">Use it anyway</button><button class="primary" data-r="retake">Retake</button>`);
+    else
+      frame(1, `<h3>Is this the right drawing?</h3>${note("The writing should be the right way up. If not, press Turn left or Turn right.")}<div class="row"><button data-r="left">⟲ Turn left</button><button data-r="right">Turn right ⟳</button></div>${pickers}`,
+        `<button data-r="another">Choose another</button><button class="primary" data-r="upright">Use this</button>`);
     show(S.page);
   }
   function turnBy(q) {
@@ -390,6 +417,9 @@
     const r = t.dataset.r;
     if (r === "cancel") close();
     else if (r === "page") pdfPage(+t.dataset.n);
+    else if (r === "another") box.querySelector("[data-another]").click();
+    else if (r === "retake") box.querySelector("[data-retake]").click();
+    else if (r === "anyway") { S.anyway = true; turnStage(); }
     else if (r === "left") turnBy(3);
     else if (r === "right") turnBy(1);
     else if (r === "upright") (S.photo ? straightenStage : floorStage)();
@@ -408,7 +438,7 @@
   });
   box.addEventListener("change", e => {
     const r = e.target.dataset.r;
-    if (r === "file" && e.target.files[0]) load(e.target.files[0]);
+    if (r === "file" && e.target.files[0]) open(e.target.files[0]); /* a new choice starts clean */
     else if (r === "use-walls") { S.useWalls = e.target.checked; drawSizeStage(); }
     else if (r === "north") S.north = +e.target.value;
   });

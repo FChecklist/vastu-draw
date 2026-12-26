@@ -26,6 +26,11 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - Tests: `node --test astro.test.js` (table, boundaries, 400 seeded angles, north rotation); `e2e/astro-layer.spec.js` at 360 x 740 and 1366 x 768.
 - Parked (owner decision, not built): the 108-nakshatra-pada ring and the 345 to 15 "Cancer at North" convention.
 
+## Guided screen (1.4.0)
+- `guide.js` (loaded last): the ten steps listed on one screen, one sentence on what to do now, Next off with a reason until the step is complete, and the made-up sample drawing (`D.sample`).
+- `quality.js`: on-device check of a chosen photo (dark, blurred, strongly tilted). `icons.js`: inline SVG button icons.
+- Tests: `node --test guided.test.js quality.test.js`; `e2e/guided.spec.js` at 360 and 480 px.
+
 ## Easy start and layers (1.3.0)
 - First screen: Take a photo, Upload PDF, Upload image; small links for draw myself, open saved and DXF. Client details are on the Report step.
 - A photo can be straightened by four corners (skippable; dots that were not moved cut nothing). Walls found are suggestions: no rooms, areas, zones or report until the user confirms them.
