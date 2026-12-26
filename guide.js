@@ -8,7 +8,7 @@
     "Set North", "Check entrances", "Area chart", "Add photos", "Get the report"];
   /* steps that must be finished by an action of the user; the others can be passed */
   const MUST = [0, 1, 2, 4, 5];
-  let reached = 0, shown = -1, roomy = false;
+  let reached = 0;
 
   const hasDrawing = () => !!(D.plan.walls.length || D.photo || D.floors.length);
 
@@ -72,15 +72,17 @@
     put(again, sampleOnly() ? "Use my drawing" : "Start again");
     /* the report step has a long form and no drawing to touch, so its panel takes the whole middle of the screen */
     document.body.classList.toggle("full", stepNo === 9 && !editing);
-    if (shown !== stepNo) { shown = stepNo; roomy = [1, 4, 5].includes(stepNo) && !!blocked(stepNo); }
-    if (stepNo === 1 && D.wallsSuggested) roomy = true;
-    document.body.classList.toggle("roomy", roomy && !editing);
+    /* steps 5 to 9 have only "Edit plan" above the drawing: it moves down beside the panel button, giving its row to the panel */
+    const lean = stepNo >= 4 && stepNo <= 8 && !editing, tools = $("#tools");
+    document.body.classList.toggle("lean", lean);
+    if (lean && tools.parentElement !== $("main")) $("main").insertBefore(tools, $("#why"));
+    else if (!lean && tools.parentElement === $("main")) $("#hint").after(tools);
     /* 3: on the Walls and Rooms steps every tool is on the screen, none slid off the side */
     document.body.classList.toggle("fit", (stepNo === 1 || stepNo === 2) && !editing);
     document.body.classList.toggle("again", !again.hidden);
   }
 
-  /* the reason line lives at the bottom edge of the drawing */
+  /* the reason line lives in the row under the drawing, beside the panel button */
   $("main").insertBefore($("#why"), $("#handle"));
 
   const base = chrome_;

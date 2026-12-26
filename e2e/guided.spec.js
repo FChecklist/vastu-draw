@@ -203,3 +203,60 @@ test.describe('nothing is covered at 360 x 740', () => {
     expect(await page.evaluate(() => D.info.client)).toBe('Asha Test');
   });
 });
+
+/* 1.4.0 second audit: with the bigger panel nothing lies over a button, at tall and short phones */
+for (const height of [740, 640]) {
+  test.describe(`bigger panel at 360 x ${height}`, () => {
+    test.use({ viewport: { width: 360, height }, hasTouch: true, isMobile: true });
+    /* every button outside the panel, and every button of the panel once scrolled to, is the thing under its own middle */
+    const covered = page => page.evaluate(() => {
+      document.querySelector('#toast').hidden = true;
+      const out = [];
+      for (const el of document.querySelectorAll('header button, header a, #steps button, #tools button, #handle, footer button, #side button')) {
+        if (!el.checkVisibility()) continue;
+        /* a panel the user has hidden shows none of its buttons */
+        if (el.closest('#side') && !document.querySelector('#side').clientHeight) continue;
+        if (el.closest('#side')) el.scrollIntoView({ block: 'nearest' });
+        else if (el.closest('#tools')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!at || !(el === at || el.contains(at))) out.push((el.textContent.trim() || el.id) + ' under ' + (at ? at.id || at.tagName : 'nothing'));
+      }
+      document.querySelector('#side').scrollTop = 0;
+      return out;
+    });
+    /* the rows of the screen follow each other: none starts before the one above ends */
+    const overlaps = page => page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect(), bad = [];
+      for (const [a, b] of [['#hint', 'main'], ['main', 'footer'], ['#board', '#handle'], ['#handle', '#side']])
+        if (box(a).bottom > box(b).top + 1) bad.push(`${a} over ${b}`);
+      if (box('#side').bottom > box('footer').top + 1) bad.push('#side over footer');
+      return bad;
+    });
+
+    test('every button is clickable on every step', async ({ page }) => {
+      test.setTimeout(240000);
+      await page.goto('/index.html');
+      await page.locator('#side button[data-sample]').click();
+      const look = async where => {
+        expect(await covered(page), where).toEqual([]);
+        expect(await overlaps(page), where).toEqual([]);
+      };
+      const sizes = async where => {
+        for (const size of ['normal', 'bigger', 'hidden']) {
+          await look(`${where}, panel ${size}`);
+          await page.locator('#handle').click();
+        }
+      };
+      await sizes('step 2 suggested');
+      await page.locator('#side button[data-wallsok]').click();
+      for (let n = 1; n < 9; n++) {
+        await page.evaluate(k => go(k), n);
+        await sizes(`step ${n + 1}`);
+      }
+      await page.evaluate(() => go(5));
+      await page.locator('#handle').click();
+      await page.locator('#side button[data-mapped]').click();
+      expect(await page.evaluate(() => D.mapped)).toBe(true);
+    });
+  });
+}

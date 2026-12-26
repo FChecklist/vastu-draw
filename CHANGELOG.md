@@ -9,7 +9,7 @@ Minor: guided phone screen. Change CHG-VDRW-20261226-001. Not deployed. No chang
 - Step 1 has three big options (photo, PDF, image) with new wording, a chosen file is shown with "Use this" and "Choose another", and a wrong or very large (over 40 MB) file is refused in plain words.
 - A photo that looks very dark, blurred or strongly tilted gets "Photo not clear, retake", with "Retake" and "Use it anyway". The check runs on the phone only.
 - "Try with a sample drawing": a made-up practice plan, labelled SAMPLE, with one button back to your own drawing.
-- Confirm buttons sit above the panel, so no field or sentence is covered. The SAMPLE mark goes once walls or a floor are added; leaving the sample names what is removed and keeps typed details.
+- The drawing, the button row and the panel are separate rows: nothing lies over anything, also with the bigger panel. Confirm buttons are first in the panel. The SAMPLE mark goes once walls or a floor are added; leaving the sample names what is removed and keeps typed details.
 - "Start again" (asks first), new colours, drawn icons, system font, larger buttons. The mark in the headers was removed (owner request).
 
 ## Unreleased
