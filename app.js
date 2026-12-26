@@ -375,6 +375,8 @@ const pick=(cls,label,attrs)=>`<button class="${cls}" data-pickfile>${label}</bu
 const choice=(icon,title,hint)=>`${ICON(icon)}<span><b>${title}</b><small>${hint}</small></span>`;
 /* the sample drawing is offered only while there is nothing of the user's own that it could replace */
 const nothingYet=()=>!D.plan.walls.length&&!D.items.length&&!D.floors.length&&!D.photo&&!photos.length;
+/* the sample's own walls are numbered below 200; a wall with a higher number, or another floor, is the user's own work */
+const sampleOnly=()=>!!D.sample&&!D.floors.length&&!D.plan.walls.some(w=>w.id>=200);
 function startPanel(){
  return`<div class="startbox">${pick("bigpick photo",choice("camera","Option 1 - Take a photo of the drawing","Lay the paper flat in good light."),'accept="image/*" capture="environment"')}${pick("bigpick pdf",choice("pdf","Option 2 - Upload a PDF of the drawing","A PDF file saved on this phone."),'accept=".pdf,application/pdf"')}${pick("bigpick image",choice("image","Option 3 - Upload an image of the drawing","A picture already in your gallery."),'accept="image/*"')}
  ${nothingYet()?`<button class="samplepick" data-sample>${choice("sample","Try with a sample drawing","Practice only. It is not your drawing.")}</button>`:""}
@@ -618,7 +620,7 @@ document.addEventListener("click",async e=>{
  else if("download" in d&&!photosTrusted&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
- else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm(D.sample?"Leave the sample and use your own drawing? The sample is removed.":"Start a new drawing? The drawing and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
+ else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}if(!confirm(sampleOnly()?"Leave the sample and use your own drawing? The sample is removed.":"Start a new drawing? The drawing and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
   /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
   const tok=busyOn(); const wasSyncing=!!(typeof Sync!=="undefined"&&Sync.code); /* round 27: Sync.stop() is not undone by a refused save, so the user is told to start it again */
   try{

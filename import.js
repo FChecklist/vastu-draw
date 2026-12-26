@@ -137,6 +137,7 @@
   function faultsOf() {
     if (!S.photo || S.anyway) return [];
     const k = Math.min(1, 1000 / Math.max(S.page.width, S.page.height)), c = canvas(S.page.width * k, S.page.height * k), g = white(c);
+    g.imageSmoothingQuality = "high"; /* thin lines must survive being made smaller */
     g.drawImage(S.page, 0, 0, c.width, c.height);
     return Quality.check(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height).problems;
   }
@@ -147,7 +148,7 @@
       frame(1, `<div class="warn unclear" role="alert"><h3>Photo not clear, retake</h3><ul>${faults.map(p => `<li>${FAULTS[p]}</li>`).join("")}</ul></div>${pickers}`,
         `<button data-r="anyway">Use it anyway</button><button class="primary" data-r="retake">Retake</button>`);
     else
-      frame(1, `<h3>Is this the right drawing?</h3>${note("The writing should be the right way up. If not, press Turn.")}<div class="row"><button data-r="left">⟲ Turn left</button><button data-r="right">Turn right ⟳</button></div>${pickers}`,
+      frame(1, `<h3>Is this the right drawing?</h3>${note("The writing should be the right way up. If not, press Turn left or Turn right.")}<div class="row"><button data-r="left">⟲ Turn left</button><button data-r="right">Turn right ⟳</button></div>${pickers}`,
         `<button data-r="another">Choose another</button><button class="primary" data-r="upright">Use this</button>`);
     show(S.page);
   }

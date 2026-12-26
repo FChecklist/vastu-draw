@@ -27,20 +27,22 @@
     /* a very small picture cannot be judged, so nothing is said about it */
     if (w < 200 || h < 200) return { problems: [], sharp: null, tilt: 0 };
     const g = grey(rgba, w, h), light = percentile(g, 0.9), dark = light < DARK;
-    const ratios = [], angles = new Float64Array(90);
-    let strong = 0;
+    /* first only clear edges are looked at; a drawing in very thin or light lines has few of them, so then fainter ones too */
+    let ratios, angles, strong;
+    const scan = (minSlope, minContrast) => {
+    ratios = []; angles = new Float64Array(90); strong = 0;
     for (let y = 4; y < h - 4; y += 1) {
       for (let x = 4; x < w - 4; x += 1) {
         const i = y * w + x;
         const dx = (g[i - w + 1] + 2 * g[i + 1] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - 1] - g[i + w - 1]) / 8;
         const dy = (g[i + w - 1] + 2 * g[i + w] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - w] - g[i - w + 1]) / 8;
         const m = Math.hypot(dx, dy);
-        if (m < 6) continue;
+        if (m < minSlope) continue;
         /* the lightest and darkest dot close by, along the way the edge runs across */
         const sx = Math.abs(dx) >= Math.abs(dy) ? 1 : 0, step = sx ? 1 : w;
         let lo = 255, hi = 0;
         for (let k = -4; k <= 4; k++) { const v = g[i + k * step]; if (v < lo) lo = v; if (v > hi) hi = v; }
-        if (hi - lo < 35) continue;
+        if (hi - lo < minContrast) continue;
         ratios.push(Math.max(Math.abs(g[i + step] - g[i - step]) / 2) / (hi - lo));
         /* the direction of the edge, folded into a quarter turn: level and upright lines both give 0 */
         const a = ((Math.round(Math.atan2(dy, dx) * 180 / Math.PI) % 90) + 90) % 90;
@@ -48,9 +50,13 @@
         strong += m;
       }
     }
+    };
+    const few = w * h * 0.001;
+    scan(6, 35);
+    if (ratios.length <= few) scan(2, 12);
     ratios.sort((a, b) => a - b);
     /* almost no clear edges at all also means the drawing cannot be made out */
-    const sharp = ratios.length > w * h * 0.001 ? ratios[Math.floor(ratios.length * 0.9)] : 0;
+    const sharp = ratios.length > few ? ratios[Math.floor(ratios.length * 0.9)] : 0;
     const blurry = !dark && sharp < SHARP;
 
     /* tilt: one direction must clearly stand out, so a plan with many slanting walls is not called tilted */

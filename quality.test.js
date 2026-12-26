@@ -30,4 +30,11 @@ test('a slightly turned drawing raises nothing', () => assert.deepEqual(problems
 test('a blurred drawing is called blurry', () => assert.deepEqual(problems({ blur: 5 }), ['blurry']));
 test('a very dark drawing is called dark', () => assert.deepEqual(problems({ level: 0.3 }), ['dark']));
 test('a strongly tilted drawing is called tilted', () => assert.deepEqual(problems({ turn: 25 }), ['tilted']));
+/* thin single-dot lines in black or light grey on white are a clean drawing */
+for (const ink of [0, 119, 170]) test(`a clean thin-line drawing (ink ${ink}) raises nothing`, () => {
+  const rgba = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (const [a, b, c, d] of [[100, 100, 400, 1], [100, 380, 400, 1], [100, 100, 1, 280], [499, 100, 1, 281]])
+    for (let y = b; y < b + d; y++) for (let x = a; x < a + c; x++) rgba.fill(ink, 4 * (y * W + x), 4 * (y * W + x) + 3);
+  assert.deepEqual(Quality.check(rgba, W, H).problems, []);
+});
 test('a picture too small to judge raises nothing', () => assert.deepEqual(Quality.check(new Uint8ClampedArray(4), 1, 1).problems, []));

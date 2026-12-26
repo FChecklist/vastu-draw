@@ -48,9 +48,9 @@ body.phone #tools button{padding:7px 8px}
    the work area, then Back and Next. */
 body.phone header{padding:1px 4px;gap:2px}
 body.phone header b{margin-right:auto;font-size:13px}
-/* on the sample the way back to the user's own drawing takes the place of the name, so the header stays one row */
-body.phone.sample header b{display:none}
-body.phone.sample header #startAgain{margin-right:auto}
+/* when "Start again" (or "Use my drawing") is shown it takes the place of the name, so the header stays one row with any font */
+body.phone.again header b{display:none}
+body.phone.again header #startAgain{margin-right:auto}
 body.phone header a[href="privacy.html"],body.phone header a[href="terms.html"]{margin:0;color:#fff}
 body.phone header #startAgain,body.phone header #aboutBtn,body.phone header #syncButton{margin:0;min-height:44px;min-width:44px;padding:2px 4px;font-size:12px}
 body.phone header #startAgain[hidden]{display:none}
@@ -76,7 +76,7 @@ body.phone #back,body.phone #next,body.phone #zoomers button{display:flex;flex-d
 body.phone #back,body.phone #next{min-width:58px}
 body.phone #zoomers button{min-width:44px}
 body.phone footer small{font-size:10.5px;line-height:1.2}
-body.phone aside{height:14dvh}
+body.phone aside{height:13dvh}
 body.phone #tools{padding:2px 8px}
 body.phone #roomBar{padding:2px 8px}
 body.phone #steps{padding:2px 4px;gap:2px}
@@ -88,7 +88,7 @@ body.phone.full #side{display:block;position:absolute;inset:0;width:auto;height:
 body.phone.full #handle{display:none}
 body.start .startbox{text-align:left}
 /* the step's own "confirm" button stays in sight at the bottom of the panel */
-body.phone #side .row:has(>[data-wallsok],>[data-confirm],>[data-mapped]){position:sticky;bottom:-10px;margin:0;padding:4px 0;background:#fff;z-index:1}
+body.phone #side .row:has(>[data-wallsok],>[data-confirm],>[data-mapped],>[data-report]){position:sticky;bottom:-10px;margin:0;padding:4px 0;background:#fff;z-index:1}
 body.app #toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 /* a phone turned sideways has little height: the step list becomes one sliding row */
 @media(max-height:600px){

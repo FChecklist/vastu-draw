@@ -75,6 +75,34 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 480, height: 900 }
       await expect(page.locator('#reader [data-r="upright"]')).toBeVisible();
     });
 
+    test('every button named in the guidance is fully in sight, and walls you draw are kept by the sample button', async ({ page }) => {
+      await page.goto('/index.html');
+      const named = () => page.evaluate(() => [...(document.querySelector('#hint p').textContent + document.querySelector('#why').textContent).matchAll(/“([^”]+)”/g)]
+        .map(m => m[1]).filter(name => {
+          const el = [...document.querySelectorAll('button,.btn')].find(e => e.textContent.includes(name) && e.checkVisibility());
+          if (!el) return true;
+          const r = el.getBoundingClientRect(), x = r.left + r.width / 2;
+          return !(el.contains(document.elementFromPoint(x, r.top + 4)) && el.contains(document.elementFromPoint(x, r.bottom - 4)));
+        }));
+      const check = async where => expect(await named(), where).toEqual([]);
+      for (const n of [0, 1, 4, 9]) { await page.evaluate(k => go(k), n); await check(`empty, step ${n + 1}`); }
+      await page.evaluate(() => go(0));
+      await page.locator('#side button[data-sample]').click();
+      for (const n of [1, 2]) { await page.evaluate(k => go(k), n); await check(`suggested walls, step ${n + 1}`); }
+      await page.evaluate(() => go(1));
+      await page.locator('#side button[data-wallsok]').click();
+      for (let n = 2; n < 10; n++) { await page.evaluate(k => go(k), n); await check(`step ${n + 1}`); }
+      await expect(page.locator('#startAgain')).toHaveText('Use my drawing');
+      await page.evaluate(() => change(() => addWall({ x: 800, y: 0 }, { x: 800, y: 200 })));
+      await expect(page.locator('#startAgain')).toHaveText('Start again');
+      let asked = '';
+      page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+      const walls = await page.evaluate(() => P().walls.length);
+      await page.locator('#startAgain').click();
+      expect(asked).toContain('will be removed');
+      expect(await page.evaluate(() => P().walls.length)).toBe(walls);
+    });
+
     test('a wrong kind of file is refused in plain words', async ({ page }) => {
       await page.goto('/index.html');
       await page.locator('#side input[data-upload]').nth(2).setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });

@@ -15,9 +15,10 @@
   /* why step n is not finished yet ("" when it is) */
   function blocked(n) {
     if (n === 0) return hasDrawing() ? "" : "Next opens after you add a drawing.";
-    if (D.wallsSuggested) return "Next opens after you press “These walls are right”.";
+    if (D.wallsSuggested) return n === 1 ? "Next opens after you press “These walls are right”." : "Next opens after you confirm the walls in step 2.";
     if (n === 1) return rooms().length ? "" : "Next opens when your walls close a room.";
     if (n === 2) return doors().length ? "" : "Next opens after you add a door.";
+    if ((n === 4 || n === 5) && !rooms().length) return "Next opens when your walls close a room.";
     if (n === 4) return D.confirmed ? "" : "Next opens after you press “Confirm centre”.";
     if (n === 5) return D.mapped ? "" : "Next opens after you press “Confirm North”.";
     return "";
@@ -28,6 +29,7 @@
   function todo() {
     if (editing) return "Drag a wall, door or item to move it. Tap one, then Delete. Tap Edit plan to finish.";
     if (D.wallsSuggested && stepNo > 1) return "Go back to step 2 and confirm your walls first.";
+    if ((stepNo === 4 || stepNo === 5) && !rooms().length) return "Go back to step 2 and close your walls into a room first.";
     switch (stepNo) {
       case 0: return hasDrawing() ? "Your drawing is added. Press Next to check the walls." : "Press one of the big buttons below to add your floor plan.";
       case 1:
@@ -68,10 +70,10 @@
     /* one button, always in the same place: on the sample it leads back to the user's own drawing */
     const again = $("#startAgain");
     again.hidden = nothingYet() && !D.sample;
-    put(again, D.sample ? "Use my drawing" : "Start again");
+    put(again, sampleOnly() ? "Use my drawing" : "Start again");
     /* the report step has a long form and no drawing to touch, so its panel takes the whole middle of the screen */
     document.body.classList.toggle("full", stepNo === 9 && !editing);
-    document.body.classList.toggle("sample", !!D.sample);
+    document.body.classList.toggle("again", !again.hidden);
   }
 
   /* the reason line lives at the bottom edge of the drawing */
