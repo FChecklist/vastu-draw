@@ -1,4 +1,4 @@
-# Vastu Draw — short user guide (version 1.4.0)
+# Vastu Draw — short user guide (version 1.5.0)
 
 Vastu Draw helps you draw a house plan room by room and record what you observe. Your drawings and photos stay on your device. Nothing needs a sign-in. Vastu Draw is made for phones.
 
@@ -32,3 +32,8 @@ Read the [Privacy notice](https://vastu-draw.pages.dev/privacy) and the [Terms o
 ## Questions and problems
 
 Grievance officer: Rajat Agarwal, email raajat.agarwal@gmail.com (as shown in the Privacy notice). If something does not work, note the step number and what you saw.
+
+## Without internet (1.5.0)
+- Open the app once with internet. After that it opens without internet. To keep it handy, use "Add to Home screen" in the browser menu.
+- When "New version - Reload" appears, press Reload when it suits you.
+- The browser can still clear saved work. Keep a downloaded drawing file as your backup.

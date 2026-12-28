@@ -5,6 +5,8 @@ bad = []
 if not re.fullmatch(r"\d+\.\d+\.\d+", v): bad.append("VERSION is not X.Y.Z")
 if json.loads(r("version.json"))["app"] != v: bad.append("version.json differs")
 if f">v{v}<" not in r("index.html"): bad.append("app header differs")
+if f'name="app-version" content="{v}"' not in r("index.html"): bad.append("app-version meta differs")
+if f'const VERSION = "{v}";' not in r("sw.js"): bad.append("sw.js version differs")
 if f"## {v} " not in r("CHANGELOG.md"): bad.append("no notes in CHANGELOG.md")
 # round 29: the privacy and terms pages carry the version and the date of this release (the date from CHANGELOG)
 m = re.search(rf"## {re.escape(v)} - (\d{{4}})-(\d\d)-(\d\d)", r("CHANGELOG.md"))

@@ -86,8 +86,12 @@ function save(){if(readOnly||pendingForeign)return false;
   /* the mark is written BEFORE the drawing (another window's event for the drawing can arrive before a later write is seen), and put back if the drawing write fails, so a failed save leaves no false mark */
   const priorBy=localStorage.getItem(KEY+".by");localStorage.setItem(KEY+".by",NONCE);
   try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){try{if(priorBy===null)localStorage.removeItem(KEY+".by");else localStorage.setItem(KEY+".by",priorBy)}catch{}throw e}
-  knownBy=NONCE;return true}
+  knownBy=NONCE;keepWork();return true}
  catch{toast("This browser could not save. Please download your drawing.");return false}}
+/* VDRW 1.5.0 (CHG-VDRW-20261228-001): once there is real work, ask the browser not to clear it. A request only; asked once per page load. */
+let keepAsked=false;
+function keepWork(){if(keepAsked||!(D.plan.walls.length||D.photo||D.floors.length))return;keepAsked=true;
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch{}}
 const snapshot=()=>JSON.stringify(D);
 /* VDRW 1.1.0 (design 5.4, decision DEC-PORT-021 answer 5): any change to the walls or corners still clears "centre confirmed",
    as before. Only a rename (names changed, walls and corners the same) clears it only when the centre of gravity really moves

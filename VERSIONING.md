@@ -19,7 +19,7 @@
 
 ## Every release
 
-1. Raise the number in VERSION, version.json and the app header.
+1. Raise the number in VERSION, version.json, the app header, the app-version meta in index.html and VERSION in sw.js.
 2. Add notes in CHANGELOG.md.
 3. Run `python check_version.py` (must say OK).
 4. Commit, then tag `vX.Y.Z`.
