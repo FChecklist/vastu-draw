@@ -26,6 +26,10 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - Tests: `node --test astro.test.js` (table, boundaries, 400 seeded angles, north rotation); `e2e/astro-layer.spec.js` at 360 x 740 and 1366 x 768.
 - Parked (owner decision, not built): the 108-nakshatra-pada ring and the 345 to 15 "Cancer at North" convention.
 
+## Without internet and updates (1.5.0)
+- `sw.js` keeps the app files at the first visit; online, the network is always used first. `pwa.js` shows "New version - Reload" and never reloads by itself.
+- For each release set `VERSION` in `sw.js` and the `app-version` meta in `index.html` (checked by `check_version.py`). A new app file goes into `SHELL` in `sw.js` and into `ALLOW_TOP_FILES` in `build_upload.py` (checked by `offline.test.js`).
+
 ## Guided screen (1.4.0)
 - `guide.js` (loaded last): the ten steps listed on one screen, one sentence on what to do now, Next off with a reason until the step is complete, and the made-up sample drawing (`D.sample`).
 - `quality.js`: on-device check of a chosen photo (dark, blurred, strongly tilted). `icons.js`: inline SVG button icons.

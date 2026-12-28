@@ -29,6 +29,7 @@ DENY_GLOBS = ["*.py", "*.test.js", "TEST-REPORT-*.md", "pw.local.config.js"]
 ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "404.html", "app.css", "phone.css", "laptop.css",
                    "about.js", "app.js", "astro.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
                    "ocr.js", "icons.js", "quality.js", "guide.js", "phone.js", "photos.js", "pictures.js", "reader.js", "walls.js", "sync.js", "views.js",
+                   "sw.js", "pwa.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
                    "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]
 # the files allowed INSIDE those two folders, by name; any other file there (a note, a backup, an old model) is refused

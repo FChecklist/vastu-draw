@@ -1,5 +1,14 @@
 # Version notes
 
+## 1.5.0 - 2026-12-28
+
+Minor: works without internet, and saved work is better protected. Change CHG-VDRW-20261228-001. Not deployed. No change to drawing, calculations, reading of walls or text, sync or sign-in.
+
+- After the first visit the app opens without internet. The large reading engines (about 27 MB) are fetched quietly after that first visit, unless the phone is set to save data.
+- The app can be added to the home screen (name and icons).
+- Online, the newest files are always used. When a newer version is ready, "New version - Reload" is shown; the page is never reloaded by itself.
+- After work is first saved, the app asks the browser not to clear it (a request only; the browser may refuse).
+
 ## 1.4.0 - 2026-12-26
 
 Minor: guided phone screen. Change CHG-VDRW-20261226-001. Not deployed. No change to calculations, reading of walls or text, sync or sign-in.

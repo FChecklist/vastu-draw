@@ -6,7 +6,8 @@ module.exports = defineConfig({
   testDir: 'e2e',
   // 1.2.1 (CHG-VDRW-20261223-001, owner rule V1): the app is for phones only and is hidden at 1000 px and more, so a test that sets
   // no size runs at a phone size (390 x 844) instead of the Playwright default 1280 x 720.
-  use: { baseURL: 'http://localhost:8080', viewport: { width: 390, height: 844 } },
+  use: { baseURL: 'http://localhost:8080', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' },
+  // 1.5.0: the offline worker is off for the other tests (they stub requests); e2e/offline.spec.js turns it on for itself.
   // One worker: the tests share one small web server, and one worker is the setting the suite has been run with here and in CI.
   workers: 1,
   // Serve the static app from the repo root for the duration of the test run.
