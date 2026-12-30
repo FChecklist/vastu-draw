@@ -1,15 +1,15 @@
-/* Project VDRW. Version 1.5.0. Change CHG-VDRW-20261228-001. Date 2026-12-28.
+/* Project VDRW. Version 1.5.1. Change CHG-VDRW-20261230-001. Date 2026-12-30.
    Purpose: the app opens without internet after the first visit, and nobody is left on an old version.
    How: while online, pages and app files always come from the network. The copy kept on the phone is used only when the network
    cannot be reached (or a page takes more than 4 seconds). Each version has its own cache; older ones are deleted.
    It never reloads a page: pwa.js shows "New version - Reload" and the user decides. */
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 /* every app file, kept at install (a test checks this list against the upload folder) */
 const SHELL = [
   "index.html", "privacy.html", "terms.html", "sample.html", "app.css", "phone.css",
   "icons.js", "engine.js", "astro.js", "reader.js", "walls.js", "ocr.js", "pictures.js", "quality.js", "floors.js", "photos.js", "compass.js", "merge.js",
   "app.js", "import.js", "views.js", "phone.js", "compare.js", "edit.js", "about.js", "sync.js", "guide.js", "pwa.js",
-  "version.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "vendor/LICENSES.txt"
+  "version.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo-mark.png", "vendor/LICENSES.txt"
 ];
 /* the large reading engines (about 27 MB): fetched quietly after the first visit and kept between versions, because they rarely change */
 const BIG = [
