@@ -1,5 +1,12 @@
 # Version notes
 
+## 1.5.1 - 2026-12-30
+
+Patch: new look at the top left. Change CHG-VDRW-20261230-001. Not deployed. No change to drawing, calculations, reading, sync, sign-in or legal wording (only the version stamp on the privacy and terms pages).
+
+- The top left shows the new step mark, "Vastu Draw" and, on wider screens, "Step by Step. Do Your Own Astro Vastu."
+- The browser tab and app icons show the red steps.
+
 ## 1.5.0 - 2026-12-28
 
 Minor: works without internet, and saved work is better protected. Change CHG-VDRW-20261228-001. Not deployed. No change to drawing, calculations, reading of walls or text, sync or sign-in.
