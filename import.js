@@ -407,6 +407,8 @@
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
     if (floorName) data.info.floor = floorName; /* set on the copy, which only becomes the open drawing if loadDrawing accepts it */
     if (data.plan.walls.length) data.wallsSuggested = true; /* shown dashed until the user confirms them */
+    /* a picture or PDF is traced step by step (flow.js). A CAD (DXF) file has exact walls, so those are kept as before. */
+    if (!S.dxfPerFt && typeof Flow !== "undefined") Flow.start(data);
     close();
     loadDrawing(data);
   }

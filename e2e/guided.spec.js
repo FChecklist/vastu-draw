@@ -21,7 +21,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 480, height: 900 }
     test('step 1: wording, three options and the sample are on screen; Next says why it is off', async ({ page }) => {
       await page.goto('/index.html');
       await expect(page.locator('#hint h1')).toHaveText('Step 1: Upload the drawing');
-      await expect(page.locator('#hint')).toContainText('What to do now:');
+      await expect(page.locator('#hint')).toContainText('Do now:');
+      await expect(page.locator('#hint p.no')).toContainText("Don't do:");
       const big = page.locator('#side button.bigpick');
       await expect(big.locator('b')).toHaveText(['Option 1 - Take a photo of the drawing', 'Option 2 - Upload a PDF of the drawing', 'Option 3 - Upload an image of the drawing']);
       for (const b of [...await big.all(), page.locator('#side button[data-sample]')]) {

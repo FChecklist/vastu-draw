@@ -30,6 +30,10 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - `sw.js` keeps the app files at the first visit; online, the network is always used first. `pwa.js` shows "New version - Reload" and never reloads by itself.
 - For each release set `VERSION` in `sw.js` and the `app-version` meta in `index.html` (checked by `check_version.py`). A new app file goes into `SHELL` in `sw.js` and into `ALLOW_TOP_FILES` in `build_upload.py` (checked by `offline.test.js`).
 
+## Tracing a floor step by step (CHG-VDRW-20261231-002)
+- `flow.js`: corners, outer wall, open areas, stairs, lift, rooms. It runs on the drawing screen while the floor has `D.flow` (saved per floor) not equal to "done". It only adds walls, names, doors and windows, so calculations are the same; a shape that would change the outer wall's area is refused. A gate is `type:"window", gate:true`.
+- Browser tests: `e2e/flow.spec.js` (also saves phone pictures in `screenshots/`).
+
 ## Guided screen (1.4.0)
 - `guide.js` (loaded last): the ten steps listed on one screen, one sentence on what to do now, Next off with a reason until the step is complete, and the made-up sample drawing (`D.sample`).
 - `quality.js`: on-device check of a chosen photo (dark, blurred, strongly tilted). `icons.js`: inline SVG button icons.

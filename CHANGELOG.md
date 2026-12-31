@@ -36,6 +36,8 @@ Minor: guided phone screen. Change CHG-VDRW-20261226-001. Not deployed. No chang
 
 ## Unreleased
 
+- Tracing one floor step by step (change CHG-VDRW-20261231-002, approved by the owner on 31 Dec 2026). No version number yet. Step 1 asks which floor. After a picture or PDF, or "Draw it myself": mark the corners of the outer wall, trace that wall with a finger (doors, windows, gates; main door; a tick to confirm), open areas without a ceiling, stairs, lift, then rooms one at a time; then the items, centre, North and results steps as before. Every step shows a "Do now" and a "Don't do" line. "Park" is saved as "Open area" (not counted in the centre, as before). A gate is a window marked as a gate, so it is not an entrance. No calculation rule changed. CAD (DXF) files and older drawings open as before.
+
 - Reference data only: muhurta classes of the 27 nakshatras in `docs/muhurta-nakshatra-classes.json`, rewritten from a post by @astrobrajesh (link in the file; unverified), with `muhurta.test.js`. The app does not read or show it; nothing that ships changed, so no version number change. Change CHG-VDRW-20261226-MUH.
 
 - Tests only: `sync.test.js` checks that a mistyped sync code leaves photos alone and that only encrypted bytes are prepared for the relay (CL-VDRW-044, CL-VDRW-051). No app change.
