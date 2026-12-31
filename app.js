@@ -350,6 +350,7 @@ function chartSvg(r,c,sk=skip){
 function zoneTable(z,pf){const names=l=>E.DIRS.filter((_,i)=>z.level[i]===l).join(", ")||"none",off=v=>{const d=((v-z.avg)/z.total*100).toFixed(1);return(+d>0?"+":"")+(+d===0?"0.0":d)};
  return`<p>Average of a zone: <b>${sqft(z.avg,pf)} sq ft (${z.pc(z.avg)})</b><br>Largest: <b>${E.DIRS[z.a.indexOf(z.max)]} ${z.pc(z.max)}</b> · Smallest: <b>${E.DIRS[z.a.indexOf(z.min)]} ${z.pc(z.min)}</b></p><p><b style="color:${LEVEL.higher}">Higher:</b> ${names("higher")}<br><b style="color:${LEVEL.balanced}">Balanced:</b> ${names("balanced")}<br><b style="color:${LEVEL.lower}">Lower:</b> ${names("lower")}</p><table><tr><th>Zone</th><th>Sq ft</th><th>Share</th><th>+/- avg</th><th>Level</th></tr>${z.a.map((v,n)=>`<tr><td>${E.DIRS[n]}</td><td>${sqft(v,pf)}</td><td>${z.pc(v)}</td><td>${off(v)}</td><td style="color:${LEVEL[z.level[n]]}">${z.level[n]}</td></tr>`).join("")}</table><p>Upper line ${z.pc(z.upper)}, lower line ${z.pc(z.lower)}. Higher is above the upper line, lower is below the lower line.</p>`}
 function draw(){
+ if(typeof dropStaleNorth==="function")dropStaleNorth();
  if(!svg.clientWidth)return;
  const r=rooms(),c=centre(r),k=1/scale(),h=view.w*svg.clientHeight/svg.clientWidth;
  let box=`${view.x} ${view.y} ${view.w} ${h}`,body="",par="xMinYMin meet";
@@ -588,7 +589,7 @@ function fit(){
  if(!xs.length){view={x:-40,y:-40,w:Math.max(500,svg.clientWidth)};return draw()}
  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),asp=svg.clientWidth/svg.clientHeight,w=Math.max(b-a,(d-c)*asp,100)*1.2;view={x:(a+b)/2-w/2,y:(c+d)/2-w/asp/2,w};draw()}
 /* the tool bar can change the board's height, so draw first and then fit */
-function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;if(stepNo===1&&D.wallsSuggested)tool="move";draw();fit()}
+function go(n){document.activeElement?.blur();editing=false;etool="move";stepNo=Math.max(0,Math.min(9,n));tool=stepNo===2?"name":"wall";start=hover=ask=sel=placing=null;if(stepNo===1&&D.wallsSuggested)tool="move";if(stepNo===5&&typeof applyCompass==="function")applyCompass();draw();fit()}
 const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}transactNow("This change",()=>{D.mapped=false;D.north=Math.round(((+v%360)+360)%360*10)/10%360});document.querySelectorAll("[data-north]").forEach(x=>{if(x!==document.activeElement)x.value=D.north});draw()};
 
 document.addEventListener("click",async e=>{
@@ -621,7 +622,7 @@ document.addEventListener("click",async e=>{
  else if("wallsok" in d)change(()=>{delete D.wallsSuggested});
  else if("autocentre" in d)change(()=>{delete D.centreAt;D.confirmed=false});
  else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(change(()=>D.confirmed=!D.confirmed))centreNotice=false;}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good (round 29: only when the change was saved) */
- else if("mapped" in d){if(!northGap())change(()=>D.mapped=!D.mapped)}
+ else if("mapped" in d){if(!D.mapped)applyCompass();if(!northGap())change(()=>{D.mapped=!D.mapped;D.northFloor=D.fid})}
  else if("manual" in d)go(1);/* VDRW 1.3.0: client details are asked at the Report step */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}

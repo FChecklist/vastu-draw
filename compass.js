@@ -29,7 +29,7 @@ function compassResult() {
   return `${wrong ? "<p>⛔ A reading must be from 0 to 360. Wrong ones are not counted.</p>" : ""}<p>Average A (facing in): <b>${deg(c.a)}</b><br>Average B (facing out): <b>${deg(c.b)}</b></p>
     ${c.facing === null ? "<p>Enter readings on both sides.</p>" : `<p>Into the house is <b>${deg(c.facing)} (${E.zone(c.facing)})</b></p><p>${check}</p>`}
     ${c.spread > 5 ? "<p>⚠ The 3 readings on one side differ by more than 5°.</p>" : ""}
-    ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;
+    ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null && D.northFrom === "compass" ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;
 }
 function compassPanel() {
   return `<div class="compass">${SIDES.map(([side, key, letter, title]) => `<h4>${letter}. ${title}</h4><div class="two">${[0, 1, 2].map(n =>
@@ -62,7 +62,7 @@ function showCompass() {
 function takeReading(which, value) {
   const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
   list[+which.slice(-1)] = value; /* round 27: one transactNow: a reading that cannot be saved is not kept */
-  transactNow("This reading", () => { D.info[key] = list; if (D.northFrom === "compass" && compassState().top === null) D.mapped = false; /* readings rubbed out: the compass no longer says where North is */ }); showCompass();
+  transactNow("This reading", () => { D.info[key] = list; if (D.northFrom === "compass" && compassState().facing === null) D.mapped = false; /* readings rubbed out: the compass no longer says where North is */ }); showCompass();
 }
 /* when a field is left: turn the drawing to match */
 function useCompass() {
@@ -70,6 +70,18 @@ function useCompass() {
   if (D.northFrom !== "compass" && !(D.mapped && !D.northFrom)) return;
   const c = compassState();
   if (c.top !== null && Math.abs(c.top - D.north) > .05) setNorth(c.top);
+}
+/* VD-01: the readings may have been typed before the main door was marked, so they are applied again when step 6 opens and on "Confirm North" */
+function applyCompass() {
+  if (D.northFrom !== "compass" || readOnly || photoBusy) return;
+  if (!D.mapped || D.northFloor === D.fid) useCompass();
+}
+/* VD-01: a North confirmed from the compass is no longer confirmed once the main door it was worked out from has moved or gone.
+   Only on the floor where it was confirmed: other floors have their own doors. */
+function dropStaleNorth() {
+  if (!D.mapped || D.northFrom !== "compass" || D.northFloor !== D.fid) return;
+  const top = compassState().top;
+  if (top === null || Math.abs((top - D.north + 540) % 360 - 180) > .1) D.mapped = false;
 }
 function compassText() {
   const c = compassState(), list = k => esc((D.info[k] || []).filter(v => v !== "").join(", ")) || "not recorded";
