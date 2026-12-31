@@ -21,7 +21,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 480, height: 900 }
     test('step 1: wording, three options and the sample are on screen; Next says why it is off', async ({ page }) => {
       await page.goto('/index.html');
       await expect(page.locator('#hint h1')).toHaveText('Step 1: Upload the drawing');
-      await expect(page.locator('#hint')).toContainText('What to do now:');
+      await expect(page.locator('#hint')).toContainText('Do now:');
+      await expect(page.locator('#hint p.no')).toContainText("Don't do:");
       const big = page.locator('#side button.bigpick');
       await expect(big.locator('b')).toHaveText(['Option 1 - Take a photo of the drawing', 'Option 2 - Upload a PDF of the drawing', 'Option 3 - Upload an image of the drawing']);
       for (const b of [...await big.all(), page.locator('#side button[data-sample]')]) {
@@ -127,8 +128,10 @@ test.describe('nothing is covered at 360 x 740', () => {
 
   test('step 2: the explanation and the confirm button are both in sight', async ({ page }) => {
     await sample(page);
-    expect(await clear(page.locator('#side button[data-wallsok]'))).toBe(true);
-    expect(await clear(page.locator('#side p.warn'))).toBe(true);
+    /* asked again until true: the panel is rebuilt by the redraw that follows loading the sample, and a check that caught the
+       old button (no longer on the page) failed once in CI. A covered button stays false and still fails. */
+    await expect.poll(() => clear(page.locator('#side button[data-wallsok]'))).toBe(true);
+    await expect.poll(() => clear(page.locator('#side p.warn'))).toBe(true);
   });
 
   test('steps 5 and 6: every box can be filled in, and the confirm button stays in sight', async ({ page }) => {

@@ -9,8 +9,11 @@ function doorInward() {
   if (!door) return { why: "Mark the main door in step 3." };
   const w = P().walls.find(x => x.id === door.wall), a = E.node(P(), w.a), b = E.node(P(), w.b), q = E.openingPoint(P(), door);
   const L = E.dist(a, b) || 1, n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, r = rooms();
-  const inHouse = s => r.some(f => E.inside({ x: q.x + n.x * s * 4, y: q.y + n.y * s * 4 }, f.pts));
-  const one = inHouse(1), other = inHouse(-1);
+  const inHouse = (s, counts) => r.some(f => counts(f) && E.inside({ x: q.x + n.x * s * 4, y: q.y + n.y * s * 4 }, f.pts));
+  let one = inHouse(1, () => true), other = inHouse(-1, () => true);
+  /* VDRW CHG-VDRW-20261231-002: a space left out of the count (a verandah, a garden) is outside, not house. Looked at only
+     when both sides are closed spaces, so a door that was accepted before gives the same answer as before. */
+  if (one && other) { one = inHouse(1, f => !skip(f)); other = inHouse(-1, f => !skip(f)); }
   if (one === other) return { why: "The main door is not on an outside wall. Mark the outside door as main (step 3)." };
   const s = one ? 1 : -1;
   return { angle: (Math.atan2(n.x * s, -n.y * s) * 180 / Math.PI + 360) % 360, door: label(door) };

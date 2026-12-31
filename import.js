@@ -66,7 +66,8 @@
       startClock();
       now("Opening your file…", 20);
       await pause();
-      if (name.endsWith(".dxf")) return loadDxf(await file.text());
+      S.isDxf = name.endsWith(".dxf");
+      if (S.isDxf) return loadDxf(await file.text());
       if (name.endsWith(".pdf") || file.type === "application/pdf") return await loadPdf(file);
       const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
       const k = Math.min(1, MAX / Math.max(img.width, img.height)), c = canvas(img.width * k, img.height * k);
@@ -407,6 +408,8 @@
     if (S.useWalls) for (const w of S.walls) if (w.on) Engine.addWall(data.plan, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, perFt * 0.7);
     if (floorName) data.info.floor = floorName; /* set on the copy, which only becomes the open drawing if loadDrawing accepts it */
     if (data.plan.walls.length) data.wallsSuggested = true; /* shown dashed until the user confirms them */
+    /* a picture or PDF is traced step by step (flow.js). A CAD (DXF) file has exact walls, so those are kept as before. */
+    if (!S.isDxf && typeof Flow !== "undefined") Flow.start(data);
     close();
     loadDrawing(data);
   }

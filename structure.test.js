@@ -51,6 +51,9 @@ const ALLOWED_LINES = [
   { re: /try\{const s=localStorage\.getItem\(KEY\)/, why: 'start-up (app.js): reads the saved copy and sets the first drawing before any change can happen' },
   { re: /if\(x&&x\.v===2&&!why\)\{D=next;bootRaw=s\}/, why: 'start-up (app.js): the saved drawing that passed the check becomes the first drawing' },
   { re: /else\{damagedBlob=s;pristineText=JSON\.stringify\(D\);/, why: 'start-up (app.js): a damaged saved drawing is kept as it is and a new one is shown' },
+  { re: /D\.flow\.cov = sides\(\)/, why: 'flow.js: the live preview of a finger tracing the outer wall; the release commits it, or puts it back if refused' },
+  { re: /\[D\.plan, D\.openings, D\.flow\] = JSON\.parse\(kept\); refused = true|D\.flow\.shapes = D\.flow\.shapes\.filter\(|D\.flow\.shapes \|\|= \[\];|D\.flow\.rooms = \(D\.flow\.rooms \|\| 0\) \+ 1;|D\.flow\.walls = drawn\(\);/, why: 'flow.js addSpace: all inside its one change() call, which starts more than six lines above' },
+  { re: /D\.flow\.at = "done"; forget\(\);/, why: 'flow.js wallsChanged: called only from planChanged inside commit, before it saves' },
   { re: /if\(bad\)\{damagedBlob=bootRaw;D=fresh\(\);/, why: 'start-up (app.js): a saved drawing that cannot be shown is kept and a new one is shown' },
 ];
 const BLOCK_START = /(?<![\w.$])(transact|transactNow|change|commit)\(/;

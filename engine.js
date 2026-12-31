@@ -179,6 +179,26 @@
     p.names.push({ x: q.x, y: q.y, name });
   }
 
+  /* VDRW CHG-VDRW-20261231-002: a point that is in this closed space and in no space drawn inside it, so that a name put
+     there names this space and no other. The centre when it will do, else the middle of the widest stretch of it. Used for
+     naming and for where a name is written; it takes no part in any calculation. */
+  function pointIn(f, faces) {
+    const rings = [f, ...faces.filter(g => g.within === f)].map(g => g.pts);
+    const sides = rings.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]]));
+    const c = f.centre;
+    if (inside(c, f.pts) && !rings.slice(1).some(r => inside(c, r)) && sides.every(([a, b]) => dist(c, onSegment(c, a, b)) > 1)) return c;
+    const ys = [...new Set(rings.flat().map(q => q.y))].sort((a, b) => a - b);
+    let best = null;
+    for (let i = 1; i < ys.length; i++) {
+      const y = (ys[i - 1] + ys[i]) / 2, xs = sides.filter(([a, b]) => (a.y > y) !== (b.y > y)).map(([a, b]) => a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)).sort((a, b) => a - b);
+      for (let j = 1; j < xs.length; j += 2) {
+        const size = Math.min(xs[j] - xs[j - 1], ys[i] - ys[i - 1]);
+        if (!best || size > best.size) best = { size, x: (xs[j - 1] + xs[j]) / 2, y };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : c;
+  }
+
   /* ---- doors and windows live on a wall at position t ---- */
   function openingPoint(p, o) {
     const w = p.walls.find(x => x.id === o.wall); if (!w) return null;
@@ -266,6 +286,6 @@
     if (!a || !b) return !!a !== !!b;
     return dist(a, b) > tol;
   }
-  const api = { meanAngle, compass, openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, cross, moveWall, slideOpening, centreMoved, rooms, gravity, setName, inside };
+  const api = { meanAngle, compass, openingPoint, nearestWall, keepOpenings, DIRS, bearing, zone, gate, shares, empty, node, dist, onSegment, snap, straighten, addWall, deleteWall, moveNode, mergeNode, cross, moveWall, slideOpening, centreMoved, rooms, gravity, setName, inside, pointIn };
   if (typeof module !== 'undefined') module.exports = api; else g.Engine = api;
 })(this);

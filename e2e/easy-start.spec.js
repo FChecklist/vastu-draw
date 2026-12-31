@@ -49,6 +49,10 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   await page.locator('#reader [data-r="finish"]').tap();
   await page.locator('#reader [data-r="apply"]').tap();
 
+  /* a picture is now traced step by step (e2e/flow.spec.js); the walls found by the software can still be used */
+  await expect(page.locator('#hint h1')).toHaveText('Step 2: Mark the corners of the outer wall');
+  await page.locator('#side button[data-flow="leave"]').tap();
+
   await expect(page.locator('#side')).toContainText('suggestions');
   expect(await page.locator('#board line[data-suggested]').count()).toBeGreaterThanOrEqual(4);
   expect(await page.evaluate(() => rooms().length), 'no room from walls that are only suggestions').toBe(0);

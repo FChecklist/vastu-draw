@@ -17,7 +17,7 @@ function roomPlaces(f, r) {
   const list = walls.map(w => ({ key: "w" + w.id + sideOf(w, q), name: wallNo(w.id) + " wall" }));
   for (const type of ["door", "window"]) for (const o of D.openings) {
     const w = o.type === type && walls.find(w => w.id === o.wall);
-    if (w) list.push({ key: "o" + o.id + sideOf(w, q), name: label(o) + (type === "door" ? " door" : " window") });
+    if (w) list.push({ key: "o" + o.id + sideOf(w, q), name: label(o) + (type === "door" ? " door" : o.gate ? " gate" : " window") });
   }
   for (const it of D.items) if (roomAt(it, r) === f) list.push({ key: "i" + it.id, name: `O${it.no} ${it.name}` });
   return list;

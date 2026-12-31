@@ -6,6 +6,11 @@
   "use strict";
   const NAMES = ["Upload the drawing", "Confirm the walls", "Rooms and doors", "Place items", "Confirm the centre",
     "Set North", "Check entrances", "Area chart", "Add photos", "Get the report"];
+  /* CHG-VDRW-20261231-002: one "Don't do" line for each of the ten steps, under its "Do now" line */
+  const DONT = ["don't mix two floors.", "don't draw two rooms as one.", "don't draw two rooms as one.", "nothing here is required.", "don't move the dot unless it is wrong.",
+    "don't guess.", "don't miss the main door.", "don't read it before North is confirmed.", "photos are optional.", "don't skip your notes if you have any."];
+  const sampleTag = () => D.sample ? ' <span class="sampletag">SAMPLE, not yours</span>' : "";
+  const lines = (title, now, dont) => `<h1>${title}${sampleTag()}</h1><p class="do"><b>Do now:</b> ${esc(now)}</p><p class="no"><b>Don't do:</b> ${esc(dont)}</p>`;
   /* steps that must be finished by an action of the user; the others can be passed */
   const MUST = [0, 1, 2, 4, 5];
   let reached = 0;
@@ -17,7 +22,8 @@
     if (n === 0) return hasDrawing() ? "" : "Next opens after you add a drawing.";
     if (D.wallsSuggested) return n === 1 ? "Next opens after you press “These walls are right”." : "Next opens after you confirm the walls in step 2.";
     if (n === 1) return rooms().length ? "" : "Next opens when your walls close a room.";
-    if (n === 2) return doors().length ? "" : "Next opens after you add a door.";
+    /* a traced upper floor or basement may have no door at all */
+    if (n === 2) return doors().length || D.flow && D.info.floor !== "Ground" ? "" : "Next opens after you add a door.";
     if ((n === 4 || n === 5) && !rooms().length) return "Next opens when your walls close a room.";
     if (n === 4) return D.confirmed ? "" : "Next opens after you press “Confirm centre”.";
     if (n === 5) return D.mapped ? "" : "Next opens after you press “Confirm North”.";
@@ -31,7 +37,7 @@
     if (D.wallsSuggested && stepNo > 1) return "Go back to step 2 and confirm your walls.";
     if ((stepNo === 4 || stepNo === 5) && !rooms().length) return "First close your walls into a room in step 2.";
     switch (stepNo) {
-      case 0: return hasDrawing() ? "Your drawing is added. Press Next." : "Press a big button below to add your plan.";
+      case 0: return hasDrawing() ? "Your drawing is added. Press Next." : "Pick one floor, then add its plan.";
       case 1:
         if (D.wallsSuggested) return "Fix wrong walls, then press “These walls are right”.";
         if (rooms().length) return "Your walls are ready. Press Next.";
@@ -60,12 +66,15 @@
     put($("#steps"), NAMES.map((name, i) => {
       done = done && !blocked(i);
       const tick = done && i !== stepNo && (MUST.includes(i) || i < reached), locked = i > Math.max(stop, stepNo);
-      return `<button data-go="${i}" class="${i === stepNo ? "sel" : tick ? "done" : locked ? "locked" : ""}"${i === stepNo ? ' aria-current="step"' : ""} aria-label="Step ${i + 1} - ${name}${tick ? ", done" : ""}"><i>${tick ? ICON("tick") : i + 1}</i>${STEPS[i]}</button>`;
+      return `<button data-go="${i}" class="${i === stepNo ? "sel" : tick ? "done" : locked ? "locked" : ""}"${i === stepNo ? ' aria-current="step"' : ""} aria-label="Step ${stepNum(i)} - ${name}${tick ? ", done" : ""}"><i>${tick ? ICON("tick") : stepNum(i)}</i>${STEPS[i]}</button>`;
     }).join(""));
-    put($("#hint"), `<h1>Step ${stepNo + 1}: ${NAMES[stepNo]}${D.sample ? ' <span class="sampletag">SAMPLE, not yours</span>' : ""}</h1><p><b>What to do now:</b> ${esc(todo())}</p>`);
-    const reason = stepNo < 9 && !editing ? blocked(stepNo) : "";
+    const flow = typeof Flow !== "undefined" && Flow.on(), h = flow && Flow.hint();
+    document.body.classList.toggle("flow", flow);
+    put($("#hint"), flow ? lines(h.title, h.do, h.no) : lines(`Step ${stepNum(stepNo)}: ${NAMES[stepNo]}`, todo(), DONT[stepNo]));
+    const reason = flow ? Flow.reason() : stepNo < 9 && !editing ? blocked(stepNo) : "";
     put($("#why"), reason ? `<span>${esc(reason)}</span>` : "");
     $("#next").disabled = stepNo === 9 || !!reason;
+    if (flow) $("#undo").disabled = !Flow.canUndo();
     /* one button, always in the same place: on the sample it leads back to the user's own drawing */
     const again = $("#startAgain");
     again.hidden = nothingYet() && !D.sample;
@@ -78,7 +87,7 @@
     if (lean && tools.parentElement !== $("main")) $("main").insertBefore(tools, $("#why"));
     else if (!lean && tools.parentElement === $("main")) $("#hint").after(tools);
     /* 3: on the Walls and Rooms steps every tool is on the screen, none slid off the side */
-    document.body.classList.toggle("fit", (stepNo === 1 || stepNo === 2) && !editing);
+    document.body.classList.toggle("fit", (stepNo === 1 || stepNo === 2) && !editing && !flow);
     document.body.classList.toggle("again", !again.hidden);
   }
 
@@ -98,7 +107,7 @@
     const n = +b.dataset.go, stop = firstUnfinished();
     if (n <= Math.max(stop, stepNo)) return;
     e.stopPropagation();
-    toast(`First finish step ${stop + 1}: ${NAMES[stop]}.`);
+    toast(`First finish step ${stepNum(stop)}: ${NAMES[stop]}.`);
   });
 
   /* ---- the practice drawing: a simple made-up house, 30 ft by 24 ft ---- */

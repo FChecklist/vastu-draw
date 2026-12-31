@@ -26,7 +26,7 @@ function switchStage(name) {
     past = []; future = []; sel = placing = null; unlocked = false;
   });
   draw();
-  if (saved && fresh_) toast(`${stageName(name)} starts as a copy. Move objects (step 4) and change colours (step 9).`);
+  if (saved && fresh_) toast(`${stageName(name)} starts as a copy. Move objects (step ${stepNum(3)}) and change colours (step ${stepNum(8)}).`);
 }
 /* run something as if another stage were open */
 function withStage(name, work) {

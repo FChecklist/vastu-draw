@@ -3,7 +3,7 @@
    Project VDRW. Version 1.2.0. Change CHG-VDRW-20261217-001, 17 Dec 2026: the Astro caption in a per-floor report page only. */
 const LEVELS = ["Basement", "Ground", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 /* what belongs to one floor; the open floor lives in D itself, the others in D.floors */
-const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other", "centreAt", "wallsSuggested"];
+const FLOORKEYS = ["fid", "plan", "openings", "items", "nextNo", "perFt", "measured", "photo", "guides", "printed", "leaveOut", "confirmed", "anchor", "picks", "marks", "stage", "other", "centreAt", "wallsSuggested", "flow"];
 /* numbers must be numbers, and no text may start a tag */
 const NUMBERS = new Set(["id", "no", "x", "y", "l", "w", "h", "rot", "t", "width", "height", "north", "perFt", "next", "wall", "a", "b", "d", "o", "face", "anchor"]);
 function safe(v, key) {
@@ -39,13 +39,13 @@ function switchFloor(fid) {
   });
   go(stepNo);
 }
-function addFloor(copy) {
+function addFloor(copy, wanted) {
   if (readOnly) return toast(RO_MSG);
   if (photoBusy) return toast("One moment: the photos are being changed.");
   if (dragging()) return toast("Finish the move you are making first.");
   const used = new Set(allFloors().map(f => f.floor));
   const top = Math.max(...allFloors().map(level));
-  const name = LEVELS.find((n, i) => i > top && !used.has(n)) || LEVELS.find(n => !used.has(n));
+  const name = (!used.has(wanted) && wanted) || LEVELS.find((n, i) => i > top && !used.has(n)) || LEVELS.find(n => !used.has(n));
   if (!name) return toast("All floor names are used");
   const from = copy ? JSON.parse(JSON.stringify(floorData())) : fresh();
   const next = { ...Object.fromEntries(FLOORKEYS.map(k => [k, from[k]])), fid: "f" + Date.now().toString(36), floor: name, confirmed: false };
@@ -56,7 +56,7 @@ function addFloor(copy) {
     openFloor(next);
     past = []; future = [];
   })) return;
-  go(copy ? stepNo : 1);
+  go(copy ? stepNo : wanted ? 0 : 1);
   toast(copy ? `${name} floor added as a copy` : `${name} floor added. Upload its plan or draw it.`);
 }
 async function removeFloor() {
@@ -146,7 +146,7 @@ function buildingView() {
   const problems = [];
   for (const f of floors) {
     if (!onFloor(f, () => rooms().length)) problems.push(f.wallsSuggested ? `${f.floor} floor: confirm its walls (step 2)` : `${f.floor} floor: close its outer walls (step 2)`);
-    else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step 5)`);
+    else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step ${stepNum(4)})`);
   }
   const view = { mode: "building", title: "Whole building (" + floors.map(f => f.floor).join(", ") + ")", faces: [], sk: f => f.out, c: null, pts: [], pf: base.perFt,
     ready: false, why: problems.join(". "), doors: [], items: [], layer: () => "" };
@@ -198,7 +198,7 @@ function scopeBar(v) {
 function reportPage(v, heading) {
   if (!v.c) return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.why || "Not closed yet.")}</p>`;
   const chakra = chakraSvg(v, 800, false), chart = chartSvg(v.faces, v.c, v.sk), area = Math.round(v.c.area / v.pf / v.pf);
-  if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step 5, on every floor used) and North (step 6) confirmed.</p>`;
+  if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step ${stepNum(4)}, on every floor used) and North (step ${stepNum(5)}) confirmed.</p>`;
   return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}
     <h4>Doors</h4>${doorTable(v)}<h4>Items</h4>${itemTable(v)}<h4>Area by direction</h4><svg viewBox="0 0 750 360">${chart.body}</svg>${zoneTable(chart, v.pf)}`;
 }
