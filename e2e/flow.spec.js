@@ -36,8 +36,9 @@ const bothLines = async page => {
   await expect(page.locator('#hint p.no')).toContainText("Don't do:");
   expect(await small(page), 'controls under 44 px').toEqual([]);
 };
-const startByHand = async page => {
-  await page.goto('/index.html');
+/* the page is opened once per test: a second visit to the page could read its own last save as another window's */
+const startByHand = async (page, opened) => {
+  if (!opened) await page.goto('/index.html');
   await page.locator('#side button[data-manual]').tap();
   await expect(title(page)).toHaveText('Step 2: Mark the corners of the outer wall');
   await look(page);
@@ -68,7 +69,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await expect(page.locator('#side input[data-floorpick="Ground"]')).toBeChecked();
       await shot(page, '01-floor');
 
-      await startByHand(page);
+      await startByHand(page, true);
       await bothLines(page);
       await expect(page.locator('#hint p.no')).toContainText('no verandah, balcony, field or any open area without a ceiling');
       await expect(page.locator('#next')).toBeDisabled();
