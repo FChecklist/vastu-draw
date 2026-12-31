@@ -114,6 +114,7 @@ function planChanged(old){
  const was=!!old.confirmed,geometry=shape(old.plan)!==shape(D.plan);
  let a=null,b=null,moved=true;
  if(was||!geometry){a=old.centreAt||E.gravity(E.rooms(old.plan),f=>!!(old.leaveOut||{})[f.name]);b=D.centreAt||E.gravity(E.rooms(P()),f=>!!D.leaveOut[f.name]);moved=geometry||E.centreMoved(a,b,D.perFt*.05)}
+ if(geometry&&typeof Flow!=="undefined")Flow.wallsChanged();/* VDRW CHG-VDRW-20261231-002: walls changed outside the step by step tracing end it */
  /* a centre placed by hand stays where it was put; with no walls left there is nothing for it to belong to */
  if(!P().walls.length){delete D.centreAt;delete D.wallsSuggested}
  if(moved){D.confirmed=false;if(was&&E.centreMoved(a,b,D.perFt*.05))centreNotice={plan:JSON.stringify(D.plan),d:a&&b?E.dist(a,b):null}}}/* the note only when the centre really moved */
@@ -684,7 +685,7 @@ const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 /* where the step by step tracing of a floor stands (see flow.js). A record that cannot be used is dropped; the drawing itself is kept. */
 const pointsOk=l=>Array.isArray(l)&&l.every(p=>p&&isNum(p.x)&&isNum(p.y));
-const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.names==null||pointsOk(f.names)&&f.names.every(n=>typeof n.name==="string"))&&(f.outer==null||pointsOk(f.outer))&&(f.shapes==null||Array.isArray(f.shapes)&&f.shapes.every(s=>plainObj(s)&&typeof s.label==="string"&&typeof s.roofed==="boolean"&&pointsOk(s.pts)))
+const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.names==null||pointsOk(f.names)&&f.names.every(n=>typeof n.name==="string"))&&(f.outer==null||pointsOk(f.outer))&&(f.shapes==null||Array.isArray(f.shapes)&&f.shapes.every(s=>plainObj(s)&&typeof s.label==="string"&&typeof s.roofed==="boolean"&&pointsOk(s.pts)))&&(f.walls==null||typeof f.walls==="string")
  &&(f.at==="done"||(f.at==="corners"?!!f.corners:!!f.outer&&f.outer.length>2))&&(f.cov==null||Array.isArray(f.cov)&&f.cov.every(v=>typeof v==="string"));
 /* why a drawing cannot be used, in plain words ("" when it can) */
 function drawingProblem(d,pics,noRender){

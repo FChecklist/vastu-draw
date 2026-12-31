@@ -44,6 +44,15 @@ const Flow = (() => {
   /* ---- starting and moving between the stages ---- */
   const start = d => { d.flow = { at: "corners", corners: [] }; };
   const forget = () => { pending = null; name = ""; tapped = []; };
+  /* the walls as these screens last left them. The traced outer wall and shapes describe those walls and no others, so
+     when the walls are changed anywhere else (Edit plan, the step 2 tools) the step by step tracing of the floor ends. The
+     drawing and its names stay as they are. Called after every change of walls, before it is saved, so Undo brings it back. */
+  const drawn = () => JSON.stringify([D.plan.nodes, D.plan.walls]);
+  function wallsChanged() {
+    if (!D.flow || D.flow.at === "done" || !D.flow.walls || D.flow.walls === drawn()) return;
+    D.flow.at = "done"; forget();
+    toast("The walls were changed, so tracing this floor step by step has ended. Name rooms in step 3.");
+  }
   function setStage(stage) {
     if (!change(() => { D.flow.at = stage; })) return false;
     forget(); tool = "wall"; side = 0; draw(); enter();
@@ -226,6 +235,7 @@ const Flow = (() => {
       if (!named || roofed && Math.abs(topArea() - before) > before * .002) {
         [D.plan, D.openings, D.flow] = JSON.parse(kept); refused = true; return;
       }
+      D.flow.walls = drawn();
       if (stage === "rooms") D.flow.rooms = (D.flow.rooms || 0) + 1;
     });
     if (refused) toast("That shape could not be added. Please draw it again, a little larger.");
@@ -265,7 +275,7 @@ const Flow = (() => {
       ids.forEach((id, i) => plan.walls.push({ id: plan.next++, a: id, b: ids[(i + 1) % ids.length] }));
       D.plan = plan; D.openings = [];
       delete D.wallsSuggested; delete D.centreAt;
-      D.flow = { at: "outer", corners: list, outer: list, names };
+      D.flow = { at: "outer", corners: list, outer: list, names, walls: drawn() };
     });
     if (ok) { forget(); tool = "wall"; enter(); }
   }
@@ -503,5 +513,5 @@ const Flow = (() => {
   const floorPick = () => `<div class="floorpick" role="radiogroup" aria-label="Which floor now?">${[["Ground", "Ground floor"], ["1st", "First floor"], ["2nd", "Second floor"], ["Basement", "Basement"]].map(([v, l]) => radio("floorpick", v, l, D.info.floor === v)).join("")}</div>`;
 
   const choose = what => { tool = what; draw(); };
-  return { on, start, enter, next, back, undo, canUndo, keep, remove, choose, grab, move, drop, tap, svg: svgBody, panel, hint, reason, floorPick };
+  return { on, start, wallsChanged, enter, next, back, undo, canUndo, keep, remove, choose, grab, move, drop, tap, svg: svgBody, panel, hint, reason, floorPick };
 })();

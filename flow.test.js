@@ -137,6 +137,8 @@ function trace(c, [label, ...r]) {
   if (at === 'stairs' || at === 'lift') slide(c, [P(r[0], r[1]), P(r[2], r[3])]); else slide(c, box(...r));
   if (at === 'rooms') emit(c, 'input', { matches: () => true, value: label });
   assert.equal(c.Flow.keep(), true, `${label} is kept: ${c.msgs.join()}`);
+  c.Flow.wallsChanged();
+  assert.equal(c.Flow.on(), true, 'the walls these screens draw are not a change made by hand');
 }
 const faces = c => JSON.parse(vm.runInContext(`JSON.stringify((()=>{const r=E.rooms(D.plan),g=E.gravity(r,f=>!!D.leaveOut[f.name]);
   return{g,list:r.map(f=>{const q=E.pointIn(f,r);return{name:f.name,q,out:!E.inside(q,D.flow.outer),x:f.centre.x,y:f.centre.y,area:f.area}})}})())`, c));
@@ -231,4 +233,41 @@ test('compass: a door that was accepted before keeps its answer when the space i
   const c = make(); corners(c, RECT); const inward = mainDoor(c, P(100, 300));
   trace(c, ['Stairs', 40, 200, 160, 300]); c.data().leaveOut.Stairs = true;
   assert.deepEqual(inward(), { angle: 0, door: 'D1' });
+});
+
+/* ---- walls changed by hand while a floor is still being traced ---- */
+/* the real planChanged of app.js, which commit() runs after every change of the drawing */
+const planChanged = read('app.js').match(/function planChanged\(old\)\{[\s\S]*?\n(?=\/\* round 28)/)[0];
+const shape = read('app.js').match(/^const shape=.*$/m)[0];
+function hand(c, edit) {
+  vm.runInContext(`var centreNotice=false;${shape.replace("const","var")}\n${planChanged};{const was=snapshot();${edit};planChanged(JSON.parse(was));past.push(was)}`, c);
+}
+const counted = c => vm.runInContext('Math.round(E.gravity(E.rooms(D.plan),f=>!!D.leaveOut[f.name]).area/400)', c);
+const HOUSE = [P(0, 0), P(600, 0), P(600, 300), P(0, 300)];
+const side = 'const w=E.nearestWall(D.plan,{x:600,y:150}).wall,a=E.node(D.plan,w.a),b=E.node(D.plan,w.b)';
+for (const [what, edit, sqft] of [
+  ['the outer wall moved out', `${side};E.moveWall(D.plan,w.id,{a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}},300,0)`, 675],
+  ['the outer wall moved in', `${side};E.moveWall(D.plan,w.id,{a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}},-300,0)`, 225],
+  ['the house made bigger with new walls', `E.addWall(D.plan,{x:600,y:0},{x:900,y:0},6);E.addWall(D.plan,{x:900,y:0},{x:900,y:300},6);E.addWall(D.plan,{x:900,y:300},{x:600,y:300},6)`, 675]
+]) test(`${what} by hand ends the step by step tracing, and no part of the house becomes open area`, () => {
+  const c = make(); corners(c, HOUSE); trace(c, ['Bedroom', 0, 0, 200, 150]);
+  assert.equal(counted(c), 450);
+  hand(c, edit);
+  assert.equal(c.data().flow.at, 'done');
+  assert.equal(c.Flow.on(), false);
+  assert.equal(counted(c), sqft);
+  assert.ok(!same(c).names.includes('Open area'));
+  assert.match(c.msgs.join(), /step by step has ended/);
+  vm.runInContext('travel()', c);
+  assert.equal(c.Flow.on(), true, 'Undo brings the tracing back');
+  assert.equal(counted(c), 450);
+});
+test('a change that leaves the walls alone, or a saved drawing opened again, keeps the step by step tracing', () => {
+  const c = make(); corners(c, HOUSE); trace(c, ['Bedroom', 0, 0, 200, 150]);
+  hand(c, 'E.setName(D.plan,E.rooms(D.plan).find(f=>f.name==="Bedroom"),"Study")');
+  assert.equal(c.Flow.on(), true);
+  const saved = JSON.stringify(c.data());
+  vm.runInContext('D.plan=E.empty();delete D.flow', c);
+  hand(c, `D=${saved}`);
+  assert.equal(c.Flow.on(), true);
 });
