@@ -111,7 +111,7 @@ function editGrab(p) {
     for (const id of w ? [w.a, w.b] : []) { const n = E.node(P(), id); if (E.dist(n, p) <= reach) return wallsLockedQuiet() ? { edit: "locked", before } : mine(n); }
   }
   const hand = itemHandle(p);
-  if (hand) return locked() ? { edit: "locked", before } : { edit: hand.kind, id: hand.it.id, before };
+  if (hand) return locked() ? { edit: "locked", before } : { edit: hand.kind, id: hand.it.id, max: Math.max(60, hand.it.l, hand.it.w), before }; /* a side already longer than 60 ft is not cut short */
   const op = openingAt(p);
   if (op) { if (wallsLockedQuiet()) return { edit: "locked", before }; sel = { t: "op", id: op.id }; return { edit: "op", op: op.id, before }; }
   const it = itemAt(p);
@@ -135,7 +135,7 @@ function editDrag(drag, p) {
   if (drag.edit === "locked") { if (!drag.said) { drag.said = true; toast(BEFORE_MSG); } return; }
   if (drag.edit === "size" || drag.edit === "spin") { /* VD-03: the centre stays where it is */
     const it = D.items.find(x => x.id === drag.id); if (!it) return;
-    if (drag.edit === "size") { const q = local(it, p), side = v => Math.min(60, Math.max(.5, Math.round(Math.abs(v) * 2 / D.perFt * 4) / 4)); it.l = side(q.x); it.w = side(q.y); }
+    if (drag.edit === "size") { const q = local(it, p), side = v => Math.min(drag.max, Math.max(.5, Math.round(Math.abs(v) * 2 / D.perFt * 4) / 4)); it.l = side(q.x); it.w = side(q.y); }
     else it.rot = ((Math.round((Math.atan2(p.y - it.y, p.x - it.x) * 180 / Math.PI + 90) / 5) * 5) % 360 + 360) % 360;
     sel = { t: "item", id: it.id };
   }

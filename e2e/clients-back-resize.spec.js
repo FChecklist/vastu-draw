@@ -74,3 +74,39 @@ test('the file being read comes back after a reload, and is forgotten after Canc
   await page.reload();
   await expect(page.locator('#reader')).toBeHidden();
 });
+
+// Audit of PR 84 (31 Dec): the question says the job is kept, "Cancel" keeps nothing, and an older file does not overwrite a newer saved job.
+test('"Start again" says the job is kept, and cancelling keeps nothing', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { change(() => { D.info.client = 'Esha'; }); draw(); });
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await page.locator('#startAgain').click();
+  expect(asked).toContain('stays in My clients');
+  expect(asked).not.toContain('will be removed');
+  expect(await page.evaluate(async () => (await Clients.list()).length)).toBe(0);
+});
+
+test('an older drawing of a saved client is kept beside the newer job, not over it', async ({ page }) => {
+  await loadGolden(page);
+  await page.evaluate(() => { change(() => { D.info.client = 'Farah'; }); });
+  await page.evaluate(() => Clients.keep());
+  const older = await page.evaluate(() => Clients.take().file);
+  await page.evaluate(() => { change(() => { D.info.house = '12'; }); });
+  await page.evaluate(() => Clients.keep());
+  page.on('dialog', d => d.accept());
+  await page.evaluate(async txt => { const data = JSON.parse(txt); delete data.drawing.info.jobSaved; await openFile({ text: async () => JSON.stringify(data) }); }, older);
+  await page.evaluate(() => Clients.keep());
+  expect(await page.evaluate(async () => (await Clients.list()).map(j => JSON.parse(j.file).drawing.info.house || '').sort())).toEqual(['', '12']);
+});
+
+test('resizing does not cut a side that was already longer than 60 feet', async ({ page }) => {
+  await loadGolden(page);
+  const l = await page.evaluate(() => {
+    go(3); editing = true; const it = D.items[0]; change(() => { it.rot = 0; it.l = 80; it.w = 4; }); sel = { t: 'item', id: it.id }; draw();
+    const corner = { x: it.x + 40 * D.perFt, y: it.y + 2 * D.perFt }, d = editGrab(corner);
+    editDrag(d, { x: corner.x, y: corner.y + D.perFt }); return D.items[0].l;
+  });
+  expect(l).toBe(80);
+});
+

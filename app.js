@@ -631,10 +631,13 @@ document.addEventListener("click",async e=>{
  else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}const typed=D.sample?D.info:null;/* details typed while on the sample stay */
-  if(!confirm(typed?leaveSampleQuestion():"Start a new drawing? The walls, doors, items, typed details and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
+  /* VD-02: the job on screen goes to "My clients" only after the person says yes, and the question says so */
+  const job=typeof Clients!=="undefined"?Clients.take():null,oldCopy=damagedBlob!==null||backupKeys().length;
+  if(!confirm(typed?leaveSampleQuestion():job?"Start a new drawing? It is cleared from the screen. A copy of this job, with the client details and photos, stays in My clients on this phone until you delete it there."+(oldCopy?" The kept copy of the unreadable saved drawing will be removed.":""):"Start a new drawing? The walls, doors, items, typed details and photos on this device will be removed"+(oldCopy?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
   /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
   const tok=busyOn(); const wasSyncing=!!(typeof Sync!=="undefined"&&Sync.code); /* round 27: Sync.stop() is not undone by a refused save, so the user is told to start it again */
   try{
+   if(job&&!(await Clients.store(job))){toast("This phone could not keep the job, so nothing was cleared. Please download your drawing first.");return}
    const started=await transact("The new drawing",async()=>{
     await photoStore.apply([{op:"clear"}],{recover:true});
     D=fresh();if(typed)D.info=typed;forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();

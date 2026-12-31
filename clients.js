@@ -20,15 +20,30 @@
   /* The open job as the text of a drawing file. It is taken at once (not after a wait), so it is what was on the screen. */
   function take() {
     if (!hasWork() || photosBlocked || !photosTrusted) return null;
-    const id = D.info.jobId || newId(); /* stays with this client until a new drawing is started; taking it changes nothing on screen */
-    return { id, name: nameOf(), saved: Date.now(), file: JSON.stringify({ drawing: { ...D, info: { ...D.info, jobId: id } }, photos }) };
+    const id = D.info.jobId || newId(), saved = Date.now(); /* stays with this client until a new drawing is started; taking it changes nothing on screen */
+    return { id, name: nameOf(), saved, base: D.info.jobSaved || 0, file: JSON.stringify({ drawing: { ...D, info: { ...D.info, jobId: id, jobSaved: saved } }, photos }) };
   }
   const list = async () => (await run("jobs", "readonly", s => s.getAll()) || []).sort((a, b) => b.saved - a.saved);
   const put = job => run("jobs", "readwrite", s => { s.put(job); });
   const remove = id => run("jobs", "readwrite", s => { s.delete(id); });
+  /* Puts one job into the list. An older drawing file of the same client (opened from outside and then saved) is kept beside
+     the newer saved job, never over it. */
+  async function store(job) {
+    const { base: from, ...entry } = job;
+    try {
+      const there = await run("jobs", "readonly", s => s.get(entry.id));
+      if (there && there.saved > from) {
+        const data = JSON.parse(entry.file); entry.id = newId(); data.drawing.info.jobId = entry.id; entry.file = JSON.stringify(data);
+      }
+      await put(entry); jobCount += 1; return entry;
+    } catch { return null; }
+  }
   async function keep() {
     const job = take(); if (!job) return false;
-    try { await put(job); if (!D.info.jobId && !readOnly) transactNow("This change", () => { D.info.jobId = job.id; }); jobCount += 1; return true; } catch { toast("This phone could not keep the job in My clients. Please download your drawing."); return false; }
+    const kept = await store(job);
+    if (!kept) { toast("This phone could not keep the job in My clients. Please download your drawing."); return false; }
+    if (!readOnly) transactNow("This change", () => { D.info.jobId = kept.id; D.info.jobSaved = kept.saved; });
+    return true;
   }
 
   const box = document.createElement("div"); box.id = "clientsBox"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "My clients"); document.body.appendChild(box);
@@ -51,19 +66,13 @@
     const job = (await list()).find(j => j.id === id); if (!job) return show();
     if (what === "delete") { if (!confirm(`Delete "${job.name}" from My clients? This cannot be undone.`)) return; await remove(id); if (D.info.jobId === id && !readOnly) transactNow("This change", () => { delete D.info.jobId; }); return show("Deleted."); }
     if (what === "copy") {
-      const data = JSON.parse(job.file), copy = newId(); data.drawing.info = { ...data.drawing.info, jobId: copy };
-      await put({ id: copy, name: job.name + " (copy)", saved: Date.now(), file: JSON.stringify(data) }); return show("Copied.");
+      const data = JSON.parse(job.file), copy = newId(), now = Date.now(); data.drawing.info = { ...data.drawing.info, jobId: copy, jobSaved: now };
+      await put({ id: copy, name: job.name + " (copy)", saved: now, file: JSON.stringify(data) }); jobCount += 1; return show("Copied.");
     }
     await keep(); /* the job on screen is kept before another one replaces it */
     box.hidden = true;
     try { await openFile({ text: async () => job.file }); } catch (err) { toast(err.userMessage || "This saved job could not be opened."); }
   });
-
-  /* "Start again" / "New drawing": the job on screen goes to My clients first. Runs before app.js's own click handler. */
-  document.addEventListener("click", e => {
-    if (!e.target.closest || !e.target.closest("[data-new],[data-startagain]") || readOnly) return;
-    const job = take(); if (job) put(job).then(() => { jobCount += 1; }).catch(() => toast("This phone could not keep the job in My clients."));
-  }, true);
 
   /* The button sits under the choices on the first step and on the Report step, and only when there is a job to keep or to open,
      so it takes no room from the drawing or the top bar. */
@@ -79,5 +88,5 @@
   };
   list().then(all => { jobCount = all.length; if (jobCount) draw(); }).catch(() => {});
 
-  window.Clients = { run, list, keep, show, hasWork };
+  window.Clients = { run, list, keep, show, hasWork, take, store };
 })();
