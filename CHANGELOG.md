@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- VD-02: "Clients" at the top keeps jobs on this phone: save, open, copy, delete (asks first). "Start again" keeps the job there first.
+- VD-03: a selected item is resized by a square corner and turned by the round dot; its size is written under it; Undo works.
+- VD-04: the phone Back button goes one step or closes the open sheet; a reload keeps the step and opens the file being read again (answers inside the reader are not kept).
 - VD-01: step 6 first asks "How do you know North?" (compass, arrow on the plan, or set by hand); nothing is chosen for you. "Confirm North" stays off until it is answered (for the compass: main door marked and readings on both sides). The report says where North came from, or that it is not confirmed. A drawing confirmed earlier stays confirmed. Not released; the version number is not changed.
 
 ## 1.5.1 - 2026-12-30
