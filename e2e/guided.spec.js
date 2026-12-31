@@ -255,6 +255,7 @@ for (const height of [740, 640]) {
       }
       await page.evaluate(() => go(5));
       await page.locator('#handle').click();
+      await page.locator('#side input[data-northfrom="hand"]').check();
       await page.locator('#side button[data-mapped]').click();
       expect(await page.evaluate(() => D.mapped)).toBe(true);
     });

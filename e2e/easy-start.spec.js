@@ -78,6 +78,7 @@ test('full journey: picture, straighten, suggested walls, confirm, centre, North
   await page.locator('#side button[data-confirm]').tap();
 
   await page.evaluate(() => go(5));
+  await page.locator('#side input[data-northfrom="hand"]').tap();
   await page.locator('#side button[data-mapped]').tap();
   await expect(page.locator('#side input[data-zones16]')).toBeChecked();
   await expect(page.locator('#side input[data-astro-on]')).toBeChecked();

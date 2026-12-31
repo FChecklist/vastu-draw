@@ -29,7 +29,7 @@ function compassResult() {
   return `${wrong ? "<p>⛔ A reading must be from 0 to 360. Wrong ones are not counted.</p>" : ""}<p>Average A (facing in): <b>${deg(c.a)}</b><br>Average B (facing out): <b>${deg(c.b)}</b></p>
     ${c.facing === null ? "<p>Enter readings on both sides.</p>" : `<p>Into the house is <b>${deg(c.facing)} (${E.zone(c.facing)})</b></p><p>${check}</p>`}
     ${c.spread > 5 ? "<p>⚠ The 3 readings on one side differ by more than 5°.</p>" : ""}
-    ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;
+    ${c.door.why ? `<p>⚠ ${c.door.why}</p>` : c.top !== null && D.northFrom === "compass" ? `<p>North is set from door ${c.door.door}.</p>` : ""}`;
 }
 function compassPanel() {
   return `<div class="compass">${SIDES.map(([side, key, letter, title]) => `<h4>${letter}. ${title}</h4><div class="two">${[0, 1, 2].map(n =>
@@ -37,16 +37,51 @@ function compassPanel() {
     <div class="result" id="compassResult">${compassResult()}</div>
     <label>True north correction in degrees (leave empty for magnetic north)</label><input data-declination type="number" step="0.1" value="${esc(D.info.declination)}"></div>`;
 }
-function showCompass() { const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult(); }
+/* VD-01: North is never confirmed from the start value alone. The person first says how they know it.
+   Nothing is chosen for them, because this is a fact only they can confirm. */
+const NORTH_FROM = { compass: "compass readings at the main door", plan: "the North arrow on the plan", hand: "a direction set by hand" };
+function northQuestion() {
+  const choice = (key, text) => `<label class="check"><input type="radio" name="northfrom" data-northfrom="${key}"${D.northFrom === key ? " checked" : ""}> ${text}</label>`;
+  return `<p><b>How do you know North?</b></p>${choice("compass", "Compass readings at the main door (below)")}${choice("plan", "My plan has a North arrow (set it by hand below)")}${choice("hand", "I already know it (set it by hand below)")}`;
+}
+/* why "Confirm North" cannot be pressed yet, "" when it can. A drawing confirmed earlier stays confirmed. */
+function northGap() {
+  if (D.mapped) return "";
+  if (!NORTH_FROM[D.northFrom]) return "First choose how you know North.";
+  if (D.northFrom !== "compass") return "";
+  const c = compassState();
+  if (c.door.why) return c.door.why;
+  return c.top === null ? "Type a compass reading on both sides, A and B." : "";
+}
+function showCompass() {
+  const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult();
+  const gap = northGap(), button = document.querySelector("#side button[data-mapped]"), why = document.querySelector("#northGap");
+  if (button) button.disabled = !!gap;
+  if (why) why.textContent = gap;
+}
 function takeReading(which, value) {
   const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
   list[+which.slice(-1)] = value; /* round 27: one transactNow: a reading that cannot be saved is not kept */
-  transactNow("This reading", () => { D.info[key] = list; }); showCompass();
+  transactNow("This reading", () => { D.info[key] = list; if (D.northFrom === "compass" && compassState().facing === null) D.mapped = false; /* readings rubbed out: the compass no longer says where North is */ }); showCompass();
 }
 /* when a field is left: turn the drawing to match */
 function useCompass() {
+  /* VD-01: compass readings move North only when the compass is the chosen source, so the report cannot name one source for another's value. A drawing confirmed before the question existed works as before. */
+  if (D.northFrom !== "compass" && !(D.mapped && !D.northFrom)) return;
   const c = compassState();
   if (c.top !== null && Math.abs(c.top - D.north) > .05) setNorth(c.top);
+}
+/* VD-01: the readings may have been typed before the main door was marked, so they are applied again when step 6 opens and on "Confirm North" */
+function applyCompass() {
+  if (D.northFrom !== "compass" || readOnly || photoBusy) return;
+  if (!D.mapped || D.northFloor === D.fid) useCompass();
+}
+/* VD-01: a North confirmed from the compass is no longer confirmed once the main door it was worked out from has moved or gone.
+   Only on the floor where it was confirmed: other floors have their own doors. */
+function dropStaleNorth() {
+  if (!D.mapped || D.northFrom !== "compass" || D.northFloor !== D.fid) return;
+  const top = compassState().top;
+  if (top === null || Math.abs((top - D.north + 540) % 360 - 180) > .1) D.mapped = false;
 }
 function compassText() {
   const c = compassState(), list = k => esc((D.info[k] || []).filter(v => v !== "").join(", ")) || "not recorded";
