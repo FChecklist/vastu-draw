@@ -75,7 +75,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await expect(page.locator('#next')).toBeDisabled();
       /* any number of corners, and Undo takes the last one back */
       for (const c of HOUSE) await tapAt(page, c);
-      await tapAt(page, P(150, 260));
+      await tapAt(page, P(150, 120));
       expect(await page.evaluate(() => D.flow.corners.length)).toBe(5);
       await page.locator('#side button[data-flow="undo"]').tap();
       expect(await page.evaluate(() => D.flow.corners.length)).toBe(4);
