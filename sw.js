@@ -8,7 +8,7 @@ const VERSION = "1.5.1";
 const SHELL = [
   "index.html", "privacy.html", "terms.html", "sample.html", "app.css", "phone.css",
   "icons.js", "engine.js", "astro.js", "reader.js", "walls.js", "ocr.js", "pictures.js", "quality.js", "floors.js", "photos.js", "compass.js", "merge.js",
-  "app.js", "import.js", "views.js", "phone.js", "compare.js", "edit.js", "about.js", "sync.js", "guide.js", "pwa.js",
+  "app.js", "import.js", "views.js", "phone.js", "compare.js", "edit.js", "about.js", "sync.js", "guide.js", "clients.js", "nav.js", "pwa.js",
   "version.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo-mark.png", "vendor/LICENSES.txt"
 ];
 /* the large reading engines (about 27 MB): fetched quietly after the first visit and kept between versions, because they rarely change */

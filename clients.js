@@ -1,0 +1,73 @@
+/* Vastu Draw: "My clients", the saved jobs on this phone.
+   Project VDRW. Plan item VD-02 (new work). Change CHG-VDRW-20261231-VD02. Date 2026-12-31.
+   Why: the app held one job at a time, so "Start again" lost the last client unless a file had been saved.
+   How: each job is kept in this phone's own browser store exactly as a downloaded drawing file would be (drawing and photos),
+   and is opened again through the same checked "open a file" path. Nothing is sent anywhere. */
+(function () {
+  const DB = "vastudraw-clients";
+  const openDb = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => { r.result.createObjectStore("jobs", { keyPath: "id" }); r.result.createObjectStore("upload"); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  /* one small transaction; used here and by nav.js for the file being read */
+  async function run(store, mode, fn) {
+    const d = await openDb();
+    try {
+      return await new Promise((ok, no) => { const t = d.transaction(store, mode); let out; const r = fn(t.objectStore(store)); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error); });
+    } finally { d.close(); }
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const hasWork = () => !D.sample && !!(P().walls.length || D.items.length || D.floors.length || D.photo || ["client", "house", "expert", "notes"].some(k => String(D.info[k] || "").trim()));
+  const nameOf = () => String(D.info.client || D.info.house || "").trim() || "Client of " + new Date().toLocaleDateString();
+
+  /* The open job as the text of a drawing file. It is taken at once (not after a wait), so it is what was on the screen. */
+  function take() {
+    if (!hasWork() || photosBlocked || !photosTrusted) return null;
+    if (!D.info.jobId) D.info.jobId = newId(); /* stays with this client until a new drawing is started */
+    return { id: D.info.jobId, name: nameOf(), saved: Date.now(), file: JSON.stringify({ drawing: D, photos }) };
+  }
+  const list = async () => (await run("jobs", "readonly", s => s.getAll()) || []).sort((a, b) => b.saved - a.saved);
+  const put = job => run("jobs", "readwrite", s => { s.put(job); });
+  const remove = id => run("jobs", "readwrite", s => { s.delete(id); });
+  async function keep() {
+    const job = take(); if (!job) return false;
+    try { await put(job); return true; } catch { toast("This phone could not keep the job in My clients. Please download your drawing."); return false; }
+  }
+
+  const box = document.createElement("div"); box.id = "clientsBox"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "My clients"); document.body.appendChild(box);
+  async function show(note) {
+    let jobs = [];
+    try { jobs = await list(); } catch { note = "The saved jobs could not be read on this phone."; }
+    box.innerHTML = `<h2>My clients</h2><p>Kept on this phone only. Clearing the browser's data removes them, so download a drawing you must not lose.</p>
+      ${note ? `<p role="status"><b>${esc(note)}</b></p>` : ""}
+      <p><button class="primary" data-job="save">Save the job on screen</button> <button data-job="close">Close</button></p>
+      ${jobs.length ? jobs.map(j => `<div class="job" data-id="${esc(j.id)}"><b>${esc(j.name)}</b> <small>${esc(new Date(j.saved).toLocaleString())}</small><p><button data-job="open">Open</button> <button data-job="copy">Copy</button> <button data-job="delete">Delete</button></p></div>`).join("") : "<p>No job is saved yet.</p>"}`;
+    box.hidden = false;
+  }
+
+  box.addEventListener("click", async e => {
+    const t = e.target.closest("[data-job]"); if (!t) return;
+    e.stopPropagation();
+    const what = t.dataset.job, id = t.closest("[data-id]")?.dataset.id;
+    if (what === "close") { box.hidden = true; return; }
+    if (what === "save") { const had = hasWork(); const ok = await keep(); return show(ok ? "Saved." : had ? "This job could not be saved. Please download your drawing." : "There is nothing to save yet."); }
+    const job = (await list()).find(j => j.id === id); if (!job) return show();
+    if (what === "delete") { if (!confirm(`Delete "${job.name}" from My clients? This cannot be undone.`)) return; await remove(id); if (D.info.jobId === id) delete D.info.jobId; return show("Deleted."); }
+    if (what === "copy") {
+      const data = JSON.parse(job.file), copy = newId(); data.drawing.info = { ...data.drawing.info, jobId: copy };
+      await put({ id: copy, name: job.name + " (copy)", saved: Date.now(), file: JSON.stringify(data) }); return show("Copied.");
+    }
+    await keep(); /* the job on screen is kept before another one replaces it */
+    box.hidden = true;
+    try { await openFile({ text: async () => job.file }); } catch (err) { toast(err.userMessage || "This saved job could not be opened."); }
+  });
+
+  /* "Start again" / "New drawing": the job on screen goes to My clients first. Runs before app.js's own click handler. */
+  document.addEventListener("click", e => {
+    if (!e.target.closest || !e.target.closest("[data-new],[data-startagain]") || readOnly) return;
+    const job = take(); if (job) put(job).catch(() => toast("This phone could not keep the job in My clients."));
+  }, true);
+
+  const button = document.createElement("button"); button.id = "clientsBtn"; button.type = "button"; button.textContent = "Clients";
+  button.setAttribute("aria-label", "My clients"); button.onclick = () => show();
+  const header = document.querySelector("header"); header.insertBefore(button, header.querySelector("#startAgain"));
+
+  window.Clients = { run, list, keep, show, hasWork };
+})();

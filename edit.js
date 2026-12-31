@@ -38,9 +38,21 @@ function editPanel() {
   if (nd) what = `Selected: corner C${P().nodes.indexOf(nd) + 1}. Drag it to move it.`;
   if (w) what = `Selected: wall ${wallNo(w.id)}. Drag it to move it. Drag a round end to move one corner.`;
   if (op) { what = `Selected: ${label(op)} (${op.type}). Drag it along the wall.`; if (op.type === "door") extra = `<button data-main class="${op.main ? "sel" : ""}">Main door</button>`; }
-  if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
+  if (it) { what = `Selected: O${+it.no} ${esc(it.name)}. Drag it to move it, a square corner to resize it, or the round dot to turn it.`; extra = `<button data-turn>⟳ Rotate</button><button data-copy>⧉ Copy</button>`; }
   if (start) extra += `<button data-finish class="primary">Finish wall</button>`;
   return `<div class="editbox"><b>Edit plan</b><p>${what}</p><div class="row">${extra}<button data-edel ${sel && sel.t !== "node" ? "" : "disabled"}>${ICON("bin")}Delete</button><button data-done class="primary">✓ Done</button></div></div>`;
+}
+
+/* ---- VD-03: resize and turn by finger ---- */
+const SPIN = 34; /* how far above the item the turn dot sits, in screen units */
+const local = (it, p) => { const a = -it.rot * Math.PI / 180, dx = p.x - it.x, dy = p.y - it.y; return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) }; };
+/* which handle of the selected item is under the finger: "spin", "size" or none. The middle of the item always stays for moving. */
+function itemHandle(p) {
+  const it = sel?.t === "item" && D.items.find(x => x.id === sel.id); if (!it) return null;
+  const k = 1 / scale(), w = it.l * D.perFt / 2, h = it.w * D.perFt / 2, q = local(it, p), reach = 22 * k;
+  if (Math.hypot(q.x, q.y + h + SPIN * k) <= reach) return { it, kind: "spin" };
+  if (Math.abs(q.x) < w / 2 && Math.abs(q.y) < h / 2) return null;
+  return Math.hypot(Math.abs(q.x) - w, Math.abs(q.y) - h) <= reach ? { it, kind: "size" } : null;
 }
 
 /* ---- handles: round dots on the selected thing, so it is clear what a drag will move ---- */
@@ -53,7 +65,9 @@ function editHandles(k) {
   if (sel?.t === "item") {
     const it = D.items.find(x => x.id === sel.id);
     if (it) { const w = it.l * D.perFt / 2, h = it.w * D.perFt / 2, z = 7 * k;
-      s += `<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})">${[[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => `<rect x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}" fill="#c8650a" stroke="#fff" stroke-width="${k}"/>`).join("")}</g>`; }
+      /* VD-03: square corners resize, the round dot above the item turns it, and the size is written under it */
+      s += `<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})"><line x1="0" y1="${-h}" x2="0" y2="${-h - SPIN * k}" stroke="#c8650a" stroke-width="${2 * k}"/><circle data-spin cx="0" cy="${-h - SPIN * k}" r="${11 * k}" fill="#fff" stroke="#c8650a" stroke-width="${3 * k}"/>${[[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => `<rect x="${x - z}" y="${y - z}" width="${2 * z}" height="${2 * z}" fill="#c8650a" stroke="#fff" stroke-width="${k}"/>`).join("")}</g>`;
+      s += `<text data-itemsize x="${it.x}" y="${it.y + Math.hypot(w, h) + 18 * k}" font-size="${14 * k}" text-anchor="middle" fill="#14213d" stroke="#fff" stroke-width="${3 * k}" paint-order="stroke">${esc(ft(it.l * D.perFt) + " × " + ft(it.w * D.perFt))}</text>`; }
   }
   return s;
 }
@@ -96,6 +110,8 @@ function editGrab(p) {
     const w = P().walls.find(x => x.id === sel.id);
     for (const id of w ? [w.a, w.b] : []) { const n = E.node(P(), id); if (E.dist(n, p) <= reach) return wallsLockedQuiet() ? { edit: "locked", before } : mine(n); }
   }
+  const hand = itemHandle(p);
+  if (hand) return locked() ? { edit: "locked", before } : { edit: hand.kind, id: hand.it.id, before };
   const op = openingAt(p);
   if (op) { if (wallsLockedQuiet()) return { edit: "locked", before }; sel = { t: "op", id: op.id }; return { edit: "op", op: op.id, before }; }
   const it = itemAt(p);
@@ -117,7 +133,13 @@ const wallsLockedQuiet = () => typeof locked === "function" && locked();
 /* while dragging: only the numbers change; app.js redraws */
 function editDrag(drag, p) {
   if (drag.edit === "locked") { if (!drag.said) { drag.said = true; toast(BEFORE_MSG); } return; }
-  if (drag.edit === "wall") { E.moveWall(P(), drag.wall, drag.start, p.x - drag.from.x, p.y - drag.from.y); sel = { t: "wall", id: drag.wall }; }
+  if (drag.edit === "size" || drag.edit === "spin") { /* VD-03: the centre stays where it is */
+    const it = D.items.find(x => x.id === drag.id); if (!it) return;
+    if (drag.edit === "size") { const q = local(it, p), side = v => Math.min(60, Math.max(.5, Math.round(Math.abs(v) * 2 / D.perFt * 4) / 4)); it.l = side(q.x); it.w = side(q.y); }
+    else it.rot = ((Math.round((Math.atan2(p.y - it.y, p.x - it.x) * 180 / Math.PI + 90) / 5) * 5) % 360 + 360) % 360;
+    sel = { t: "item", id: it.id };
+  }
+  else if (drag.edit === "wall") { E.moveWall(P(), drag.wall, drag.start, p.x - drag.from.x, p.y - drag.from.y); sel = { t: "wall", id: drag.wall }; }
   else if (drag.edit === "op") { const o = D.openings.find(x => x.id === drag.op); if (o) E.slideOpening(P(), o, p, tol()); sel = { t: "op", id: drag.op }; }
 }
 /* when the finger lifts: a moved wall joins any corner it was dropped on (doors and windows stay on their walls) */
