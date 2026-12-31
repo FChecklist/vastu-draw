@@ -368,7 +368,7 @@ const Flow = (() => {
     return `<p>Green is traced, black is still to do. The whole wall:</p><svg id="flowMap" viewBox="${box.join(" ")}">${wallSvg(Math.max(box[2] / 300, box[3] / 120), true)}</svg>`;
   }
 
-  /* ---- the buttons under the drawing ---- */
+  /* ---- the buttons under the drawing. The outer wall and the rooms use the Next in the bottom bar, which is always in sight. ---- */
   const radio = (attr, value, label, ticked) => `<label class="check"><input type="radio" name="${attr}" data-${attr}="${esc(value)}"${ticked ? " checked" : ""}> ${label}</label>`;
   const box = (attr, label, ticked, off) => `<label class="check"><input type="checkbox" data-${attr}${ticked ? " checked" : ""}${off ? " disabled" : ""}> ${label}</label>`;
   const button = (act, label, primary) => `<button data-flow="${act}"${primary ? ' class="primary"' : ""}>${label}</button>`;
@@ -382,13 +382,13 @@ const Flow = (() => {
       return `<div class="row flowtools">${[["wall", "Wall"], ["door", "Door"], ["window", "Window"], ["gate", "Gate"]].map(([v, l]) => radio("flowtool", v, l, tool === v)).join("")}</div>`
         + doors().map(o => box(`flowmain="${o.id}"`, `Door ${label(o)} is the main door`, o.main)).join("")
         + box("flowok", "<b>I confirm: this is the outer wall</b>", D.flow.ok, !allTraced())
-        + `<div class="row">${button("side", "Next wall")}${button("whole", "Whole wall")}${undo}${button("next", "Next", true)}</div>` + map();
+        + `<div class="row">${button("side", "Next wall")}${button("whole", "Whole wall")}${undo}</div>` + map();
     }
     if (stage === "open") return `<div class="row flowtools">${KINDS.map(([v, l]) => radio("flowkind", v, l, kind === v)).join("")}</div><div class="row">${undo}${pending ? button("add", "Add another", true) : ""}${button("skip", "Skip")}${button("next", "Next", !pending)}</div>`;
     if (stage !== "rooms") return `<div class="row">${undo}${button("skip", "Skip")}${button("next", "Next", true)}</div>`;
     return (pending ? `<label for="flowName">Room name</label><input id="flowName" data-flowname maxlength="40" list="flowNames" value="${esc(name)}" placeholder="Kitchen"><datalist id="flowNames">${ROOMS.filter(r => !COUNTABLE.includes(r)).map(r => `<option value="${esc(r)}">`).join("")}</datalist>` : "")
       + `<div class="row">${button("add", "Next room", !!pending)}${button("skip", "Skip")}${undo}</div>`
-      + box("flowdone", "All rooms of this floor are done", D.flow.done) + `<div class="row">${button("next", "Next", !pending)}</div>`;
+      + box("flowdone", "All rooms of this floor are done", D.flow.done);
   }
   /* the title, "Do now" and "Don't do" of this stage. Rooms count on from step 7. */
   function hint() {
