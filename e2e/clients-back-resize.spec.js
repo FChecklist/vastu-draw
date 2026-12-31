@@ -83,13 +83,13 @@ test('"Start again" says the job is kept, and cancelling keeps nothing', async (
   page.once('dialog', d => { asked = d.message(); d.dismiss(); });
   await page.locator('#startAgain').click();
   expect(asked).toContain('stays in My clients');
-  expect(asked).not.toContain('will be removed');
+  expect(asked).toContain('removed from the screen');
   expect(await page.evaluate(async () => (await Clients.list()).length)).toBe(0);
 });
 
 test('an older drawing of a saved client is kept beside the newer job, not over it', async ({ page }) => {
   await loadGolden(page);
-  await page.evaluate(() => { change(() => { D.info.client = 'Farah'; }); });
+  await page.evaluate(() => { change(() => { D.info.client = 'Farah'; D.info.house = '7'; }); });
   await page.evaluate(() => Clients.keep());
   const older = await page.evaluate(() => Clients.take().file);
   await page.evaluate(() => { change(() => { D.info.house = '12'; }); });
@@ -97,7 +97,7 @@ test('an older drawing of a saved client is kept beside the newer job, not over 
   page.on('dialog', d => d.accept());
   await page.evaluate(async txt => { const data = JSON.parse(txt); delete data.drawing.info.jobSaved; await openFile({ text: async () => JSON.stringify(data) }); }, older);
   await page.evaluate(() => Clients.keep());
-  expect(await page.evaluate(async () => (await Clients.list()).map(j => JSON.parse(j.file).drawing.info.house || '').sort())).toEqual(['', '12']);
+  expect(await page.evaluate(async () => (await Clients.list()).map(j => JSON.parse(j.file).drawing.info.house || '').sort())).toEqual(['12', '7']);
 });
 
 test('resizing does not cut a side that was already longer than 60 feet', async ({ page }) => {
