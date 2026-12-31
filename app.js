@@ -653,7 +653,7 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}
  else if("astroPick" in d){astroPick=t.value===""?null:+t.value;const l=document.querySelector("#astroLine");if(l)l.textContent=astroText();else draw()}/* VDRW 1.2.0: keyboard route to a sign's line; nothing in the drawing changes */
- else if(d.northfrom!==undefined){transactNow("This change",()=>{D.northFrom=d.northfrom;D.mapped=false});if(d.northfrom==="compass")useCompass();draw()}
+ else if(d.northfrom!==undefined){transactNow("This change",()=>{D.northFrom=d.northfrom;D.mapped=false});if(d.northfrom==="compass")useCompass();t.blur();draw()/* a focused box stops the panel repainting */}
  /* VD-01: a direction typed or slid by hand is no longer a compass reading, so the report must not say it is */
  else if("north" in d&&t.value!==""){if(D.northFrom==="compass")transactNow("This change",()=>{D.northFrom="hand"});setNorth(t.value)}});
 /* VDRW 1.1.0: a file is checked completely before anything on the device is touched */
