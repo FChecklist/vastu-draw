@@ -43,7 +43,7 @@
         return doors().length ? "Name rooms, add doors and windows, then Next." : "Press “Add door”, then tap your main door wall.";
       case 3: return "Pick an item, tap the plan. You may skip this.";
       case 4: return D.confirmed ? "Centre confirmed. Press Next." : "Check the Centre dot, press “Confirm centre”.";
-      case 5: return D.mapped ? "North is confirmed. Press Next." : "Type compass readings, press “Confirm North”.";
+      case 5: return D.mapped ? "North is confirmed. Press Next." : "Say how you know North, then confirm it.";
       case 6: return "Check each door's direction, then press Next.";
       case 7: return "See the floor share by direction. Press Next.";
       case 8: return "Tap a room to add photos. You may skip this.";

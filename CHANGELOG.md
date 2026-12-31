@@ -1,5 +1,9 @@
 # Version notes
 
+## Unreleased
+
+- VD-01: step 6 first asks "How do you know North?" (compass, arrow on the plan, or set by hand); nothing is chosen for you. "Confirm North" stays off until it is answered (for the compass: main door marked and readings on both sides). The report says where North came from, or that it is not confirmed. A drawing confirmed earlier stays confirmed. Not released; the version number is not changed.
+
 ## 1.5.1 - 2026-12-30
 
 Patch: new look at the top left. Change CHG-VDRW-20261230-001. Not deployed. No change to drawing, calculations, reading, sync, sign-in or legal wording (only the version stamp on the privacy and terms pages).

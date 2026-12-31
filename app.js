@@ -464,7 +464,7 @@ function stepPanel(r,c){const i=D.info;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><p>${D.centreAt?"<b>You placed the centre by hand.</b> It stays where you put it, also when walls change.":"The orange dot is found for you. Drag it with your finger to change it."}</p>${D.centreAt?`<div class="row"><button data-autocentre>Use automatic centre</button></div>`:""}<div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
- if(stepNo===5)return scopeBar(v)+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
+ if(stepNo===5)return scopeBar(v)+northQuestion()+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped${northGap()?" disabled":""}>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div><p id="northGap">${northGap()}</p>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
  if(!v.c)return scopeBar(v);
  if(!v.ready)return scopeBar(v)+(stepNo===7?chartNotYet:notYet);
  if(stepNo===6)return scopeBar(v)+doorTable(v)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
@@ -482,7 +482,7 @@ function report(){
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>${D.sample?'<p class="warn"><b>SAMPLE drawing, for practice only.</b></p>':""}
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
- <p>Top of drawing points to ${D.north}°. ${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
+ <p>Top of drawing points to ${D.north}°${D.mapped?"":" (North not confirmed)"}. ${D.mapped&&NORTH_FROM[D.northFrom]?"North taken from: "+NORTH_FROM[D.northFrom]+". ":""}${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
@@ -621,7 +621,7 @@ document.addEventListener("click",async e=>{
  else if("wallsok" in d)change(()=>{delete D.wallsSuggested});
  else if("autocentre" in d)change(()=>{delete D.centreAt;D.confirmed=false});
  else if("confirm" in d){if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}if(change(()=>D.confirmed=!D.confirmed))centreNotice=false;}/* VDRW 1.1.0: confirming ends the "Centre moved" note for good (round 29: only when the change was saved) */
- else if("mapped" in d)change(()=>D.mapped=!D.mapped);
+ else if("mapped" in d){if(!northGap())change(()=>D.mapped=!D.mapped)}
  else if("manual" in d)go(1);/* VDRW 1.3.0: client details are asked at the Report step */
  else if("hidephoto" in d){showPhoto=!showPhoto;draw()}
  else if("delphoto" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}try{await photoStore.apply([{op:"delete",id:d.delphoto}])}catch(e){toast(e.userMessage||"The photo could not be deleted. Nothing was changed.")}draw()}
@@ -653,7 +653,9 @@ document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}
  else if("astroPick" in d){astroPick=t.value===""?null:+t.value;const l=document.querySelector("#astroLine");if(l)l.textContent=astroText();else draw()}/* VDRW 1.2.0: keyboard route to a sign's line; nothing in the drawing changes */
- else if("north" in d&&t.value!=="")setNorth(t.value)});
+ else if(d.northfrom!==undefined){transactNow("This change",()=>{D.northFrom=d.northfrom;D.mapped=false});if(d.northfrom==="compass")useCompass();draw()}
+ /* VD-01: a direction typed or slid by hand is no longer a compass reading, so the report must not say it is */
+ else if("north" in d&&t.value!==""){if(D.northFrom==="compass")transactNow("This change",()=>{D.northFrom="hand"});setNorth(t.value)}});
 /* VDRW 1.1.0: a file is checked completely before anything on the device is touched */
 const isNum=v=>typeof v==="number"&&Number.isFinite(v);
 const RASTER=/^data:image\/(png|jpeg|jpg|webp|gif|bmp);base64,/i; /* no svg: a picture that can carry code is refused */

@@ -37,7 +37,28 @@ function compassPanel() {
     <div class="result" id="compassResult">${compassResult()}</div>
     <label>True north correction in degrees (leave empty for magnetic north)</label><input data-declination type="number" step="0.1" value="${esc(D.info.declination)}"></div>`;
 }
-function showCompass() { const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult(); }
+/* VD-01: North is never confirmed from the start value alone. The person first says how they know it.
+   Nothing is chosen for them, because this is a fact only they can confirm. */
+const NORTH_FROM = { compass: "compass readings at the main door", plan: "the North arrow on the plan", hand: "a direction set by hand" };
+function northQuestion() {
+  const choice = (key, text) => `<label class="check"><input type="radio" name="northfrom" data-northfrom="${key}"${D.northFrom === key ? " checked" : ""}> ${text}</label>`;
+  return `<p><b>How do you know North?</b></p>${choice("compass", "Compass readings at the main door (below)")}${choice("plan", "My plan has a North arrow (set it by hand below)")}${choice("hand", "I already know it (set it by hand below)")}`;
+}
+/* why "Confirm North" cannot be pressed yet, "" when it can. A drawing confirmed earlier stays confirmed. */
+function northGap() {
+  if (D.mapped) return "";
+  if (!NORTH_FROM[D.northFrom]) return "First choose how you know North.";
+  if (D.northFrom !== "compass") return "";
+  const c = compassState();
+  if (c.door.why) return c.door.why;
+  return c.top === null ? "Type a compass reading on both sides, A and B." : "";
+}
+function showCompass() {
+  const box = document.querySelector("#compassResult"); if (box) box.innerHTML = compassResult();
+  const gap = northGap(), button = document.querySelector("#side button[data-mapped]"), why = document.querySelector("#northGap");
+  if (button) button.disabled = !!gap;
+  if (why) why.textContent = gap;
+}
 function takeReading(which, value) {
   const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
   list[+which.slice(-1)] = value; /* round 27: one transactNow: a reading that cannot be saved is not kept */
