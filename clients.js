@@ -20,15 +20,15 @@
   /* The open job as the text of a drawing file. It is taken at once (not after a wait), so it is what was on the screen. */
   function take() {
     if (!hasWork() || photosBlocked || !photosTrusted) return null;
-    if (!D.info.jobId) D.info.jobId = newId(); /* stays with this client until a new drawing is started */
-    return { id: D.info.jobId, name: nameOf(), saved: Date.now(), file: JSON.stringify({ drawing: D, photos }) };
+    const id = D.info.jobId || newId(); /* stays with this client until a new drawing is started; taking it changes nothing on screen */
+    return { id, name: nameOf(), saved: Date.now(), file: JSON.stringify({ drawing: { ...D, info: { ...D.info, jobId: id } }, photos }) };
   }
   const list = async () => (await run("jobs", "readonly", s => s.getAll()) || []).sort((a, b) => b.saved - a.saved);
   const put = job => run("jobs", "readwrite", s => { s.put(job); });
   const remove = id => run("jobs", "readwrite", s => { s.delete(id); });
   async function keep() {
     const job = take(); if (!job) return false;
-    try { await put(job); return true; } catch { toast("This phone could not keep the job in My clients. Please download your drawing."); return false; }
+    try { await put(job); if (!D.info.jobId && !readOnly) transactNow("This change", () => { D.info.jobId = job.id; }); jobCount += 1; return true; } catch { toast("This phone could not keep the job in My clients. Please download your drawing."); return false; }
   }
 
   const box = document.createElement("div"); box.id = "clientsBox"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "My clients"); document.body.appendChild(box);
@@ -49,7 +49,7 @@
     if (what === "close") { box.hidden = true; return; }
     if (what === "save") { const had = hasWork(); const ok = await keep(); return show(ok ? "Saved." : had ? "This job could not be saved. Please download your drawing." : "There is nothing to save yet."); }
     const job = (await list()).find(j => j.id === id); if (!job) return show();
-    if (what === "delete") { if (!confirm(`Delete "${job.name}" from My clients? This cannot be undone.`)) return; await remove(id); if (D.info.jobId === id) delete D.info.jobId; return show("Deleted."); }
+    if (what === "delete") { if (!confirm(`Delete "${job.name}" from My clients? This cannot be undone.`)) return; await remove(id); if (D.info.jobId === id && !readOnly) transactNow("This change", () => { delete D.info.jobId; }); return show("Deleted."); }
     if (what === "copy") {
       const data = JSON.parse(job.file), copy = newId(); data.drawing.info = { ...data.drawing.info, jobId: copy };
       await put({ id: copy, name: job.name + " (copy)", saved: Date.now(), file: JSON.stringify(data) }); return show("Copied.");
@@ -62,12 +62,22 @@
   /* "Start again" / "New drawing": the job on screen goes to My clients first. Runs before app.js's own click handler. */
   document.addEventListener("click", e => {
     if (!e.target.closest || !e.target.closest("[data-new],[data-startagain]") || readOnly) return;
-    const job = take(); if (job) put(job).catch(() => toast("This phone could not keep the job in My clients."));
+    const job = take(); if (job) put(job).then(() => { jobCount += 1; }).catch(() => toast("This phone could not keep the job in My clients."));
   }, true);
 
-  const button = document.createElement("button"); button.id = "clientsBtn"; button.type = "button"; button.textContent = "Clients";
-  button.setAttribute("aria-label", "My clients"); button.onclick = () => show();
-  const header = document.querySelector("header"); header.insertBefore(button, header.querySelector("#startAgain"));
+  /* The button sits under the choices on the first step and on the Report step, and only when there is a job to keep or to open,
+     so it takes no room from the drawing or the top bar. */
+  let jobCount = 0;
+  const base = chrome_;
+  chrome_ = function (r, c) {
+    base(r, c);
+    const side = document.querySelector("#side");
+    if (!(stepNo === 0 || stepNo === 9) || editing || !(jobCount || hasWork()) || side.querySelector("#clientsBtn")) return;
+    const p = document.createElement("p"), button = document.createElement("button");
+    button.id = "clientsBtn"; button.type = "button"; button.textContent = "My clients"; button.onclick = () => show();
+    p.appendChild(button); side.appendChild(p);
+  };
+  list().then(all => { jobCount = all.length; if (jobCount) draw(); }).catch(() => {});
 
   window.Clients = { run, list, keep, show, hasWork };
 })();

@@ -11,6 +11,7 @@ test('three jobs are kept, survive a reload, and delete asks first', async ({ pa
     await page.evaluate(() => Clients.keep());
   }
   await page.reload();
+  await page.evaluate(() => go(0));
   await page.locator('#clientsBtn').click();
   await expect(page.locator('#clientsBox .job')).toHaveCount(3);
   page.once('dialog', d => d.dismiss());
@@ -54,7 +55,8 @@ test('Back goes one step, closes an open sheet, and a reload keeps the step', as
   await page.evaluate(() => { go(1); go(2); go(3); });
   await page.goBack();
   await expect.poll(() => page.evaluate(() => stepNo)).toBe(2);
-  await page.locator('#clientsBtn').click();
+  await page.evaluate(() => Clients.show());
+  await expect(page.locator('#clientsBox')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#clientsBox')).toBeHidden();
   expect(await page.evaluate(() => stepNo)).toBe(2);
