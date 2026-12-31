@@ -280,6 +280,8 @@ const doors=()=>D.openings.filter(o=>o.type==="door"&&E.openingPoint(P(),o));
 const label=o=>(o.type==="door"?"D":o.gate?"G":"WN")+o.no;
 /* is the step by step tracing of this floor on the screen? (flow.js loads after this file) */
 const tracing=()=>typeof Flow!=="undefined"&&Flow.on();
+/* the number a step is shown with. A floor traced step by step counts on from 10 after its rooms (more when there are many rooms) */
+const stepNum=i=>D.flow&&i>=3?Math.max(10,7+(D.flow.rooms||0))+i-3:i+1;
 /* where a photo is: "w12" wall, "c5" corner, "i3" item */
 function spotName(key){const id=+key.slice(1);if(key[0]==="w")return P().walls.some(w=>w.id===id)?wallNo(id):"Removed wall";if(key[0]==="c"){const i=P().nodes.findIndex(n=>n.id===id);return i<0?"Removed corner":"C"+(i+1)}if(key[0]==="o"){const o=D.openings.find(x=>x.id===id);return o?label(o)+(o.type==="door"?" door":o.gate?" gate":" window"):"Removed door or window"}const it=D.items.find(x=>x.id===id);return it?`O${it.no} ${it.name}`:"Removed item"}
 
@@ -400,9 +402,9 @@ function startPanel(){
 /* sizes are picked from a list; a size that is not in the list is kept and shown */
 const sizeList=(cur,from,to,step)=>{const l=[];for(let v=from;v<=to+1e-9;v+=step)l.push(Math.round(v*100)/100);if(cur!==""&&cur!=null&&!l.includes(+cur))l.push(+cur);return opt(l.sort((a,b)=>a-b),cur===""||cur==null?"":+cur)};
 const field=(k,l,pre="p-")=>`<label for="${pre}${k}">${l}</label><input id="${pre}${k}" data-info="${k}" value="${esc(D.info[k])}">`;
-const notYet=`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
+const notYet=()=>`<p><b>Directions come after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step ${stepNum(4)}: centre</button><button data-go="5">Step ${stepNum(5)}: North</button></div>`;
 // Area chart (step 8) waits for the same two steps, but its message must name the chart (PHONE-8: it used the Directions text).
-const chartNotYet=`<p><b>The area chart comes after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step 5: centre</button><button data-go="5">Step 6: North</button></div>`;
+const chartNotYet=()=>`<p><b>The area chart comes after the centre and North are confirmed.</b></p><div class="row"><button data-go="4">Step ${stepNum(4)}: centre</button><button data-go="5">Step ${stepNum(5)}: North</button></div>`;
 const need=`<p><b>First close the outer walls in step 2.</b></p><div class="row"><button data-go="1">Go to Trace walls</button></div>`;
 const HINTS=["Upload your plan, or draw it yourself. Details are optional.","Tap corner to corner to draw walls. Tap the first corner to close.","Name rooms, set one real length, add doors and windows.","Choose an item, tap the plan to place it. Tap an item to change it.","The orange dot is the centre of gravity. Choose what counts.","Take the compass readings at the main door. North is set for you.","Each door with its gate and zone.","Floor share in each direction.","Choose a room, then add a photo, colour and comment for each thing in it.","Open the report, print it, or keep your drawing."];
 const TOOLS={1:[["wall",ICON("pencil")+"Draw wall"],["move",ICON("move")+"Move"],["erase",ICON("bin")+"Delete"],["pan",ICON("hand")+"Slide view"]],2:[["name",ICON("tag")+"Name room"],["door",ICON("door")+"Add door"],["window",ICON("window")+"Add window"],["length",ICON("ruler")+"Real length"],["pick",ICON("hand")+"Select"]]};
@@ -471,9 +473,9 @@ function stepPanel(r,c){const i=D.info;
  if(!c)return need;
  if(stepNo===4)return`<p>Count for the centre?</p>${COUNTABLE.map(n=>`<label class="check"><input type="checkbox" data-count="${n}" ${D.leaveOut[n]?"":"checked"}> Include ${n}</label>`).join("")}<p>Counted floor: <b>${sqft(c.area)} sq ft</b></p><p>${D.centreAt?"<b>You placed the centre by hand.</b> It stays where you put it, also when walls change.":"The orange dot is found for you. Drag it with your finger to change it."}</p>${D.centreAt?`<div class="row"><button data-autocentre>Use automatic centre</button></div>`:""}<div class="row"><button class="${D.confirmed?"sel":"primary"}" data-confirm>${D.confirmed?"✓ Centre confirmed":"Confirm centre"}</button></div>${anchorPanel()}`;
  const v=scopeView();
- if(stepNo===5)return scopeBar(v)+northQuestion()+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped aria-describedby="northGap"${northGap()?" disabled":""}>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div><p id="northGap">${northGap()}</p>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step 5).</p>`}`;
+ if(stepNo===5)return scopeBar(v)+northQuestion()+compassPanel()+astroPanel()+`<label>Or set by hand: direction of the top of your drawing (degrees)</label><input data-north type="number" step="0.1" value="${D.north}"><input data-north type="range" min="0" max="359.5" step="0.5" value="${D.north}"><div class="row"><button class="${D.mapped?"sel":"primary"}" data-mapped aria-describedby="northGap"${northGap()?" disabled":""}>${D.mapped?"✓ North confirmed":"Confirm North"}</button></div><p id="northGap">${northGap()}</p>${D.confirmed?"":`<p class="warn">The centre is not confirmed yet (step ${stepNum(4)}).</p>`}`;
  if(!v.c)return scopeBar(v);
- if(!v.ready)return scopeBar(v)+(stepNo===7?chartNotYet:notYet);
+ if(!v.ready)return scopeBar(v)+(stepNo===7?chartNotYet():notYet());
  if(stepNo===6)return scopeBar(v)+doorTable(v)+`<p>Gate is the 32-part entrance position; zone is the 16-part direction.</p>`;
  return scopeBar(v)+zoneTable(zoneShares(v.faces,v.c,v.sk),v.pf)}
 
@@ -488,7 +490,7 @@ function report(){
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>${D.sample?'<p class="warn"><b>SAMPLE drawing, for practice only.</b></p>':""}
  <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
- <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step 5) and North (step 6).</b></p>`}
+ <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step ${stepNum(4)}) and North (step ${stepNum(5)}).</b></p>`}
  <p>Top of drawing points to ${D.north}°${D.mapped?"":" (North not confirmed)"}. ${D.mapped&&NORTH_FROM[D.northFrom]?"North taken from: "+NORTH_FROM[D.northFrom]+". ":""}${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
  ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
@@ -604,7 +606,7 @@ const setNorth=v=>{if(roBlock())return;if(photoBusy){toast(BUSY_MSG);return}tran
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button");if(!t)return;const d=t.dataset,it=sel?.t==="item"&&D.items.find(x=>x.id===sel.id);
  if(t.id==="back")tracing()?Flow.back():go(stepNo-1);else if(t.id==="next")tracing()?Flow.next():go(stepNo+1);else if(d.go!==undefined)go(+d.go);
- else if(t.id==="undo")travel(past,future);else if(t.id==="redo")travel(future,past);
+ else if(t.id==="undo")tracing()?Flow.undo():travel(past,future);else if(t.id==="redo")travel(future,past);
  else if(t.id==="zin")zoom(1.3);else if(t.id==="zout")zoom(1/1.3);else if(t.id==="fit")fit();
  else if(d.floor){openRoom=0;centreNotice=false;switchFloor(d.floor)}
  else if(d.photoroom!==undefined){openRoom=+d.photoroom;draw();$("#side").scrollTop=0}
@@ -679,7 +681,7 @@ const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 /* where the step by step tracing of a floor stands (see flow.js). A record that cannot be used is dropped; the drawing itself is kept. */
 const pointsOk=l=>Array.isArray(l)&&l.every(p=>p&&isNum(p.x)&&isNum(p.y));
-const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.outer==null||pointsOk(f.outer))
+const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.names==null||pointsOk(f.names)&&f.names.every(n=>typeof n.name==="string"))&&(f.outer==null||pointsOk(f.outer))
  &&(f.at==="done"||(f.at==="corners"?!!f.corners:!!f.outer&&f.outer.length>2))&&(f.cov==null||Array.isArray(f.cov)&&f.cov.every(v=>typeof v==="string"));
 /* why a drawing cannot be used, in plain words ("" when it can) */
 function drawingProblem(d,pics,noRender){

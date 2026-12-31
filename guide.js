@@ -22,7 +22,8 @@
     if (n === 0) return hasDrawing() ? "" : "Next opens after you add a drawing.";
     if (D.wallsSuggested) return n === 1 ? "Next opens after you press “These walls are right”." : "Next opens after you confirm the walls in step 2.";
     if (n === 1) return rooms().length ? "" : "Next opens when your walls close a room.";
-    if (n === 2) return doors().length ? "" : "Next opens after you add a door.";
+    /* a traced upper floor or basement may have no door at all */
+    if (n === 2) return doors().length || D.flow && D.info.floor !== "Ground" ? "" : "Next opens after you add a door.";
     if ((n === 4 || n === 5) && !rooms().length) return "Next opens when your walls close a room.";
     if (n === 4) return D.confirmed ? "" : "Next opens after you press “Confirm centre”.";
     if (n === 5) return D.mapped ? "" : "Next opens after you press “Confirm North”.";
@@ -65,14 +66,15 @@
     put($("#steps"), NAMES.map((name, i) => {
       done = done && !blocked(i);
       const tick = done && i !== stepNo && (MUST.includes(i) || i < reached), locked = i > Math.max(stop, stepNo);
-      return `<button data-go="${i}" class="${i === stepNo ? "sel" : tick ? "done" : locked ? "locked" : ""}"${i === stepNo ? ' aria-current="step"' : ""} aria-label="Step ${i + 1} - ${name}${tick ? ", done" : ""}"><i>${tick ? ICON("tick") : i + 1}</i>${STEPS[i]}</button>`;
+      return `<button data-go="${i}" class="${i === stepNo ? "sel" : tick ? "done" : locked ? "locked" : ""}"${i === stepNo ? ' aria-current="step"' : ""} aria-label="Step ${stepNum(i)} - ${name}${tick ? ", done" : ""}"><i>${tick ? ICON("tick") : stepNum(i)}</i>${STEPS[i]}</button>`;
     }).join(""));
     const flow = typeof Flow !== "undefined" && Flow.on(), h = flow && Flow.hint();
     document.body.classList.toggle("flow", flow);
-    put($("#hint"), flow ? lines(h.title, h.do, h.no) : lines(`Step ${stepNo + 1}: ${NAMES[stepNo]}`, todo(), DONT[stepNo]));
+    put($("#hint"), flow ? lines(h.title, h.do, h.no) : lines(`Step ${stepNum(stepNo)}: ${NAMES[stepNo]}`, todo(), DONT[stepNo]));
     const reason = flow ? Flow.reason() : stepNo < 9 && !editing ? blocked(stepNo) : "";
     put($("#why"), reason ? `<span>${esc(reason)}</span>` : "");
     $("#next").disabled = stepNo === 9 || !!reason;
+    if (flow) $("#undo").disabled = !Flow.canUndo();
     /* one button, always in the same place: on the sample it leads back to the user's own drawing */
     const again = $("#startAgain");
     again.hidden = nothingYet() && !D.sample;
@@ -105,7 +107,7 @@
     const n = +b.dataset.go, stop = firstUnfinished();
     if (n <= Math.max(stop, stepNo)) return;
     e.stopPropagation();
-    toast(`First finish step ${stop + 1}: ${NAMES[stop]}.`);
+    toast(`First finish step ${stepNum(stop)}: ${NAMES[stop]}.`);
   });
 
   /* ---- the practice drawing: a simple made-up house, 30 ft by 24 ft ---- */

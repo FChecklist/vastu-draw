@@ -87,6 +87,10 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await bothLines(page);
       /* the confirmation waits until every side is traced */
       await expect(page.locator('#side input[data-flowok]')).toBeDisabled();
+      /* the small picture of the whole wall is in sight without scrolling */
+      const map = await page.locator('#flowMap').boundingBox(), side = await page.locator('#side').boundingBox();
+      expect(map.y).toBeGreaterThanOrEqual(side.y);
+      expect(map.y + map.height).toBeLessThanOrEqual(side.y + side.height + .5);
       await expect(page.locator('#next')).toBeDisabled();
       await look(page);
       await slide(page, HOUSE[0], P(150, 0));
@@ -161,7 +165,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await page.locator('#side input[data-flowdone]').tap();
       await page.locator('#next').tap();
       expect(await flow(page)).toBe('done');
-      await expect(title(page)).toHaveText('Step 4: Place items');
+      await expect(title(page)).toHaveText('Step 10: Place items');
+      await expect(page.locator('#steps button').nth(4)).toHaveAttribute('aria-label', /^Step 11 /);
       await bothLines(page);
       await expect(page.locator('#steps')).toBeVisible();
 
@@ -217,18 +222,77 @@ test.describe('tracing: other cases', () => {
     await expect(page.locator('#steps')).toBeVisible();
   });
 
-  test('another floor is chosen on step 1 and worked on its own', async ({ page }) => {
+  test('another floor is chosen on step 1 and worked on its own; one tap never adds a floor', async ({ page }) => {
     await startByHand(page);
     await markHouse(page);
     await page.evaluate(() => go(0));
+    page.once('dialog', d => d.dismiss());
+    await page.locator('#side input[data-floorpick="1st"]').tap();
+    expect(await page.evaluate(() => [D.info.floor, D.floors.length])).toEqual(['Ground', 0]);
+    await expect(page.locator('#side input[data-floorpick="Ground"]')).toBeChecked();
+    page.once('dialog', d => d.accept());
     await page.locator('#side input[data-floorpick="1st"]').tap();
     expect(await page.evaluate(() => [D.info.floor, D.plan.walls.length, D.floors.length])).toEqual(['1st', 0, 1]);
     await page.locator('#side button[data-manual]').tap();
     await expect(title(page)).toHaveText('Step 2: Mark the corners of the outer wall');
     await page.evaluate(() => go(0));
     await page.locator('#side input[data-floorpick="Ground"]').tap();
+    expect(await page.evaluate(() => D.floors.length), 'the empty floor is not left behind').toBe(0);
     await page.evaluate(() => go(1));
     await expect(title(page)).toHaveText('Step 3: Trace the outer wall with your finger');
     expect(await page.evaluate(() => D.plan.walls.length)).toBe(4);
+  });
+
+  test('after a reload, Undo still takes away a corner, and a door can still be deleted', async ({ page }) => {
+    await startByHand(page);
+    for (const c of HOUSE) await tapAt(page, c);
+    await page.reload();
+    await page.evaluate(() => go(1));
+    await page.locator('#side button[data-flow="undo"]').tap();
+    expect(await page.evaluate(() => D.flow.corners.length)).toBe(3);
+    await look(page);
+    await tapAt(page, HOUSE[3]);
+    await page.locator('#side button[data-flow="next"]').tap();
+    await page.locator('#side input[data-flowtool="door"]').tap();
+    await look(page);
+    await tapAt(page, P(100, 200));
+    await tapAt(page, P(100, 200));
+    expect(await page.evaluate(() => doors().length), 'a second tap does not add a second door').toBe(1);
+    await page.reload();
+    await page.evaluate(() => go(1));
+    await page.locator('#side button[data-flow="del"]').tap();
+    expect(await page.evaluate(() => D.openings.length)).toBe(0);
+  });
+
+  test('a picture with inner walls stays readable after the outer wall: no blur on open areas, stairs, lift and rooms', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 600; c.height = 400;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 400); g.lineWidth = 5; g.strokeRect(100, 80, 400, 240);
+      g.strokeRect(100, 80, 180, 120); g.strokeRect(380, 200, 120, 120); g.fillStyle = '#000'; g.font = '24px sans-serif'; g.fillText('Bedroom', 140, 145);
+      const d = fresh(); d.photo = { src: c.toDataURL('image/jpeg'), w: 600, h: 400 }; d.plan.names = [{ x: 190, y: 140, name: 'Bedroom' }]; Flow.start(d); loadDrawing(d);
+    });
+    await look(page, 0, 0, 600);
+    for (const c of [P(100, 80), P(500, 80), P(500, 320), P(100, 320)]) await tapAt(page, c);
+    await page.locator('#side button[data-flow="next"]').tap();
+    await expect(page.locator('#board [data-blur]')).toHaveCount(1);
+    for (const at of ['open', 'stairs', 'lift', 'rooms']) {
+      await page.evaluate(stage => { D.flow.at = stage; draw(); }, at);
+      await expect(page.locator('#board image')).toHaveCount(1);
+      await expect(page.locator('#board [data-blur]')).toHaveCount(0);
+    }
+    await look(page, 0, 0, 600);
+    await shot(page, '09-rooms-on-picture');
+    await slide(page, P(100, 80), P(280, 80), P(280, 200), P(100, 200), P(100, 80));
+    await expect(page.locator('#flowName')).toHaveValue('Bedroom');
+  });
+
+  test('an upper floor with no door is not locked at the rooms step', async ({ page }) => {
+    await startByHand(page);
+    await markHouse(page);
+    await page.evaluate(() => { change(() => { D.info.floor = '1st'; D.flow.at = 'done'; }); go(3); });
+    await expect(page.locator('#steps button').nth(4)).not.toHaveClass('locked');
+    await page.locator('#steps button').nth(4).click();
+    await expect(title(page)).toHaveText('Step 11: Confirm the centre');
   });
 });

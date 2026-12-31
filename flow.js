@@ -5,7 +5,7 @@
    How it fits: it lives on the drawing screen (internal step 1) while D.flow is set and not "done". app.js hands it the
    finger (grab, move, drop, tap), Back and Next. It only ADDS walls, room names, doors and windows to the drawing, so the
    centre, areas and directions are worked out by the same rules as before. A shape that would change the outer wall's
-   area is refused. A drawing without D.flow (an older one) is never touched by this file. */
+   area is refused, and any closed space outside the outer wall is named as an open one, so it is never counted as house. A drawing without D.flow (an older one) is never touched by this file. */
 const Flow = (() => {
   "use strict";
   const STAGES = ["corners", "outer", "open", "stairs", "lift", "rooms"];
@@ -89,11 +89,36 @@ const Flow = (() => {
     /* the slid length gives the width only when the size of the plan is known; a short touch gives the usual width */
     const width = D.measured && slid > px(12) ? Math.min(12, Math.max(1.5, Math.round(slid / D.perFt * 4) / 4)) : usual;
     const type = what === "door" ? "door" : "window", key = what === "gate" ? "g" : what === "door" ? "d" : "w";
+    const t = Math.min(.98, Math.max(.02, (t1 + t2) / 2));
+    /* never two openings in one place: sliding over one of the same kind moves it, anything else is refused */
+    const there = D.openings.find(o => o.wall === near.wall.id && Math.abs(o.t - t) * len < Math.max(px(20), Math.min(o.width, width) * D.perFt / 2));
+    if (there) {
+      if (sort(there) === what && slid > px(12)) { there.t = t; there.width = width; return true; }
+      toast(`${LETTER[sort(there)][0]}${there.no} is already there. Delete it first.`); return false;
+    }
     D.nextNo[key] ||= 1;
-    const o = { id: newId(), type, no: D.nextNo[key]++, wall: near.wall.id, t: Math.min(.98, Math.max(.02, (t1 + t2) / 2)), width, height: what === "door" ? 7 : what === "gate" ? 6 : 4, main: what === "door" && !D.openings.some(x => x.main) };
+    const o = { id: newId(), type, no: D.nextNo[key]++, wall: near.wall.id, t, width, height: what === "door" ? 7 : what === "gate" ? 6 : 4, main: what === "door" && !D.openings.some(x => x.main) };
     if (what === "gate") o.gate = true;
     D.openings.push(o);
     return true;
+  }
+
+  /* one opening is taken away (works at any time, also after a reload); a door stays marked as the main one */
+  function remove(id) {
+    change(() => {
+      D.openings = D.openings.filter(o => o.id !== id);
+      const first = D.openings.find(o => o.type === "door");
+      if (first && !D.openings.some(o => o.main)) first.main = true;
+    });
+  }
+  /* Undo on these screens: a half drawn shape first; on the corners screen the last corner; then the last change. After a
+     reload there is no change to take back, so the last door, window or gate goes. */
+  const canUndo = () => !!(pending || tapped.length || past.length || (at() === "corners" ? corners().length : (at() === "outer" || at() === "open") && D.openings.length));
+  function undo() {
+    if (pending || tapped.length) { forget(); return draw(); }
+    if (at() === "corners" && corners().length) return void change(() => { corners().pop(); });
+    if (past.length) return travel(past, future);
+    if ((at() === "outer" || at() === "open") && D.openings.length) remove(Math.max(...D.openings.map(o => o.id)));
   }
 
   /* ---- shapes: open areas, stairs, lift and rooms ---- */
@@ -153,26 +178,58 @@ const Flow = (() => {
     tapped = [];
     const pts = settle(raw, at() !== "open");
     if (pts) pending = pts;
+    /* a room name read from the picture or PDF that lies inside the shape is offered */
+    if (pts && at() === "rooms") name = (D.flow.names || []).find(n => E.inside(n, pts))?.name || "";
     draw();
   }
-  /* a point surely inside a shape */
-  const insidePoint = pts => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], c = pts[(i + 2) % pts.length], q = { x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3 }; if (E.inside(q, pts)) return q; } return pts[0]; };
   const topArea = () => E.rooms(P()).filter(f => !f.within).reduce((s, f) => s + f.area, 0);
-  /* draws the walls of the shape and names the space. Refused if a roofed shape would change the outer wall's area. */
+  /* a point of this space that is not in a space drawn inside it (a room's name must not land on its stairs) */
+  const inner = (f, faces) => faces.filter(g => g.within === f);
+  const own = (q, f, faces) => E.inside(q, f.pts) && !inner(f, faces).some(g => E.inside(q, g.pts));
+  function spot(f, faces) {
+    if (own(f.centre, f, faces)) return f.centre;
+    for (const d of [D.perFt * .5, D.perFt * .1, 1]) for (const [a, b] of sides(f.pts)) {
+      const len = E.dist(a, b) || 1;
+      for (const way of [1, -1]) for (const t of [.5, .15, .85]) {
+        const q = { x: a.x + (b.x - a.x) * t - way * d * (b.y - a.y) / len, y: a.y + (b.y - a.y) * t + way * d * (b.x - a.x) / len };
+        if (own(q, f, faces)) return q;
+      }
+    }
+    return f.pts[0];
+  }
+  /* names one space, leaving the names of the spaces inside it alone */
+  function nameFace(f, label, faces) {
+    const q = spot(f, faces);
+    P().names = P().names.filter(n => !own(n, f, faces));
+    P().names.push({ x: q.x, y: q.y, name: label });
+  }
+  const spaces = () => { const faces = E.rooms(P()); return { faces, list: faces.map(f => ({ f, q: spot(f, faces) })).sort((a, b) => b.f.net - a.f.net) }; };
+  /* draws the walls of the shape and names the spaces. Refused if a roofed shape would change the outer wall's area. */
   function addSpace(pts, label) {
     let refused = false;
-    const roofed = at() !== "open";
+    const stage = at(), roofed = stage !== "open", fixedName = n => n === "Stairs" || n === "Lift";
     const ok = change(() => {
       const before = topArea(), kept = JSON.stringify([D.plan, D.openings]);
+      const named = E.rooms(P()).filter(f => f.name).map(f => ({ name: f.name, pts: f.pts }));
       const reach = Math.min(px(6), D.perFt * .4);
       E.keepOpenings(P(), D.openings, () => pts.forEach((a, i) => E.addWall(P(), a, pts[(i + 1) % pts.length], reach)));
       D.openings = D.openings.filter(o => o.wall !== null);
-      const face = E.rooms(P()).filter(f => E.inside(insidePoint(f.pts), pts)).sort((a, b) => b.area - a.area)[0];
-      if (!face || roofed && Math.abs(topArea() - before) > before * .002) {
+      let now = spaces();
+      if (!now.list.some(s => E.inside(s.q, pts)) || roofed && Math.abs(topArea() - before) > before * .002) {
         const [plan, openings] = JSON.parse(kept); D.plan = plan; D.openings = openings; refused = true; return;
       }
-      E.setName(P(), face, label);
-      if (at() === "rooms") D.flow.rooms = (D.flow.rooms || 0) + 1;
+      /* a space that had a name keeps it in the part of it that lies outside the new shape */
+      named.forEach(o => {
+        const s = now.list.find(s => E.inside(s.q, o.pts) && !E.inside(s.q, pts));
+        if (s && s.f.name !== o.name) { nameFace(s.f, o.name, now.faces); now = spaces(); }
+      });
+      const mine = now.list.filter(s => E.inside(s.q, pts) && (fixedName(label) || !fixedName(s.f.name)));
+      const target = mine.find(s => !s.f.name) || (roofed ? mine[0] : null);
+      if (target) nameFace(target.f, label, now.faces);
+      /* open sky closed off by an open area (a courtyard, or where two areas overlap) is named too, so it is never house */
+      if (!roofed) for (let s; (s = (now = spaces()).list.find(s => !s.f.name && !E.inside(s.q, outline())));)
+        nameFace(s.f, named.find(o => E.inside(s.q, o.pts))?.name || (E.inside(s.q, pts) ? label : "Open area"), now.faces);
+      if (stage === "rooms") D.flow.rooms = (D.flow.rooms || 0) + 1;
     });
     if (refused) toast("That shape could not be added. Please draw it again, a little larger.");
     return ok && !refused;
@@ -197,16 +254,21 @@ const Flow = (() => {
   function allCorners() {
     const list = corners().map(p => ({ x: p.x, y: p.y }));
     if (list.length < 3) return toast("Mark at least 3 corners");
+    /* each tap was straightened against the one before; the side that closes the wall is straightened here */
+    const first = list[0], last = list[list.length - 1], slope = Math.abs(Math.atan2(first.y - last.y, first.x - last.x) * 180 / Math.PI);
+    if (slope < 7 || slope > 173) last.y = first.y; else if (Math.abs(slope - 90) < 7) last.x = first.x;
     if (crosses(list) || area(list) < D.perFt * D.perFt) return toast("The sides cross. Press Undo and mark the corners going round in order.");
     if (JSON.stringify(list) === JSON.stringify(D.flow.outer) && P().walls.length) return setStage("outer");
     if (D.flow.outer && (D.openings.length || D.plan.names.length) && !confirm("Change the outer wall? The doors, windows and rooms traced on this floor are removed.")) return;
+    /* room names read from the plan are set aside and offered as each room is traced */
+    const names = D.flow.names || D.plan.names.slice();
     const ok = change(() => {
       const plan = E.empty(); plan.next = D.plan.next;
       const ids = list.map(p => { const id = plan.next++; plan.nodes.push({ id, x: p.x, y: p.y }); return id; });
       ids.forEach((id, i) => plan.walls.push({ id: plan.next++, a: id, b: ids[(i + 1) % ids.length] }));
       D.plan = plan; D.openings = [];
       delete D.wallsSuggested; delete D.centreAt;
-      D.flow = { at: "outer", corners: list, outer: list };
+      D.flow = { at: "outer", corners: list, outer: list, names };
     });
     if (ok) { forget(); tool = "wall"; enter(); }
   }
@@ -311,9 +373,10 @@ const Flow = (() => {
   function wallSvg(k, strong) {
     const out = outline();
     let s = "";
-    E.rooms(P()).filter(f => f.name).forEach(f => {
-      const colour = TINTS[f.name] || "#ca8a04";
-      s += `<polygon data-space="${esc(f.name)}" points="${poly(f.pts)}" fill="${colour}" fill-opacity=".3" stroke="${colour}" stroke-width="${3 * k}"/>` + text(f.centre.x, f.centre.y, esc(f.name), 12, "#111", 600, k);
+    const faces = E.rooms(P());
+    faces.filter(f => f.name).sort((a, b) => b.area - a.area).forEach(f => {
+      const colour = TINTS[f.name] || "#ca8a04", q = spot(f, faces);
+      s += `<polygon data-space="${esc(f.name)}" points="${poly(f.pts)}" fill="${colour}" fill-opacity=".3" stroke="${colour}" stroke-width="${3 * k}"/>` + text(q.x, q.y, esc(f.name), 12, "#111", 600, k);
     });
     s += `<polygon data-outer points="${poly(out)}" fill="none" stroke="${strong ? "#111" : "#555"}" stroke-width="${(strong ? 9 : 3) * k}" stroke-linejoin="round"/>`;
     if (strong) sides(out).forEach(([a, b], i) => {
@@ -330,8 +393,8 @@ const Flow = (() => {
     if (D.photo && showPhoto) {
       const image = extra => `<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}"${extra}/>`;
       s += image("");
-      /* only the outer wall reads clearly: the rest is blurred, except a clear band along the wall */
-      if (pts.length > 2) {
+      /* while the outer wall is marked and traced only it reads clearly; after that the whole plan is needed, so no blur */
+      if (pts.length > 2 && (at() === "corners" || at() === "outer")) {
         const whole = `x="${x}" y="${y}" width="${w}" height="${h}"`, band = `<polygon points="${poly(pts)}" fill="${at() === "corners" ? "#fff" : "none"}" stroke="#000" stroke-width="${30 * k}" stroke-linejoin="round"/>`;
         s += `<mask id="flowMask" maskUnits="userSpaceOnUse" ${whole}><rect ${whole} fill="${at() === "corners" ? "#000" : "#fff"}"/>${band}</mask><g data-blur mask="url(#flowMask)"><rect ${whole} fill="#fff"/>${image(` style="filter:blur(${3 * k}px)" opacity=".5"`)}</g>`;
       }
@@ -365,7 +428,7 @@ const Flow = (() => {
   function map() {
     const out = outline(), xs = out.map(p => p.x), ys = out.map(p => p.y), m = D.perFt * 2;
     const box = [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) - Math.min(...xs) + 2 * m, Math.max(...ys) - Math.min(...ys) + 2 * m];
-    return `<p>Green is traced, black is still to do. The whole wall:</p><svg id="flowMap" viewBox="${box.join(" ")}">${wallSvg(Math.max(box[2] / 300, box[3] / 120), true)}</svg>`;
+    return `<svg id="flowMap" role="img" aria-label="The whole wall: green is traced, black is still to do" viewBox="${box.join(" ")}">${wallSvg(Math.max(box[2] / 300, box[3] / 80), true)}</svg>`;
   }
 
   /* ---- the buttons under the drawing. The outer wall and the rooms use the Next in the bottom bar, which is always in sight. ---- */
@@ -377,14 +440,15 @@ const Flow = (() => {
     /* Undo can bring back an earlier stage: a shape half drawn in another stage is dropped */
     if (seen !== D.fid + stage) { seen = D.fid + stage; forget(); }
     const undo = button("undo", "↶ Undo");
+    const wrong = D.openings.length ? `<div class="row">${D.openings.map(o => `<button data-flow="del" data-id="${o.id}">✕ Delete ${label(o)}</button>`).join("")}</div>` : "";
     if (stage === "corners") return `<div class="row">${undo}${button("next", "All corners marked", true)}</div><p>${corners().length} corner(s) marked.</p><div class="row">${P().walls.length && !D.flow.outer ? button("leave", "Use the walls found in my picture") : button("leave", "Draw walls by hand instead")}</div>`;
     if (stage === "outer") {
-      return `<div class="row flowtools">${[["wall", "Wall"], ["door", "Door"], ["window", "Window"], ["gate", "Gate"]].map(([v, l]) => radio("flowtool", v, l, tool === v)).join("")}</div>`
-        + doors().map(o => box(`flowmain="${o.id}"`, `Door ${label(o)} is the main door`, o.main)).join("")
+      return `<div class="row flowtools">${[["wall", "Wall"], ["door", "Door"], ["window", "Window"], ["gate", "Gate"]].map(([v, l]) => radio("flowtool", v, l, tool === v)).join("")}</div>` + map()
         + box("flowok", "<b>I confirm: this is the outer wall</b>", D.flow.ok, !allTraced())
-        + `<div class="row">${button("side", "Next wall")}${button("whole", "Whole wall")}${undo}</div>` + map();
+        + doors().map(o => box(`flowmain="${o.id}"`, `Door ${label(o)} is the main door`, o.main)).join("")
+        + `<div class="row">${button("side", "Next wall")}${button("whole", "Whole wall")}${undo}</div>` + wrong;
     }
-    if (stage === "open") return `<div class="row flowtools">${KINDS.map(([v, l]) => radio("flowkind", v, l, kind === v)).join("")}</div><div class="row">${undo}${pending ? button("add", "Add another", true) : ""}${button("skip", "Skip")}${button("next", "Next", !pending)}</div>`;
+    if (stage === "open") return `<div class="row flowtools">${KINDS.map(([v, l]) => radio("flowkind", v, l, kind === v)).join("")}</div><div class="row">${undo}${pending ? button("add", "Add another", true) : ""}${button("skip", "Skip")}${button("next", "Next", !pending)}</div>` + wrong;
     if (stage !== "rooms") return `<div class="row">${undo}${button("skip", "Skip")}${button("next", "Next", true)}</div>`;
     return (pending ? `<label for="flowName">Room name</label><input id="flowName" data-flowname maxlength="40" list="flowNames" value="${esc(name)}" placeholder="Kitchen"><datalist id="flowNames">${ROOMS.filter(r => !COUNTABLE.includes(r)).map(r => `<option value="${esc(r)}">`).join("")}</datalist>` : "")
       + `<div class="row">${button("add", "Next room", !!pending)}${button("skip", "Skip")}${undo}</div>`
@@ -405,7 +469,8 @@ const Flow = (() => {
     if (act === "next") next();
     else if (act === "skip") skip();
     else if (act === "add") { if (!pending) toast(at() === "rooms" ? "Slide round the next room first" : "Slide round the next area first"); else keep(); }
-    else if (act === "undo") { if (pending || tapped.length) { forget(); draw(); } else travel(past, future); }
+    else if (act === "undo") undo();
+    else if (act === "del") remove(+t.dataset.id);
     else if (act === "side") zoomSide((side + 1) % outline().length);
     else if (act === "whole") fit();
     else if (act === "leave") { if (change(() => { delete D.flow; })) { go(1); } }
@@ -415,7 +480,7 @@ const Flow = (() => {
     const t = e.target, d = t.dataset;
     if (d.floorpick !== undefined) { t.blur(); return pickFloor(d.floorpick); }
     if (!on()) return;
-    if (d.flowtool !== undefined) { tool = d.flowtool; t.blur(); draw(); }
+    if (d.flowtool !== undefined) { t.blur(); choose(d.flowtool); }
     else if (d.flowkind !== undefined) { kind = d.flowkind; t.blur(); draw(); }
     else if (d.flowmain !== undefined) change(() => D.openings.forEach(o => { if (o.type === "door") o.main = t.checked && o.id === +d.flowmain; }));
     else if ("flowok" in d) change(() => { D.flow.ok = t.checked; });
@@ -425,13 +490,19 @@ const Flow = (() => {
   /* ---- step 1: one floor at a time ---- */
   function pickFloor(floor) {
     if (floor === D.info.floor) return draw();
-    const there = D.floors.find(f => f.floor === floor);
-    if (there) switchFloor(there.fid);
-    else if (P().walls.length || D.photo) addFloor(false, floor);
-    else transactNow("This change", () => { D.info.floor = floor; });
+    const there = D.floors.find(f => f.floor === floor), bare = !P().walls.length && !D.photo && !D.items.length && !(D.flow && D.flow.corners && D.flow.corners.length);
+    if (there) {
+      const left = D.fid;
+      switchFloor(there.fid);
+      /* a floor with nothing on it is not left behind */
+      if (bare && D.fid !== left) transactNow("This change", () => { D.floors = D.floors.filter(f => f.fid !== left); });
+    } else if (bare) transactNow("This change", () => { D.info.floor = floor; });
+    /* a floor is never added by one tap */
+    else if (confirm(`Add the ${floor} floor as a new floor? The ${D.info.floor} floor is kept. (To rename the open floor, press Cancel and use “Name of the open floor”.)`)) addFloor(false, floor);
     draw();
   }
   const floorPick = () => `<div class="floorpick" role="radiogroup" aria-label="Which floor now?">${[["Ground", "Ground floor"], ["1st", "First floor"], ["2nd", "Second floor"], ["Basement", "Basement"]].map(([v, l]) => radio("floorpick", v, l, D.info.floor === v)).join("")}</div>`;
 
-  return { on, start, enter, next, back, grab, move, drop, tap, svg: svgBody, panel, hint, reason, floorPick };
+  const choose = what => { tool = what; draw(); };
+  return { on, start, enter, next, back, undo, canUndo, keep, remove, choose, grab, move, drop, tap, svg: svgBody, panel, hint, reason, floorPick };
 })();

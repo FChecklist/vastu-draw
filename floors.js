@@ -146,7 +146,7 @@ function buildingView() {
   const problems = [];
   for (const f of floors) {
     if (!onFloor(f, () => rooms().length)) problems.push(f.wallsSuggested ? `${f.floor} floor: confirm its walls (step 2)` : `${f.floor} floor: close its outer walls (step 2)`);
-    else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step 5)`);
+    else if (many && !anchor(f)) problems.push(`${f.floor} floor: choose its common point (step ${stepNum(4)})`);
   }
   const view = { mode: "building", title: "Whole building (" + floors.map(f => f.floor).join(", ") + ")", faces: [], sk: f => f.out, c: null, pts: [], pf: base.perFt,
     ready: false, why: problems.join(". "), doors: [], items: [], layer: () => "" };
@@ -198,7 +198,7 @@ function scopeBar(v) {
 function reportPage(v, heading) {
   if (!v.c) return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.why || "Not closed yet.")}</p>`;
   const chakra = chakraSvg(v, 800, false), chart = chartSvg(v.faces, v.c, v.sk), area = Math.round(v.c.area / v.pf / v.pf);
-  if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step 5, on every floor used) and North (step 6) confirmed.</p>`;
+  if (!v.ready) return `<h3 class="page">${esc(heading)}</h3><p>Counted area ${area} sq ft. Directions need the centre (step ${stepNum(4)}, on every floor used) and North (step ${stepNum(5)}) confirmed.</p>`;
   return `<h3 class="page">${esc(heading)}</h3><p>${esc(v.title)} · counted area ${area} sq ft</p><svg viewBox="${chakra.box}">${chakra.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}
     <h4>Doors</h4>${doorTable(v)}<h4>Items</h4>${itemTable(v)}<h4>Area by direction</h4><svg viewBox="0 0 750 360">${chart.body}</svg>${zoneTable(chart, v.pf)}`;
 }
