@@ -98,3 +98,20 @@ test('Undo takes a corner away after a reload and after going Back from the wall
   assert.equal(c.data().flow.at, 'corners');
   assert.equal(c.data().flow.corners.length, 3);
 });
+for (const [what, shape] of [['a narrow garden drawn round the whole house', [-30, -30, 430, 330]], ['a verandah on three sides drawn as one box', [-60, 0, 460, 360]]]) test(`${what} leaves the house counted`, () => {
+  const c = make(); corners(c, RECT); const before = same(c);
+  stage(c, 'open'); slide(c, box(...shape)); c.Flow.next();
+  const after = same(c);
+  assert.deepEqual([after.sqft, after.centre], [before.sqft, before.centre]);
+  assert.deepEqual(after.names.sort(), ['', 'Verandah'], 'the house is not named after the open area');
+});
+test('stairs keep their name after a hall round them and rooms that take most of the hall', () => {
+  const c = make(); corners(c, RECT);
+  stage(c, 'stairs'); slide(c, [P(20, 20), P(200, 200)]); c.Flow.next();
+  for (const [name, shape] of [['Hall', [0, 0, 400, 300]], ['Dining', [200, 0, 400, 300]], ['Study', [0, 220, 200, 300]]]) {
+    stage(c, 'rooms'); c.data().flow.names = [{ x: (shape[0] + shape[2]) / 2, y: (shape[1] + shape[3]) / 2, name }];
+    slide(c, box(...shape)); c.Flow.keep();
+  }
+  const names = c.state().names;
+  assert.ok(names.includes('Stairs'), names.join());
+});

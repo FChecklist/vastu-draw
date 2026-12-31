@@ -220,10 +220,11 @@ const Flow = (() => {
       }
       /* a space that had a name keeps it in the part of it that lies outside the new shape */
       named.forEach(o => {
-        const s = now.list.find(s => E.inside(s.q, o.pts) && !E.inside(s.q, pts));
+        const s = now.list.find(s => E.inside(s.q, o.pts) && !E.inside(s.q, pts) && (fixedName(o.name) || !fixedName(s.f.name)));
         if (s && s.f.name !== o.name) { nameFace(s.f, o.name, now.faces); now = spaces(); }
       });
-      const mine = now.list.filter(s => E.inside(s.q, pts) && (fixedName(label) || !fixedName(s.f.name)));
+      /* an open area drawn all round the house also encloses it: only the spaces outside the outer wall are its own */
+      const mine = now.list.filter(s => E.inside(s.q, pts) && (roofed || !E.inside(s.q, outline())) && (fixedName(label) || !fixedName(s.f.name)));
       const target = mine.find(s => !s.f.name) || (roofed ? mine[0] : null);
       if (target) nameFace(target.f, label, now.faces);
       /* open sky closed off by an open area (a courtyard, or where two areas overlap) is named too, so it is never house */
