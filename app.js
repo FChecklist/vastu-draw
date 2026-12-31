@@ -118,7 +118,7 @@ function planChanged(old){
 /* round 28: whether the last change was saved. A toast that says something about a change is shown only when it was (see edit.js) */
 let lastChangeOk=true;
 function commit(before){const s=takeState(before);/* round 26: a failed save puts the drawing, its Undo list and photo sets back as they were before this edit */
- if(before!==snapshot()){planChanged(JSON.parse(before));past.push(before);if(past.length>40)past.shift();future=[]}
+ if(before!==snapshot()){planChanged(JSON.parse(before));if(typeof dropStaleNorth==="function")dropStaleNorth();past.push(before);if(past.length>40)past.shift();future=[]}
  if(save()){lastChangeOk=true;return true}
  lastChangeOk=false;putBackDrawing(s);toast(refusedMessage("This change"));return false}
 /* VDRW 1.1.0 round 26: ONE rule for every change to the drawing and its photos (transact).
@@ -350,7 +350,6 @@ function chartSvg(r,c,sk=skip){
 function zoneTable(z,pf){const names=l=>E.DIRS.filter((_,i)=>z.level[i]===l).join(", ")||"none",off=v=>{const d=((v-z.avg)/z.total*100).toFixed(1);return(+d>0?"+":"")+(+d===0?"0.0":d)};
  return`<p>Average of a zone: <b>${sqft(z.avg,pf)} sq ft (${z.pc(z.avg)})</b><br>Largest: <b>${E.DIRS[z.a.indexOf(z.max)]} ${z.pc(z.max)}</b> · Smallest: <b>${E.DIRS[z.a.indexOf(z.min)]} ${z.pc(z.min)}</b></p><p><b style="color:${LEVEL.higher}">Higher:</b> ${names("higher")}<br><b style="color:${LEVEL.balanced}">Balanced:</b> ${names("balanced")}<br><b style="color:${LEVEL.lower}">Lower:</b> ${names("lower")}</p><table><tr><th>Zone</th><th>Sq ft</th><th>Share</th><th>+/- avg</th><th>Level</th></tr>${z.a.map((v,n)=>`<tr><td>${E.DIRS[n]}</td><td>${sqft(v,pf)}</td><td>${z.pc(v)}</td><td>${off(v)}</td><td style="color:${LEVEL[z.level[n]]}">${z.level[n]}</td></tr>`).join("")}</table><p>Upper line ${z.pc(z.upper)}, lower line ${z.pc(z.lower)}. Higher is above the upper line, lower is below the lower line.</p>`}
 function draw(){
- if(typeof dropStaleNorth==="function")dropStaleNorth();
  if(!svg.clientWidth)return;
  const r=rooms(),c=centre(r),k=1/scale(),h=view.w*svg.clientHeight/svg.clientWidth;
  let box=`${view.x} ${view.y} ${view.w} ${h}`,body="",par="xMinYMin meet";

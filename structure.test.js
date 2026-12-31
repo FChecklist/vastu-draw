@@ -37,6 +37,7 @@ const ALLOWED = {
   safeMerge: 'a wall-end join, called only inside a drag or wall edit that is then committed (commit puts it back if refused)',
   addWall: 'a helper called only inside a wall tap or drawing step, which is then committed (commit puts it back if refused)',
   editDrag: 'the live preview of a drag or nudge; the release commits it, or puts the drawing back if refused',
+  dropStaleNorth: 'VD-01: called only from commit, before it saves, like planChanged',
   addPhoto: 'photo add: one atomic photo step (busy lock held); it does not change the saved drawing, so there is no save to refuse',
 };
 // Single lines that are allowed wherever they sit: each one is a revert or a check that never saves.
