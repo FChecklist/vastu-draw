@@ -5,9 +5,13 @@
 # The offline worker itself must be checked on every visit, so a new version is noticed at once.
 /sw.js
   Cache-Control: no-cache
-# Basic browser protections for every page. No Content-Security-Policy yet:
-# the app uses inline styles and scripts, so a CSP needs its own test first.
+# Basic browser protections for every page.
+# Content-Security-Policy (VDR-11): scripts only from this site (plus WebAssembly, for the text reader); no inline script.
+# Inline styles stay allowed: the screens set them. e2e/csp.spec.js runs the app under this exact policy.
+# Camera and location are switched off for the page: no code uses them (choosing or taking a photo through the file box
+# does not need this permission). If sync is switched on from another address, add that address to connect-src.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(self), geolocation=(self)
+  Permissions-Policy: camera=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'
