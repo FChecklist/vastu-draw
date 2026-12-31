@@ -62,10 +62,12 @@ function showCompass() {
 function takeReading(which, value) {
   const key = which.startsWith("in") ? "readings" : "readingsOut", list = [...(D.info[key] || ["", "", ""])];
   list[+which.slice(-1)] = value; /* round 27: one transactNow: a reading that cannot be saved is not kept */
-  transactNow("This reading", () => { D.info[key] = list; }); showCompass();
+  transactNow("This reading", () => { D.info[key] = list; if (D.northFrom === "compass" && compassState().top === null) D.mapped = false; /* readings rubbed out: the compass no longer says where North is */ }); showCompass();
 }
 /* when a field is left: turn the drawing to match */
 function useCompass() {
+  /* VD-01: compass readings move North only when the compass is the chosen source, so the report cannot name one source for another's value. A drawing confirmed before the question existed works as before. */
+  if (D.northFrom !== "compass" && !(D.mapped && !D.northFrom)) return;
   const c = compassState();
   if (c.top !== null && Math.abs(c.top - D.north) > .05) setNorth(c.top);
 }
