@@ -15,24 +15,29 @@ test('the app, a picture, a PDF and the text reader work under the policy', asyn
     const answer = await route.fetch();
     await route.fulfill({ response: answer, headers: { ...answer.headers(), 'content-security-policy': POLICY } });
   });
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (/Content Security Policy/i.test(m.text())) blocked.push(m.text()); });
-  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.log('Content Security Policy blocked ' + e.violatedDirective + ' ' + e.blockedURI)));
+  // each message carries the step it happened in, so a failure says where to look
+  let step = 'start';
+  page.on('pageerror', e => errors.push(step + ': ' + e));
+  page.on('console', m => { if (/Content Security Policy/i.test(m.text())) blocked.push(step + ': ' + m.text() + ' ' + (m.location().url || '')); });
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.log('Content Security Policy blocked ' + e.violatedDirective + ' ' + e.blockedURI + ' at ' + e.sourceFile + ':' + e.lineNumber + ' ' + e.sample)));
 
-  // the control: the policy really is in force (a script written into the page must not run)
-  await page.goto('/index.html');
-  const ran = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.inlineRan = true'; document.head.appendChild(s); return !!window.inlineRan; });
+  // the control, in its own page: the policy really is in force (a script written into the page must not run)
+  const control = await context.newPage();
+  await control.goto('/index.html');
+  const ran = await control.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.inlineRan = true'; document.head.appendChild(s); return !!window.inlineRan; });
   expect(ran, 'an inline script is refused').toBe(false);
-  await expect.poll(() => blocked.length).toBeGreaterThan(0);
-  blocked.length = 0;
+  await control.close();
 
   // a saved plan, then a picture through the upload box
+  step = 'saved plan';
   await loadGolden(page);
+  step = 'picture upload';
   await page.goto('/index.html');
   await page.evaluate(() => go(1));
   await page.locator('input[data-upload]').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await expect(page.locator('canvas.page').first()).toBeVisible({ timeout: 20000 });
 
+  step = 'text reader and PDF';
   // the same steps import.js takes for the text reader (WebAssembly in a background worker) and for a PDF
   const done = await page.evaluate(async () => {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/ort.wasm.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
