@@ -296,8 +296,9 @@ function planSvg(r,k,o={}){
  if(traced)s+=`<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".55"/>`;
  const suggested=!!D.wallsSuggested;
  const only=o.only,wallOn=w=>!only||onOutline({x:(E.node(P(),w.a).x+E.node(P(),w.b).x)/2,y:(E.node(P(),w.a).y+E.node(P(),w.b).y)/2},only);
- /* larger spaces first, so that a space all round another is not painted over it */
- [...(only||r)].sort((a,b)=>b.area-a.area).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.18:.95}"/>`);
+ /* a space inside another is painted after it, so it is not painted over; with nothing nested the order is unchanged */
+ const depth=f=>f.within?1+depth(f.within):0;
+ [...(only||r)].sort((a,b)=>depth(a)-depth(b)).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.18:.95}"/>`);
  /* VDRW 1.3.0: walls the software found are orange and dashed until the user confirms them; on the chakras only confirmed walls are drawn */
  if(!(suggested&&o.faint))P().walls.filter(wallOn).forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on||suggested?"#c8650a":"#1c2b3a",(on?8:5)*k,suggested&&!on?`data-suggested="1" stroke-linecap="round" stroke-dasharray="${9*k} ${7*k}"`:'stroke-linecap="round"')});
  D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q||only&&!onOutline(q,only))return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
