@@ -128,8 +128,10 @@ test.describe('nothing is covered at 360 x 740', () => {
 
   test('step 2: the explanation and the confirm button are both in sight', async ({ page }) => {
     await sample(page);
-    expect(await clear(page.locator('#side button[data-wallsok]'))).toBe(true);
-    expect(await clear(page.locator('#side p.warn'))).toBe(true);
+    /* asked again until true: the panel is rebuilt by the redraw that follows loading the sample, and a check that caught the
+       old button (no longer on the page) failed once in CI. A covered button stays false and still fails. */
+    await expect.poll(() => clear(page.locator('#side button[data-wallsok]'))).toBe(true);
+    await expect.poll(() => clear(page.locator('#side p.warn'))).toBe(true);
   });
 
   test('steps 5 and 6: every box can be filled in, and the confirm button stays in sight', async ({ page }) => {

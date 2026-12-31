@@ -296,13 +296,15 @@ function planSvg(r,k,o={}){
  if(traced)s+=`<image href="${imgSrc(D.photo.src)}" width="${D.photo.w}" height="${D.photo.h}" opacity=".55"/>`;
  const suggested=!!D.wallsSuggested;
  const only=o.only,wallOn=w=>!only||onOutline({x:(E.node(P(),w.a).x+E.node(P(),w.b).x)/2,y:(E.node(P(),w.a).y+E.node(P(),w.b).y)/2},only);
- (only||r).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.18:.95}"/>`);
+ /* larger spaces first, so that a space all round another is not painted over it */
+ [...(only||r)].sort((a,b)=>b.area-a.area).forEach(f=>s+=`<polygon points="${f.pts.map(p=>p.x+","+p.y).join(" ")}" fill="${TINT[f.name]||"#eef3f2"}" fill-opacity="${traced?.35:o.faint?.18:.95}"/>`);
  /* VDRW 1.3.0: walls the software found are orange and dashed until the user confirms them; on the chakras only confirmed walls are drawn */
  if(!(suggested&&o.faint))P().walls.filter(wallOn).forEach(w=>{const on=sel?.t==="wall"&&sel.id===w.id;s+=line(E.node(P(),w.a),E.node(P(),w.b),on||suggested?"#c8650a":"#1c2b3a",(on?8:5)*k,suggested&&!on?`data-suggested="1" stroke-linecap="round" stroke-dasharray="${9*k} ${7*k}"`:'stroke-linecap="round"')});
  D.openings.forEach(op=>{const q=E.openingPoint(P(),op);if(!q||only&&!onOutline(q,only))return;const w=P().walls.find(x=>x.id===op.wall),a=E.node(P(),w.a),b=E.node(P(),w.b),L=E.dist(a,b)||1,half=Math.min(op.width*D.perFt,L)/2,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L},on=sel?.t==="op"&&sel.id===op.id;
   s+=line({x:q.x-u.x*half,y:q.y-u.y*half},{x:q.x+u.x*half,y:q.y+u.y*half},on?"#c8650a":op.type==="door"?"#8a5a2b":op.gate?"#7c3aed":"#3b8fd0",9*k)+text(q.x,q.y-12*k,label(op)+(op.main?" main":""),10,"#1c2b3a",700,k)});
  if(o.paint)s+=paintSvg(k);
- if(o.names!==false)(only||r).forEach(f=>s+=text(f.centre.x,f.centre.y,esc(roomName(f,r.indexOf(f))),13,"#1c2b3a",600,k));
+ /* the name of a space all round another (a garden round the house) is not written inside that other one */
+ if(o.names!==false)(only||r).forEach(f=>{const q=r.some(g=>g.within===f&&E.inside(f.centre,g.pts))?E.pointIn(f,r):f.centre;s+=text(q.x,q.y,esc(roomName(f,r.indexOf(f))),13,"#1c2b3a",600,k)});
  if(o.items!==false)D.items.filter(it=>!only||only.some(f=>E.inside(it,f.pts))).forEach(it=>{const w=it.l*D.perFt,h=it.w*D.perFt,on=sel?.t==="item"&&sel.id===it.id;
   s+=`<g transform="translate(${it.x} ${it.y}) rotate(${+it.rot})">${Pictures.picture(it.name,w,h,esc(D.marks["i"+it.id]?.hex||it.colour))}${on?`<rect x="${-w/2-4*k}" y="${-h/2-4*k}" width="${w+8*k}" height="${h+8*k}" fill="none" stroke="#c8650a" stroke-width="${2*k}"/>`:""}</g>`+text(it.x-w/2,it.y-h/2,"O"+(+it.no),10,"#1c2b3a",700,k);
   if(it.face!=null){const v=[[0,-1],[1,0],[0,1],[-1,0]][it.face],e={x:it.x+v[0]*26*k,y:it.y+v[1]*26*k};s+=line(it,e,"#d11f1f",2*k)+`<circle cx="${e.x}" cy="${e.y}" r="${4*k}" fill="#d11f1f"/>`}});
@@ -681,7 +683,7 @@ const plainObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
 const listOk=a=>Array.isArray(a)&&a.every(v=>typeof v==="string"||isNum(v));
 /* where the step by step tracing of a floor stands (see flow.js). A record that cannot be used is dropped; the drawing itself is kept. */
 const pointsOk=l=>Array.isArray(l)&&l.every(p=>p&&isNum(p.x)&&isNum(p.y));
-const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.names==null||pointsOk(f.names)&&f.names.every(n=>typeof n.name==="string"))&&(f.outer==null||pointsOk(f.outer))
+const flowOk=f=>plainObj(f)&&["corners","outer","open","stairs","lift","rooms","done"].includes(f.at)&&(f.corners==null||pointsOk(f.corners))&&(f.names==null||pointsOk(f.names)&&f.names.every(n=>typeof n.name==="string"))&&(f.outer==null||pointsOk(f.outer))&&(f.shapes==null||Array.isArray(f.shapes)&&f.shapes.every(s=>plainObj(s)&&typeof s.label==="string"&&typeof s.roofed==="boolean"&&pointsOk(s.pts)))
  &&(f.at==="done"||(f.at==="corners"?!!f.corners:!!f.outer&&f.outer.length>2))&&(f.cov==null||Array.isArray(f.cov)&&f.cov.every(v=>typeof v==="string"));
 /* why a drawing cannot be used, in plain words ("" when it can) */
 function drawingProblem(d,pics,noRender){

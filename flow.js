@@ -5,7 +5,9 @@
    How it fits: it lives on the drawing screen (internal step 1) while D.flow is set and not "done". app.js hands it the
    finger (grab, move, drop, tap), Back and Next. It only ADDS walls, room names, doors and windows to the drawing, so the
    centre, areas and directions are worked out by the same rules as before. A shape that would change the outer wall's
-   area is refused, and any closed space outside the outer wall is named as an open one, so it is never counted as house. A drawing without D.flow (an older one) is never touched by this file. */
+   area is refused. Room names are worked out from the record of what was traced, never carried from space to space (see
+   "names" below), so what is outside the outer wall is never house. A drawing without D.flow (an older one) is never
+   touched by this file. */
 const Flow = (() => {
   "use strict";
   const STAGES = ["corners", "outer", "open", "stairs", "lift", "rooms"];
@@ -183,53 +185,47 @@ const Flow = (() => {
     draw();
   }
   const topArea = () => E.rooms(P()).filter(f => !f.within).reduce((s, f) => s + f.area, 0);
-  /* a point of this space that is not in a space drawn inside it (a room's name must not land on its stairs) */
-  const inner = (f, faces) => faces.filter(g => g.within === f);
-  const own = (q, f, faces) => E.inside(q, f.pts) && !inner(f, faces).some(g => E.inside(q, g.pts));
-  function spot(f, faces) {
-    if (own(f.centre, f, faces)) return f.centre;
-    for (const d of [D.perFt * .5, D.perFt * .1, 1]) for (const [a, b] of sides(f.pts)) {
-      const len = E.dist(a, b) || 1;
-      for (const way of [1, -1]) for (const t of [.5, .15, .85]) {
-        const q = { x: a.x + (b.x - a.x) * t - way * d * (b.y - a.y) / len, y: a.y + (b.y - a.y) * t + way * d * (b.x - a.x) / len };
-        if (own(q, f, faces)) return q;
-      }
-    }
-    return f.pts[0];
+
+  /* ---- names ----
+     The walls cut the drawing into spaces. What a space is called is never carried over from the drawing as it was: every
+     time it is worked out afresh from the record of what was traced (D.flow.shapes) and the traced outer wall. So the
+     order of drawing cannot change it.
+       Inside the outer wall is covered: a space there takes a name only from stairs, lift and rooms, else it is house.
+       Outside it is open sky: a space there takes a name only from open areas, else it is "Open area". It is never house.
+       Where shapes overlap, stairs and lift win over a room, and then the smaller shape wins. */
+  const fixed = s => s.label === "Stairs" || s.label === "Lift";
+  const first = (a, b) => fixed(b) - fixed(a) || Math.round(area(a.pts) - area(b.pts)) || a.label.localeCompare(b.label);
+  const spaces = () => { const faces = E.rooms(P()); return faces.map(f => { const q = E.pointIn(f, faces); return { f, q, covered: E.inside(q, outline()) }; }); };
+  const called = (q, covered) => D.flow.shapes.filter(s => s.roofed === covered && E.inside(q, s.pts)).sort(first)[0]?.label || (covered ? "" : "Open area");
+  /* the same outline given again is a correction: the new entry takes the old one's place */
+  const alike = (a, b) => [[a, b], [b, a]].every(([p, q]) => p.every(v => onLine(v, q).d <= Math.min(px(18), D.perFt * .75)));
+  function record(shape, replaces) {
+    D.flow.shapes = D.flow.shapes.filter(s => !(s.roofed === shape.roofed && replaces(s) && alike(s.pts, shape.pts))).concat([shape]);
   }
-  /* names one space, leaving the names of the spaces inside it alone */
-  function nameFace(f, label, faces) {
-    const q = spot(f, faces);
-    P().names = P().names.filter(n => !own(n, f, faces));
-    P().names.push({ x: q.x, y: q.y, name: label });
+  /* a name changed by hand on another screen (the Rooms list) goes into the record first, so it is not undone here */
+  function adopt() {
+    D.flow.shapes ||= [];
+    spaces().forEach(({ f, q, covered }) => { if (f.name !== called(q, covered)) record({ label: f.name, pts: f.pts.map(p => ({ x: p.x, y: p.y })), roofed: covered }, () => true); });
   }
-  const spaces = () => { const faces = E.rooms(P()); return { faces, list: faces.map(f => ({ f, q: spot(f, faces) })).sort((a, b) => b.f.net - a.f.net) }; };
-  /* draws the walls of the shape and names the spaces. Refused if a roofed shape would change the outer wall's area. */
+  const rename = () => { P().names = spaces().map(({ q, covered }) => ({ x: q.x, y: q.y, name: called(q, covered) })).filter(n => n.name); };
+
+  /* draws the walls of the shape, records it and names every space. Refused if a roofed shape would change the outer
+     wall's area, or if nothing is left for the new shape to name. */
   function addSpace(pts, label) {
     let refused = false;
-    const stage = at(), roofed = stage !== "open", fixedName = n => n === "Stairs" || n === "Lift";
+    const stage = at(), roofed = stage !== "open";
     const ok = change(() => {
-      const before = topArea(), kept = JSON.stringify([D.plan, D.openings]);
-      const named = E.rooms(P()).filter(f => f.name).map(f => ({ name: f.name, pts: f.pts }));
+      const before = topArea(), kept = JSON.stringify([D.plan, D.openings, D.flow]);
+      adopt();
+      record({ label, pts, roofed }, s => fixed(s) === fixed({ label }));
       const reach = Math.min(px(6), D.perFt * .4);
       E.keepOpenings(P(), D.openings, () => pts.forEach((a, i) => E.addWall(P(), a, pts[(i + 1) % pts.length], reach)));
       D.openings = D.openings.filter(o => o.wall !== null);
-      let now = spaces();
-      if (!now.list.some(s => E.inside(s.q, pts)) || roofed && Math.abs(topArea() - before) > before * .002) {
-        const [plan, openings] = JSON.parse(kept); D.plan = plan; D.openings = openings; refused = true; return;
+      rename();
+      const named = P().names.some(n => n.name === label && E.inside(n, pts) && E.inside(n, outline()) === roofed);
+      if (!named || roofed && Math.abs(topArea() - before) > before * .002) {
+        [D.plan, D.openings, D.flow] = JSON.parse(kept); refused = true; return;
       }
-      /* a space that had a name keeps it in the part of it that lies outside the new shape */
-      named.forEach(o => {
-        const s = now.list.find(s => E.inside(s.q, o.pts) && !E.inside(s.q, pts) && (fixedName(o.name) || !fixedName(s.f.name)));
-        if (s && s.f.name !== o.name) { nameFace(s.f, o.name, now.faces); now = spaces(); }
-      });
-      /* an open area drawn all round the house also encloses it: only the spaces outside the outer wall are its own */
-      const mine = now.list.filter(s => E.inside(s.q, pts) && (roofed || !E.inside(s.q, outline())) && (fixedName(label) || !fixedName(s.f.name)));
-      const target = mine.find(s => !s.f.name) || (roofed ? mine[0] : null);
-      if (target) nameFace(target.f, label, now.faces);
-      /* open sky closed off by an open area (a courtyard, or where two areas overlap) is named too, so it is never house */
-      if (!roofed) for (let s; (s = (now = spaces()).list.find(s => !s.f.name && !E.inside(s.q, outline())));)
-        nameFace(s.f, named.find(o => E.inside(s.q, o.pts))?.name || (E.inside(s.q, pts) ? label : "Open area"), now.faces);
       if (stage === "rooms") D.flow.rooms = (D.flow.rooms || 0) + 1;
     });
     if (refused) toast("That shape could not be added. Please draw it again, a little larger.");
@@ -376,8 +372,10 @@ const Flow = (() => {
     let s = "";
     const faces = E.rooms(P());
     faces.filter(f => f.name).sort((a, b) => b.area - a.area).forEach(f => {
-      const colour = TINTS[f.name] || "#ca8a04", q = spot(f, faces);
-      s += `<polygon data-space="${esc(f.name)}" points="${poly(f.pts)}" fill="${colour}" fill-opacity=".3" stroke="${colour}" stroke-width="${3 * k}"/>` + text(q.x, q.y, esc(f.name), 12, "#111", 600, k);
+      const colour = TINTS[f.name] || "#ca8a04", q = E.pointIn(f, faces);
+      /* a space all round another (a garden round the house) is not tinted over what is inside it */
+      const d = [f, ...faces.filter(g => g.within === f)].map(g => "M" + poly(g.pts).replaceAll(" ", "L") + "Z").join("");
+      s += `<path data-space="${esc(f.name)}" d="${d}" fill-rule="evenodd" fill="${colour}" fill-opacity=".3" stroke="${colour}" stroke-width="${3 * k}"/>` + text(q.x, q.y, esc(f.name), 12, "#111", 600, k);
     });
     s += `<polygon data-outer points="${poly(out)}" fill="none" stroke="${strong ? "#111" : "#555"}" stroke-width="${(strong ? 9 : 3) * k}" stroke-linejoin="round"/>`;
     if (strong) sides(out).forEach(([a, b], i) => {
