@@ -141,7 +141,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       await look('report');
       await page.locator('#sheet button[data-close]').click();
       // the Sync box
-      await page.locator('#syncButton').click();
+      await page.evaluate(() => document.querySelector('#syncButton').click()); // hidden while sync is off
       await expect(page.locator('#syncBox')).toBeVisible();
       await look('Sync box');
       expect([...new Set(small)], 'tap targets under 44 x 44 px').toEqual([]);
@@ -179,7 +179,7 @@ test.describe('the step 4 search box and object rows at 360 x 740', () => {
 for (const viewport of [{ width: 1366, height: 768 }, { width: 1000, height: 700 }, { width: 360, height: 740 }]) {
   test.describe(`the other pages at ${viewport.width} x ${viewport.height}`, () => {
     test.use({ viewport });
-    for (const [file, words] of [['privacy.html', 'Last updated'], ['terms.html', 'Last updated'], ['404.html', 'This address does not exist'], ['sample.html', 'A sample plan is not part of this release']]) {
+    for (const [file, words] of [['privacy.html', 'Last updated'], ['terms.html', 'Last updated'], ['404.html', 'This address does not exist'], ['sample.html', 'To try the app with a practice plan']]) {
       test(`${file} shows its header and its text`, async ({ page }) => {
         await page.goto('/' + file);
         await expect(page.locator('header.pagehead'), 'the header').toBeVisible();

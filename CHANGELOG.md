@@ -1,5 +1,12 @@
 # Version notes
 
+## 1.8.2 - 2027-01-02
+
+Patch: report and unused controls. Change CHG-VDRW-20270102-004. No drawing step, calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages). 1.8.1 is left free for pull request 92.
+
+- VD-08 (part): the report leaves out the Entrances, Rooms and Items headings when there is nothing under them, and prints a ceiling height only when one was chosen (or differs from the starting 10 ft).
+- VD-17: the Sync button is hidden while sync is not available; the sample page no longer says there is no sample.
+
 ## 1.8.0 - 2027-01-02
 
 Minor: sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-003. No change to any drawing step, drawing screen, calculation or sync. Not to be released before the server settings in README.md ("Sign-in") are in place (the owner approved the privacy wording on 2 Jan 2027).

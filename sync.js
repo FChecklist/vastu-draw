@@ -200,6 +200,7 @@ const Sync = (() => {
     else if (what === "join") await join(document.querySelector("#syncCode").value);
     else if (what === "stop") { stop(); close(); }
   };
+  button.hidden = !SYNC_ENABLED; /* VD-17: no button for a thing that cannot be used yet */
   document.querySelector("header").append(button);
   document.body.append(box);
   show("off");

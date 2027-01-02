@@ -493,10 +493,10 @@ function report(){
  sel=keep;
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>${D.sample?'<p class="warn"><b>SAMPLE drawing, for practice only.</b></p>':""}
- <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
+ <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>${i.ceilingSet||+i.ceiling!==10?`Ceiling: ${esc(i.ceiling)} ft<br>`:""}Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step ${stepNum(4)}) and North (step ${stepNum(5)}).</b></p>`}
  <p>Top of drawing points to ${D.north}°${D.mapped?"":" (North not confirmed)"}. ${D.mapped&&NORTH_FROM[D.northFrom]?"North taken from: "+NORTH_FROM[D.northFrom]+". ":""}${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
- ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
+ ${ready()&&whole.doors.length?`<h3>Entrances</h3>${doorTable(whole)}`:""}${r.length?`<h3>Rooms</h3>${roomTable(r,ready()?c:null)}`:""}${whole.items.length?`<h3>Items</h3>${itemTable(whole)}`:""}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
  ${extraPages()}
@@ -667,7 +667,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(readOnly){toast(RO_MSG);return}
  if(photoBusy){toast("One moment: the photos are being changed, so this box is switched off for now.");return}
- if(d.info){transactNow("This change",()=>{D.info[d.info]=t.value})}
+ if(d.info){transactNow("This change",()=>{D.info[d.info]=t.value;if(d.info==="ceiling")D.info.ceilingSet=true/* VD-08: the report prints a ceiling height only when somebody chose one */})}
  else if(d.comment){transactNow("This change",()=>{D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}}})}
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}
