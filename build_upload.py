@@ -22,15 +22,15 @@
 import fnmatch, hashlib, json, os, re, shutil, subprocess, sys
 
 OUT = "dist-upload"
-DENY_PREFIXES = ["e2e/", "docs/", "project/", "sync-relay/", ".github/", "node_modules/", "functions/", "dist-upload/", "release/"]
+DENY_PREFIXES = ["e2e/", "docs/", "project/", "sync-relay/", ".github/", "node_modules/", "functions/", "mail-worker/", "dist-upload/", "release/"]
 DENY_NAMES = ["README.md", "CHANGELOG.md", "package.json", "package-lock.json", "playwright.config.js", ".gitignore", ".gitattributes", ".assetsignore",
-              "DEPLOYS.md", "VERSIONING.md", "READING-RULES.md", "deploy-required.json"]
+              "DEPLOYS.md", "VERSIONING.md", "READING-RULES.md", "deploy-required.json", "wrangler.toml"]
 DENY_GLOBS = ["*.py", "*.test.js", "TEST-REPORT-*.md", "pw.local.config.js"]
 ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "404.html", "app.css", "phone.css", "laptop.css",
                    "about.js", "app.js", "astro.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
                    "ocr.js", "icons.js", "quality.js", "guide.js", "flow.js", "phone.js", "photos.js", "pictures.js", "reader.js", "walls.js", "sync.js", "views.js",
-                   "sw.js", "pwa.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo-mark.png",
-                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
+                   "sw.js", "pwa.js", "clients.js", "nav.js", "signin.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo-mark.png",
+                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "llms.txt", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]
 # the files allowed INSIDE those two folders, by name; any other file there (a note, a backup, an old model) is refused
 ALLOW_SUB = {"models": ["det.onnx", "rec.onnx", "dict.json"],
@@ -87,7 +87,7 @@ def build(dst, allow_dirty=False):
     files, pats = deploy_set(), ignored_patterns()
     if not allow_dirty:
         control = {".assetsignore", "deploy-required.json", "build_upload.py"}  # these decide what is built, so an edit to them counts too
-        dirty = sorted(p for p in changed_files() if (p in files) or (p in control) or (p not in tracked() and not is_ignored(p, pats) and not denied(p)))
+        dirty = sorted(p for p in changed_files() if (p in files) or (p in control) or p.startswith("functions/") or p == "wrangler.toml" or (p not in tracked() and not is_ignored(p, pats) and not denied(p)))
         if dirty:  # refuse first: an earlier dist-upload/ is left exactly as it was
             sys.exit("FAIL: these files are edited or new since the last commit (commit or discard them first): " + ", ".join(dirty[:10]))
     if os.path.exists(dst):

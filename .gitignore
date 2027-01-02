@@ -10,3 +10,5 @@ node_modules/
 screenshots/
 dist-upload/
 dist-upload.vdrw-mark
+.wrangler/
+test-results/
