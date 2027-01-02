@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('app loads with no console errors and shows the version from version.json', async ({ page }) => {
+  // CHG-VDRW-20270102-001: this test server has no sign-in endpoint; answer for it, as the live site would
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { ok: true, signedIn: true } }));
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
