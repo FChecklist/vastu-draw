@@ -1,5 +1,17 @@
 # Version notes
 
+## 1.8.3 - 2027-01-02
+
+Patch: minor audit findings (pull request 88). Change CHG-VDRW-20270102-005. Not deployed.
+
+No drawing step, screen, calculation rule or wording changed.
+
+- VDR-02 (sync is still off): the sync code now sends the ticket, treats a new room as empty, and deletes photos against the latest revision, as relay 2.1.0 expects.
+- VDR-11: a Content-Security-Policy is set in `_headers`; camera and location are switched off for the page.
+- VDR-12: a very large or negative "true north correction" is brought back to one turn.
+- VDR-13: a typed room name is shown as text in the Before/After change table.
+- P2-VDR-01: reading a DXF file stops after a fixed amount of work.
+
 ## 1.8.2 - 2027-01-02
 
 Patch: report and unused controls. Change CHG-VDRW-20270102-004. No drawing step, calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages). 1.8.1 is left free for pull request 92.

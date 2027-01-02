@@ -45,7 +45,7 @@ function stageBar() {
 function changesBetween(a, b) {
   const r = rooms(), c = centre(r), out = [], A = stageData(a), B = stageData(b);
   const zoneOf = q => (c && ready() ? dirAt(c, q) : "");
-  const roomOf = q => { const f = roomAt(q, r); return f ? roomName(f, r.indexOf(f)) : "outside"; };
+  const roomOf = q => { const f = roomAt(q, r); return f ? esc(roomName(f, r.indexOf(f))) : "outside"; }; /* VDR-13: a typed room name goes into the change table as text, never as page code */
   const place = it => [roomOf(it), zoneOf(it)].filter(Boolean).join(", ");
   const colourName = (hex, name) => name || Object.keys(COLOURS).find(n => COLOURS[n] === hex) || hex || "not set";
   const swatch = hex => (hex ? `<span class="chip" style="background:${esc(hex)}"></span> ` : "");

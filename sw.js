@@ -3,7 +3,7 @@
    How: while online, pages and app files always come from the network. The copy kept on the phone is used only when the network
    cannot be reached (or a page takes more than 4 seconds). Each version has its own cache; older ones are deleted.
    It never reloads a page: pwa.js shows "New version - Reload" and the user decides. */
-const VERSION = "1.8.2";
+const VERSION = "1.8.3";
 /* every app file, kept at install (a test checks this list against the upload folder) */
 const SHELL = [
   "index.html", "privacy.html", "terms.html", "sample.html", "app.css", "phone.css",
