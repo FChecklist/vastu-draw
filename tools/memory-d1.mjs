@@ -1,4 +1,4 @@
-/* Project VDRW. Change CHG-VDRW-20270102-002. A stand-in for the Cloudflare D1 database, in memory, for tests and the local try. */
+/* Project VDRW. Change CHG-VDRW-20270102-003. A stand-in for the Cloudflare D1 database, in memory, for tests and the local try. */
 import { DatabaseSync } from "node:sqlite";
 export function memoryD1() {
   const sql = new DatabaseSync(":memory:");

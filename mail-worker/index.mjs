@@ -1,4 +1,4 @@
-/* Project VDRW. Change CHG-VDRW-20270102-002. Date 2027-01-02.
+/* Project VDRW. Change CHG-VDRW-20270102-003. Date 2027-01-02.
    Purpose: a small internal Worker, "vastu-draw-mail". Only the Vastu Draw Pages Functions can call it (service binding):
    it has no web address. It does two things:
    1. sends the sign-in code e-mail through Cloudflare's own e-mail binding, so no e-mail key or token is needed.

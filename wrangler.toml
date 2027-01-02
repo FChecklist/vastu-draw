@@ -1,4 +1,4 @@
-# Project VDRW. Change CHG-VDRW-20270102-002. Settings of the Pages project "vastu-draw". With this file in place it is the
+# Project VDRW. Change CHG-VDRW-20270102-003. Settings of the Pages project "vastu-draw". With this file in place it is the
 # source of truth: a deploy from the repo root sets these bindings (they can no longer be edited in the dashboard).
 # The secret AUTH_SECRET is not in this file; it stays on the project.
 name = "vastu-draw"

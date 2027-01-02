@@ -24,7 +24,7 @@ playwright.config.js
 README.md
 CHANGELOG.md
 tools/ 
-# CHG-VDRW-20270102-002: server code. Wrangler builds it from the repo root; it is never uploaded as a file
+# CHG-VDRW-20270102-003: server code. Wrangler builds it from the repo root; it is never uploaded as a file
 functions/
 mail-worker/
 wrangler.toml

@@ -14,7 +14,7 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay does see: the room name, the ids of your photos (sent in the request path), the size of each locked part, a random device tag on each request, and a live connection for up to 8 devices. It sends other devices a message that says only "changed".
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
-## Sign-in (CHG-VDRW-20270102-002)
+## Sign-in (CHG-VDRW-20270102-003)
 - `signin.js` is the screen; `functions/` is the server part (Cloudflare Pages Functions: `/api/auth/start`, `/verify`, `/me`, `/health`). Codes are single use, 15 minutes, 5 tries; sending is limited per address, per network (IPv6: per /64) and in total; requests from other websites are refused. The server keeps keyed hashes only.
 - `mail-worker/` is the internal Worker `vastu-draw-mail`. It sends the code mail with Cloudflare's `send_email` binding (Pages Functions cannot use that binding themselves), so there is no e-mail key or token. It has no web address; Pages reaches it through the service binding `MAIL`. Every hour it deletes expired codes and try counters older than two days, whether or not anyone is signing in.
 - The phone keeps a marker (`vdrw-signed-in`) and an HttpOnly cookie. Only a clear "not signed in" answer from the server shows the screen again; no internet never signs anyone out. A phone that has never signed in needs internet once. The gate is in the page: the app's files stay public and no user data is on the server.
