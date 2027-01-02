@@ -155,3 +155,10 @@ header b small.tag,.brand-top small.tag{display:block;font-size:11px;font-weight
 /* on the phone screen the white plate adds no height, so the drawing keeps its room (e2e/phone-audit) */
 body.app.phone header{padding-top:0;padding-bottom:0}
 body.app.phone header img.logo{padding-top:0;padding-bottom:0}
+
+/* VD-02: "My clients" (its button in the side panel and its sheet) */
+#clientsBtn{min-height:44px;padding:6px 14px}
+#clientsBox{position:fixed;inset:0;z-index:25;background:#fff;color:#14213d;overflow:auto;padding:16px}
+#clientsBox[hidden]{display:none}
+#clientsBox button{min-height:44px;padding:6px 12px}
+#clientsBox .job{border:1px solid #e3ded4;border-radius:10px;padding:8px 10px;margin:8px 0}
