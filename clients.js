@@ -14,7 +14,7 @@
     } finally { d.close(); }
   }
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const hasWork = () => !D.sample && !!(P().walls.length || D.items.length || D.floors.length || D.photo || ["client", "house", "expert", "notes"].some(k => String(D.info[k] || "").trim()));
+  const hasWork = () => !D.sample && !!(P().walls.length || D.flow?.corners?.length || D.items.length || D.floors.length || D.photo || ["client", "house", "expert", "notes"].some(k => String(D.info[k] || "").trim()));
   const nameOf = () => String(D.info.client || D.info.house || "").trim() || "Client of " + new Date().toLocaleDateString();
 
   /* The open job as the text of a drawing file. It is taken at once (not after a wait), so it is what was on the screen. */

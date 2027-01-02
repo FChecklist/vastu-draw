@@ -14,8 +14,9 @@ test('three jobs are kept, survive a reload, and delete asks first', async ({ pa
   await page.evaluate(() => go(0));
   await page.locator('#clientsBtn').click();
   await expect(page.locator('#clientsBox .job')).toHaveCount(3);
-  page.once('dialog', d => d.dismiss());
+  const asked = page.waitForEvent('dialog').then(d => d.dismiss());
   await page.locator('#clientsBox .job', { hasText: 'Bimal' }).locator('[data-job="delete"]').click();
+  await asked;
   await expect(page.locator('#clientsBox .job')).toHaveCount(3);
   page.once('dialog', d => d.accept());
   await page.locator('#clientsBox .job', { hasText: 'Bimal' }).locator('[data-job="delete"]').click();

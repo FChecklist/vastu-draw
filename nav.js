@@ -30,6 +30,8 @@
     }
     const n = at();
     if (n === null) return;
+    /* tracing a floor has several screens inside step 1: Back goes one of them, as its own Back button does */
+    if (tracing() && D.flow.at !== "corners") { Flow.back(); history.pushState({ vd: stepNo }, ""); return; }
     if (n === stepNo) { history.back(); return; } /* an entry left behind by a sheet already closed */
     goingBack = true; try { baseGo(n); keepStep(); } finally { goingBack = false; }
   });
