@@ -15,12 +15,22 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
 ## Sign-in (CHG-VDRW-20270102-002)
-- `signin.js` is the screen; `functions/` is the server part (Cloudflare Pages Functions: `/api/auth/start`, `/verify`, `/me`). Codes are single use, 15 minutes, 5 tries; sending is limited per address, per network and in total. The server keeps keyed hashes only.
+- `signin.js` is the screen; `functions/` is the server part (Cloudflare Pages Functions: `/api/auth/start`, `/verify`, `/me`, `/health`). Codes are single use, 15 minutes, 5 tries; sending is limited per address, per network (IPv6: per /64) and in total; requests from other websites are refused. The server keeps keyed hashes only.
+- `mail-worker/` is the internal Worker `vastu-draw-mail`. It sends the code mail with Cloudflare's `send_email` binding (Pages Functions cannot use that binding themselves), so there is no e-mail key or token. It has no web address; Pages reaches it through the service binding `MAIL`. Every hour it deletes expired codes and try counters older than two days, whether or not anyone is signing in.
 - The phone keeps a marker (`vdrw-signed-in`) and an HttpOnly cookie. Only a clear "not signed in" answer from the server shows the screen again; no internet never signs anyone out. A phone that has never signed in needs internet once. The gate is in the page: the app's files stay public and no user data is on the server.
-- Set up on the Pages project `vastu-draw` before release (names only here): D1 database bound as `DB` (tables are made on first use); secrets `AUTH_SECRET` (random, 32+ characters), `CLOUDFLARE_EMAIL_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variable `MAIL_FROM` (a sender address on a domain already set up in Cloudflare Email Sending).
-- Deploy from the repo root with wrangler (`npx wrangler pages deploy dist-upload --project-name vastu-draw`), so `functions/` goes with it. A drag-and-drop upload in the dashboard leaves the server part out and nobody new can sign in. `python check_live.py` checks `/api/auth/me`.
+- Settings: `wrangler.toml` (Pages: D1 `DB`, services `MAIL` and `RELAY`) and `mail-worker/wrangler.toml` (sender `MAIL_FROM`, e-mail binding, D1, hourly job). The only secret is `AUTH_SECRET` (random, 32+ characters) on the Production environment of the Pages project. Cloudflare needs: Email Sending set up for the sender's domain, and a plan that may send to any address (Workers Paid).
 - Local try, no real e-mail and no database: `node tools/signin-dev.mjs` (the code is printed in the terminal). A plain `python -m http.server` has no server part, so the screen cannot be passed there.
 - Tests: `node --test signin.test.js`; `e2e/signin.spec.js`.
+
+### Release steps for a release with sign-in
+Run from a clean checkout of the release tag (VERSIONING.md), with wrangler 4, in the repo root.
+1. Note the live deployment for rollback: `npx wrangler pages deployment list --project-name vastu-draw --environment production` (first line).
+2. `python build_upload.py --for-deploy` must say OK.
+3. The mail Worker first: `npx wrangler deploy -c mail-worker/wrangler.toml`. The output must show no workers.dev address.
+4. The app: `npx wrangler pages deploy dist-upload --project-name vastu-draw --branch main --commit-message "vX.Y.Z <commit>"`. `--branch main` is required: a tag checkout has no branch, and without it the upload is only a preview.
+5. `python check_live.py` must print OK. It shows that the mail settings are in place, not that a code arrives.
+6. Real sign-in test, required: on a phone that is not signed in, open https://vastu-draw.pages.dev, ask for a code for a test address the owner has approved, type the code, and see the app open.
+7. Roll back if step 5 or 6 fails: in the Cloudflare dashboard (Pages, vastu-draw, Deployments) choose "Rollback" on the deployment noted in step 1. With wrangler only: check out the previous tag, `python build_upload.py --for-deploy`, then the command of step 4 with that version. The mail Worker can stay.
 
 ## Phones only (1.2.1)
 - Owner rule V1 (UX standard of 23 Dec 2026): Vastu Draw is for phones, operated by finger. At 1000 px wide and more the app is hidden and a short note is shown (`#desktopNote` in `index.html`, the rule at the end of `app.css`); the width is the one the Sumeet Vastu app uses.

@@ -6,14 +6,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handle } from "../functions/_lib/signin.mjs";
 import { memoryD1 } from "./memory-d1.mjs";
+import { codeMail } from "../mail-worker/index.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const env = { AUTH_SECRET: "local-try-only-not-a-real-secret", DB: memoryD1() };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm" };
-const fakeSend = async (_env, to, mail) => { console.log("Fake e-mail to " + to + ": " + mail.subject); return true; };
+const fakeSend = async (_env, to, code) => { console.log("Fake e-mail to " + to + ": " + codeMail(code).subject); return true; };
 
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost:8788");
+  const url = new URL(req.url, "http://" + (req.headers.host || "localhost:8788"));
   if (url.pathname.startsWith("/api/auth/")) {
     const chunks = [];
     for await (const c of req) chunks.push(c);

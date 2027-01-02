@@ -1,0 +1,24 @@
+# Project VDRW. Change CHG-VDRW-20270102-002. Settings of the Pages project "vastu-draw". With this file in place it is the
+# source of truth: a deploy from the repo root sets these bindings (they can no longer be edited in the dashboard).
+# The secret AUTH_SECRET is not in this file; it stays on the project.
+name = "vastu-draw"
+pages_build_output_dir = "dist-upload"
+compatibility_date = "2026-06-01"
+
+# preview deployments: only the binding the project already had (no sign-in database, no mail)
+[[services]]
+binding = "RELAY"
+service = "vastu-draw-sync"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "vastu-draw-signin"
+database_id = "bcbbfcbe-a1d3-4287-ba52-0347686d4da2"
+
+[[env.production.services]]
+binding = "RELAY"
+service = "vastu-draw-sync"
+
+[[env.production.services]]
+binding = "MAIL"
+service = "vastu-draw-mail"

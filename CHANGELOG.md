@@ -6,6 +6,8 @@ Sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-002. No change to an
 
 - Every user signs in once on a phone with an e-mail address and a 6-digit code. The phone then stays signed in and the app opens without internet as before.
 - Drawings and photos stay on the phone and are not uploaded.
+- The code mail is sent by a small internal Worker (`mail-worker/`) with Cloudflare's e-mail binding; no e-mail key or token. Old sign-in values are deleted every hour.
+- IPv6 users are limited per /64 network; requests from other websites are refused.
 
 ## 1.6.1 - 2027-01-02
 

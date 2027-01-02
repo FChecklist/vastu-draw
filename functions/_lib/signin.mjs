@@ -1,5 +1,6 @@
 /* Project VDRW. Change CHG-VDRW-20270102-002. Date 2027-01-02.
    Purpose: sign-in by a one-time code sent to an e-mail address (same rules as the rajatsir.com sign-in).
+   The e-mail itself is written and sent by mail-worker/ (no key or token).
    What is kept on the server: only keyed hashes (never a readable e-mail address, code or network address), and only for a short time.
    - A code works once, for 15 minutes, and stops working after 5 wrong tries.
    - Sending and checking are counted, so nobody can flood an inbox or guess codes.
@@ -44,7 +45,8 @@ async function hit(db, bucket, seconds, now) {
 }
 /* a small request body only: reading stops past 2000 bytes */
 async function readBody(request) {
-  if (!(request.headers.get("content-type") || "").includes("application/json") || !request.body) return null;
+  /* the type must be exactly JSON: a "simple" type that only mentions it could be sent by another website without permission */
+  if ((request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase() !== "application/json" || !request.body) return null;
   const reader = request.body.getReader(), parts = [];
   let size = 0;
   for (;;) {
@@ -60,34 +62,33 @@ async function readBody(request) {
   } catch { return null; }
 }
 const normEmail = v => typeof v === "string" ? v.trim().toLowerCase() : "";
-const ipKey = (env, request, now) => hmac(env.AUTH_SECRET, "ip|" + new Date(now).toISOString().slice(0, 10) + "|" + (request.headers.get("CF-Connecting-IP") || "0.0.0.0"));
+/* the network that is counted: an IPv4 address, or the first half (/64) of an IPv6 address, because one user holds a whole /64 */
+export function netOf(ip) {
+  if (!ip.includes(":")) return ip;
+  if (ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1);          // an IPv4 address written the IPv6 way
+  const [head, tail] = ip.split("::"), h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const all = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return all.slice(0, 4).map(g => (parseInt(g, 16) || 0).toString(16)).join(":") + "::/64";
+}
+const ipKey = (env, request, now) => hmac(env.AUTH_SECRET, "ip|" + new Date(now).toISOString().slice(0, 10) + "|" + netOf(request.headers.get("CF-Connecting-IP") || "0.0.0.0"));
 
-/* the e-mail: plain words, with the mark at the very top (owner rule of 2 Dec 2026: every e-mail shows it) */
-export function codeMail(code) {
-  const body = "Your Vastu Draw sign-in code is " + code + "\n\nType this code on the sign-in screen. It works once, for 15 minutes.\nIf you did not ask for it, ignore this e-mail.";
-  return {
-    subject: "Your Vastu Draw sign-in code: " + code,
-    text: "\u0967\u0969\u096f\n\n" + body,
-    html: '<!doctype html><html><body><div class="mark139 notranslate" lang="hi" translate="no" style="text-align:center;font-size:6px;font-weight:700;line-height:1">\u0967\u0969\u096f</div><div style="white-space:pre-wrap;font-family:sans-serif">' + body + "</div></body></html>"
-  };
+/* hands the address and the code to the internal mail Worker (service binding MAIL, see mail-worker/). true only when it sent the message. */
+export async function sendViaMailWorker(env, to, code) {
+  if (!env.MAIL) return false;
+  try {
+    const r = await env.MAIL.fetch("https://mail.internal/send", {
+      method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, code })
+    });
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    return !!j && j.ok === true;
+  } catch { return false; }
 }
 
-/* Cloudflare Email Sending (the same call as the other sites). true only when Cloudflare accepted the message. */
-export async function sendCloudflareMail(env, to, mail) {
-  const token = (env.CLOUDFLARE_EMAIL_TOKEN || "").trim(), account = (env.CLOUDFLARE_ACCOUNT_ID || "").trim(), from = (env.MAIL_FROM || "").trim();
-  if (!token || !from || !/^[0-9a-f]{32}$/i.test(account)) return false;
-  try {
-    const r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + account + "/email/sending/send", {
-      method: "POST", signal: AbortSignal.timeout(8000),
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: { address: from, name: "Vastu Draw" }, to: [to], ...mail })
-    });
-    if (!r.ok) return false;
-    const j = await r.json().catch(() => null);
-    if (!j || j.success !== true) return false;
-    const res = j.result;   // when the answer lists who got it, at least one must be there
-    return !(res && Array.isArray(res.delivered) && Array.isArray(res.queued) && res.delivered.length + res.queued.length === 0);
-  } catch { return false; }
+/* for the release check: are the mail settings in place? Nothing is sent. */
+async function health(env) {
+  let mail = false;
+  try { mail = !!env.MAIL && (await env.MAIL.fetch("https://mail.internal/health", { signal: AbortSignal.timeout(8000) })).ok; } catch {}
+  return json(mail ? 200 : 503, { ok: mail, mail });
 }
 
 async function start(request, env, now, send) {
@@ -107,7 +108,7 @@ async function start(request, env, now, send) {
   const code = newCode();
   await db.prepare("INSERT INTO signin_code (eh, code_hash, expires_ms, tries) VALUES (?1, ?2, ?3, 0) ON CONFLICT(eh) DO UPDATE SET code_hash = ?2, expires_ms = ?3, tries = 0")
     .bind(eh, await hmac(env.AUTH_SECRET, "code|" + eh + "|" + code), now + CODE_TTL_MS).run();
-  if (!(await send(env, email, codeMail(code)))) return json(502, { ok: false, error: "mail_failed" });
+  if (!(await send(env, email, code))) return json(502, { ok: false, error: "mail_failed" });
   return json(200, { ok: true });
 }
 
@@ -146,11 +147,14 @@ async function me(request, env, now) {
 
 const ready = new WeakMap();
 /* the one entry point for /api/auth/*; `send` is replaced by a fake in the tests */
-export async function handle(request, env, now = Date.now(), send = sendCloudflareMail) {
+export async function handle(request, env, now = Date.now(), send = sendViaMailWorker) {
   const name = new URL(request.url).pathname.replace(/^\/api\/auth\//, "");
-  const method = { start: "POST", verify: "POST", me: "GET" }[name];
+  const method = { start: "POST", verify: "POST", me: "GET", health: "GET" }[name];
   if (!method) return json(404, { ok: false, error: "not_found" });
   if (request.method !== method) return json(405, { ok: false, error: "method" }, { Allow: method });
+  /* a page of another website must not be able to ask for codes through a visitor's browser */
+  const origin = request.headers.get("origin");
+  if (method === "POST" && origin && origin !== new URL(request.url).origin) return json(403, { ok: false, error: "bad_origin" });
   /* not set up: a server error, never "signed out", so a phone that is already signed in stays so */
   if (!env.AUTH_SECRET || !env.DB) return json(500, { ok: false, error: "misconfigured" });
   if (name === "me") return me(request, env, now);
@@ -158,5 +162,6 @@ export async function handle(request, env, now = Date.now(), send = sendCloudfla
     await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
     ready.set(env.DB, true);
   }
+  if (name === "health") return health(env);
   return name === "start" ? start(request, env, now, send) : verify(request, env, now);
 }
