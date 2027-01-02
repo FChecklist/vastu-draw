@@ -14,14 +14,14 @@ Patch: how North is known. Change CHG-VDRW-20261231-001 (PR 83). No change to sy
 
 ## 1.5.1 - 2026-12-30
 
-Patch: new look at the top left. Change CHG-VDRW-20261230-001. Not deployed. No change to drawing, calculations, reading, sync, sign-in or legal wording (only the version stamp on the privacy and terms pages).
+Patch: new look at the top left. Change CHG-VDRW-20261230-001. Deployed to production (deploy record: pull request 82). No change to drawing, calculations, reading, sync, sign-in or legal wording (only the version stamp on the privacy and terms pages).
 
 - The top left shows the new step mark, "Vastu Draw" and, on wider screens, "Step by Step. Do Your Own Astro Vastu."
 - The browser tab and app icons show the red steps.
 
 ## 1.5.0 - 2026-12-28
 
-Minor: works without internet, and saved work is better protected. Change CHG-VDRW-20261228-001. Not deployed. No change to drawing, calculations, reading of walls or text, sync or sign-in.
+Minor: works without internet, and saved work is better protected. Change CHG-VDRW-20261228-001. Deployed to production; it was the live version on 30 Dec 2026. No change to drawing, calculations, reading of walls or text, sync or sign-in.
 
 - After the first visit the app opens without internet. The large reading engines (about 27 MB) are fetched quietly after that first visit, unless the phone is set to save data.
 - The app can be added to the home screen (name and icons).
