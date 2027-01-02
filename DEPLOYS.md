@@ -1,6 +1,8 @@
 # Cloudflare deployments
 
 | Version | Date | Deployment ID | Rollback ID |
+| 1.6.1 (7dcfcc9, tag v1.6.1) | 2027-01-02 | f96a788c-9905-40ea-b7ea-e1830a2ab8b8 | 670f64af-f41a-4238-aeed-d2bd0f7f7253 |
+| 1.8.0 (892a575, tag v1.8.0; includes 1.7.0; mail Worker vastu-draw-mail 1ea3aab3-bccd-4edf-b88e-f59ce3a87e5e) | 2027-01-02 | 3508e089-4f70-4376-86d9-09d9e64334bd | f96a788c-9905-40ea-b7ea-e1830a2ab8b8 (1.6.1) |
 |---|---|---|---|
 | 0.1.0 (59e21de) | 2026-12-07 | e94b4ba6-4851-496e-a476-cffb5c68c17e | none (first deploy) |
 | 0.1.1 (61c6d71) | 2026-12-07 | bc2dc747-ab30-4df9-b862-96a13215cfe7 | e94b4ba6-4851-496e-a476-cffb5c68c17e |
