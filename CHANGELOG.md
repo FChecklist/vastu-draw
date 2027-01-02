@@ -1,5 +1,14 @@
 # Version notes
 
+## 1.8.0 - 2027-01-02
+
+Minor: sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-003. No change to any drawing step, drawing screen, calculation or sync. Not to be released before the server settings in README.md ("Sign-in") are in place (the owner approved the privacy wording on 2 Jan 2027).
+
+- Every user signs in once on a phone with an e-mail address and a 6-digit code. The phone then stays signed in and the app opens without internet as before.
+- Drawings and photos stay on the phone and are not uploaded.
+- The code mail is sent by a small internal Worker (`mail-worker/`) with Cloudflare's e-mail binding; no e-mail key or token. Old sign-in values are deleted every hour.
+- IPv6 users are limited per /64 network; requests from other websites are refused.
+
 ## 1.7.0 - 2027-01-02
 
 Minor: saved clients, resize by finger, Back and reload. Change CHG-VDRW-20270102-002. No calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages).
