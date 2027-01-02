@@ -14,6 +14,14 @@ How sync will keep your drawing private, once it is available (plain words, as c
 - The relay does see: the room name, the ids of your photos (sent in the request path), the size of each locked part, a random device tag on each request, and a live connection for up to 8 devices. It sends other devices a message that says only "changed".
 - The relay erases a room 7 days after its last save or delete. Reading a room does not reset that clock.
 
+## Sign-in (CHG-VDRW-20270102-001)
+- `signin.js` is the screen; `functions/` is the server part (Cloudflare Pages Functions: `/api/auth/start`, `/verify`, `/me`). Codes are single use, 15 minutes, 5 tries; sending is limited per address, per network and in total. The server keeps keyed hashes only.
+- The phone keeps a marker (`vdrw-signed-in`) and an HttpOnly cookie. Only a clear "not signed in" answer from the server shows the screen again; no internet never signs anyone out. A phone that has never signed in needs internet once. The gate is in the page: the app's files stay public and no user data is on the server.
+- Set up on the Pages project `vastu-draw` before release (names only here): D1 database bound as `DB` (tables are made on first use); secrets `AUTH_SECRET` (random, 32+ characters), `CLOUDFLARE_EMAIL_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variable `MAIL_FROM` (a sender address on a domain already set up in Cloudflare Email Sending).
+- Deploy from the repo root with wrangler (`npx wrangler pages deploy dist-upload --project-name vastu-draw`), so `functions/` goes with it. A drag-and-drop upload in the dashboard leaves the server part out and nobody new can sign in. `python check_live.py` checks `/api/auth/me`.
+- Local try, no real e-mail and no database: `node tools/signin-dev.mjs` (the code is printed in the terminal). A plain `python -m http.server` has no server part, so the screen cannot be passed there.
+- Tests: `node --test signin.test.js`; `e2e/signin.spec.js`.
+
 ## Phones only (1.2.1)
 - Owner rule V1 (UX standard of 23 Dec 2026): Vastu Draw is for phones, operated by finger. At 1000 px wide and more the app is hidden and a short note is shown (`#desktopNote` in `index.html`, the rule at the end of `app.css`); the width is the one the Sumeet Vastu app uses.
 - `laptop.css` and `laptop.js` are kept in the repo but are not loaded. The screen is started at the end of `phone.js`. Adding the two lines back to `index.html` would bring the laptop screen back (`views.js` uses it only when `laptop.js` is loaded).

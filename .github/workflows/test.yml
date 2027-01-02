@@ -20,7 +20,7 @@ jobs:
         run: node --test
       - name: JavaScript syntax (every .js file, including the relay)
         run: |
-          for f in *.js sync-relay/*.js; do node --check "$f"; done
+          for f in *.js sync-relay/*.js functions/_lib/*.mjs; do node --check "$f"; done
       - name: Every released version has a CHANGELOG entry
         run: |
           python - <<'PY'
