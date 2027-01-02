@@ -1,5 +1,9 @@
 # Version notes
 
+## 1.6.1 - 2027-01-02
+
+Patch: adds llms.txt for AI and search readers (PR 90). Change CHG-VDRW-20270102-001. No drawing step, screen, calculation rule or legal wording changed (only the version stamp on the privacy and terms pages).
+
 ## 1.6.0 - 2026-12-31
 
 Minor: one floor traced step by step. Change CHG-VDRW-20261231-002 (PR 86). No calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages).
