@@ -493,10 +493,10 @@ function report(){
  sel=keep;
  const notes=D.items.filter(x=>x.note),sizes=D.items.map(x=>`O${+x.no} ${+x.l} x ${+x.w} x ${+x.h} ft`).join(" · ");
  $("#sheet").innerHTML=`<div class="row noprint"><button data-close>Close</button><button class="primary" data-print>Print or save as PDF</button></div><h2>Vastu drawing report</h2>${D.sample?'<p class="warn"><b>SAMPLE drawing, for practice only.</b></p>':""}
- <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>Ceiling: ${esc(i.ceiling)} ft<br>Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
+ <p>Client: <b>${esc(i.client)||"-"}</b> · House no: ${esc(i.house)||"-"} · ${esc(i.type)}, ${esc(i.floor)} floor<br>Astrologer / Vastu expert: ${esc(i.expert)||"-"}<br>${i.ceilingSet||+i.ceiling!==10?`Ceiling: ${esc(i.ceiling)} ft<br>`:""}Date: ${typeof aboutDateText==="function"?aboutDateText():new Date().toLocaleDateString("en-IN")} · Sizes ${D.measured?"from a real length":"approximate"}</p>
  <h3>Plan</h3><svg viewBox="${box.join(" ")}">${plain}</svg>${ready()?`<h3>Plan on the chakra</h3><svg viewBox="${ch.box}">${ch.body}</svg>${astroOn()?`<p>${esc(Astro.SOURCE)}</p>${astroLegend()}`:""}`:`<p><b>Directions are not in this report: confirm the centre (step ${stepNum(4)}) and North (step ${stepNum(5)}).</b></p>`}
  <p>Top of drawing points to ${D.north}°${D.mapped?"":" (North not confirmed)"}. ${D.mapped&&NORTH_FROM[D.northFrom]?"North taken from: "+NORTH_FROM[D.northFrom]+". ":""}${compassText()}<br>Centre of gravity ${D.confirmed?"(confirmed)":"(not confirmed)"}. Not counted: ${COUNTABLE.filter(n=>D.leaveOut[n]&&r.some(f=>f.name===n)).join(", ")||"nothing"}.</p>
- ${ready()?`<h3>Entrances</h3>${doorTable(whole)}`:""}<h3>Rooms</h3>${roomTable(r,ready()?c:null)}<h3>Items</h3>${itemTable(whole)}<p>${sizes}</p>
+ ${ready()&&whole.doors.length?`<h3>Entrances</h3>${doorTable(whole)}`:""}${r.length?`<h3>Rooms</h3>${roomTable(r,ready()?c:null)}`:""}${whole.items.length?`<h3>Items</h3>${itemTable(whole)}`:""}<p>${sizes}</p>
  ${notes.length?`<p>${notes.map(x=>`O${+x.no}: ${esc(x.note)}`).join("<br>")}</p>`:""}
  ${ready()?`<h3>Floor share by direction</h3><svg viewBox="0 0 750 360">${bar.body}</svg>${zoneTable(bar)}`:""}
  ${extraPages()}
@@ -647,10 +647,13 @@ document.addEventListener("click",async e=>{
  else if("download" in d&&await photoStore.refresh().then(()=>false,()=>true))toast("The stored photos could not be read, so the drawing file would be missing them. Reload the page and try again.");
  else if("download" in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({drawing:D,photos})],{type:"application/json"}));a.download=(D.info.client||"my-home").replace(/[^\w-]+/g,"-")+".draw";a.click()}
  else if("new" in d||"startagain" in d){if(roBlock())return;if(photoBusy){toast("One moment: the photos are being changed.");return}if(dragging()){toast("Finish the move you are making first.");return}const typed=D.sample?D.info:null;/* details typed while on the sample stay */
-  if(!confirm(typed?leaveSampleQuestion():"Start a new drawing? The walls, doors, items, typed details and photos on this device will be removed"+(damagedBlob!==null||backupKeys().length?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
+  /* VD-02: the job on screen goes to "My clients" only after the person says yes, and the question says so */
+  const job=typeof Clients!=="undefined"?Clients.take():null,oldCopy=damagedBlob!==null||backupKeys().length;
+  if(!confirm(typed?leaveSampleQuestion():job?"Start a new drawing? The walls, doors, items, typed details and photos will be removed from the screen. A copy of this job stays in My clients on this phone, with the client details and photos, until you delete it there."+(oldCopy?" The kept copy of the unreadable saved drawing will be removed.":""):"Start a new drawing? The walls, doors, items, typed details and photos on this device will be removed"+(oldCopy?", and so will the kept copy of the unreadable saved drawing":"")+". Download first to keep them."))return;
   /* round 26: the stored photos are cleared, the drawing is replaced and saved as ONE transact: if the save fails, all of it goes back */
   const tok=busyOn(); const wasSyncing=!!(typeof Sync!=="undefined"&&Sync.code); /* round 27: Sync.stop() is not undone by a refused save, so the user is told to start it again */
   try{
+   if(job&&!(await Clients.store(job))){toast("This phone could not keep the job, so nothing was cleared. Please download your drawing first.");return}
    const started=await transact("The new drawing",async()=>{
     await photoStore.apply([{op:"clear"}],{recover:true});
     D=fresh();if(typed)D.info=typed;forgetDrag();past=[];future=[];centreNotice=false;photoAt=new Map();
@@ -664,7 +667,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
  if(readOnly){toast(RO_MSG);return}
  if(photoBusy){toast("One moment: the photos are being changed, so this box is switched off for now.");return}
- if(d.info){transactNow("This change",()=>{D.info[d.info]=t.value})}
+ if(d.info){transactNow("This change",()=>{D.info[d.info]=t.value;if(d.info==="ceiling")D.info.ceilingSet=true/* VD-08: the report prints a ceiling height only when somebody chose one */})}
  else if(d.comment){transactNow("This change",()=>{D.marks={...D.marks,[d.comment]:{...D.marks[d.comment],note:t.value}}})}
  else if(d.read!==undefined)takeReading(d.read,t.value);
  else if("declination" in d){transactNow("This change",()=>{D.info.declination=t.value});showCompass()}

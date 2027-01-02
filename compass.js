@@ -19,9 +19,12 @@ function doorInward() {
   return { angle: (Math.atan2(n.x * s, -n.y * s) * 180 / Math.PI + 360) % 360, door: label(door) };
 }
 function compassState() {
-  const c = E.compass(D.info.readings, D.info.readingsOut || []), fix = +D.info.declination || 0, d = doorInward();
-  const facing = c.facing === null ? null : (c.facing + fix + 360) % 360;
-  return { ...c, fix, door: d, facing, top: facing === null || d.angle === undefined ? null : (facing - d.angle + 360) % 360 };
+  const c = E.compass(D.info.readings, D.info.readingsOut || []), typed = +D.info.declination, fix = Number.isFinite(typed) ? typed : 0, d = doorInward();
+  /* VDR-12: the correction box has no limits, so any number typed there is brought back to one turn (0 up to 360).
+     Without this a large negative number gave a facing below 0, which has no direction name. */
+  const round = v => ((v % 360) + 360) % 360;
+  const facing = c.facing === null ? null : round(c.facing + fix);
+  return { ...c, fix, door: d, facing, top: facing === null || d.angle === undefined ? null : round(facing - d.angle) };
 }
 function compassResult() {
   const c = compassState();

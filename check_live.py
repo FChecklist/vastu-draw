@@ -13,7 +13,8 @@ HEAD = {"User-Agent": "vastu-draw-release-check/1.0"}
 MUST_NOT_BE_SERVED = ["package.json", "package-lock.json", "playwright.config.js", "build_upload.py", "check_live.py", "check_version.py", "deploy-required.json",
                       "deploy.test.js", "engine.test.js", "README.md", "CHANGELOG.md", "DEPLOYS.md", "VERSIONING.md", ".assetsignore", ".gitignore", "TEST-REPORT-0.6.1.md",
                       "docs/technical/FILE_PATH_REGISTER.md", "e2e/helpers.js", "e2e/edit-plan.spec.js", "e2e/fixtures/golden-plan.draw", "project/PROJECT_PLAN.md",
-                      "sync-relay/worker.js", ".github/workflows/test.yml"]
+                      "sync-relay/worker.js", ".github/workflows/test.yml", "functions/_lib/signin.mjs", "signin.test.js",
+                      "wrangler.toml", "mail-worker/index.mjs", "mail-worker/wrangler.toml"]
 bad = []
 
 def fetch(path):
@@ -51,6 +52,16 @@ for path in MUST_NOT_BE_SERVED:
         bad.append(f"/{path} is served (200); it must not be published")
     elif status >= 500 or status == 429:  # round 24: a server error or rate limit proves nothing either way: fail closed
         bad.append(f"/{path} could not be checked (status {status})")
+
+# sign-in: without the server part and its settings nobody new can get in
+status, ctype, body = fetch("api/auth/me")
+if status != 200 or b'"signedIn"' not in body:
+    bad.append(f"/api/auth/me does not answer (status {status}): Functions, AUTH_SECRET or the DB binding are missing")
+# the mail settings: the MAIL binding, the mail Worker and its sender. This sends nothing, so it does NOT prove that a code
+# arrives (domain set-up, plan, sending limits): sign in with a real code after every release that touches sign-in (README).
+status, ctype, body = fetch("api/auth/health")
+if status != 200 or b'"mail":true' not in body:
+    bad.append(f"/api/auth/health: sign-in mail is not set up (status {status}): nobody new can sign in")
 
 if bad:
     print("FAIL: " + "; ".join(bad))

@@ -1,0 +1,28 @@
+# Project VDRW. Change CHG-VDRW-20270102-003. The internal sign-in mail Worker. Deploy it BEFORE the Pages project:
+#   npx wrangler deploy -c mail-worker/wrangler.toml
+name = "vastu-draw-mail"
+main = "index.mjs"
+compatibility_date = "2026-06-01"
+# no public address at all: no workers.dev address, no preview address, no route. Only a service binding can call it.
+workers_dev = false
+preview_urls = false
+
+[vars]
+MAIL_FROM = "login@veridian-aios.com"
+
+# Cloudflare's e-mail binding (no key needed); it may send from this one address only
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["login@veridian-aios.com"]
+
+# the sign-in database, for the hourly deletion of old values
+[[d1_databases]]
+binding = "DB"
+database_name = "vastu-draw-signin"
+database_id = "bcbbfcbe-a1d3-4287-ba52-0347686d4da2"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[observability]
+enabled = false

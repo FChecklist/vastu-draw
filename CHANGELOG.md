@@ -1,5 +1,45 @@
 # Version notes
 
+## 1.8.4 - 2027-01-02
+
+Patch: canonical address, social card and structured data tags on the app page (pull request 92, gap G18). Change CHG-VDRW-20270102-006. No drawing step, screen, calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages). Merge after 1.8.3. Not deployed.
+
+## 1.8.3 - 2027-01-02
+
+Patch: minor audit findings (pull request 88). Change CHG-VDRW-20270102-005. Not deployed.
+
+No drawing step, screen, calculation rule or wording changed.
+
+- VDR-02 (sync is still off): the sync code now sends the ticket, treats a new room as empty, and deletes photos against the latest revision, as relay 2.1.0 expects.
+- VDR-11: a Content-Security-Policy is set in `_headers`; camera and location are switched off for the page.
+- VDR-12: a very large or negative "true north correction" is brought back to one turn.
+- VDR-13: a typed room name is shown as text in the Before/After change table.
+- P2-VDR-01: reading a DXF file stops after a fixed amount of work.
+
+## 1.8.2 - 2027-01-02
+
+Patch: report and unused controls. Change CHG-VDRW-20270102-004. No drawing step, calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages). 1.8.1 is left free for pull request 92.
+
+- VD-08 (part): the report leaves out the Entrances, Rooms and Items headings when there is nothing under them, and prints a ceiling height only when one was chosen (or differs from the starting 10 ft).
+- VD-17: the Sync button is hidden while sync is not available; the sample page no longer says there is no sample.
+
+## 1.8.0 - 2027-01-02
+
+Minor: sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-003. No change to any drawing step, drawing screen, calculation or sync. Not to be released before the server settings in README.md ("Sign-in") are in place (the owner approved the privacy wording on 2 Jan 2027).
+
+- Every user signs in once on a phone with an e-mail address and a 6-digit code. The phone then stays signed in and the app opens without internet as before.
+- Drawings and photos stay on the phone and are not uploaded.
+- The code mail is sent by a small internal Worker (`mail-worker/`) with Cloudflare's e-mail binding; no e-mail key or token. Old sign-in values are deleted every hour.
+- IPv6 users are limited per /64 network; requests from other websites are refused.
+
+## 1.7.0 - 2027-01-02
+
+Minor: saved clients, resize by finger, Back and reload. Change CHG-VDRW-20270102-002. No calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages).
+
+- VD-02: "My clients" (under the first step and the Report step) keeps jobs on this phone: save, open, copy, delete (asks first). "Start again" says so and keeps the job there first.
+- VD-03: a selected item is resized by a square corner and turned by the round dot; its size is written under it; Undo works.
+- VD-04: the phone Back button goes one step or closes the open sheet; a reload keeps the step and opens the file being read again (answers inside the reader are not kept). While a floor is traced, Back goes one tracing screen and a reload keeps it.
+
 ## 1.6.1 - 2027-01-02
 
 Patch: adds llms.txt for AI and search readers (PR 90). Change CHG-VDRW-20270102-001. No drawing step, screen, calculation rule or legal wording changed (only the version stamp on the privacy and terms pages).

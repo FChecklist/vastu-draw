@@ -55,11 +55,13 @@ const Sync = (() => {
   }
   async function call(path, options = {}) {
     const url = `${HOME}/r/${on.room}${path}${path.includes("?") ? "&" : "?"}c=${me}`;
-    const res = await fetch(url, { cache: "no-store", ...options });
+    /* VDR-02: relay 2.1.0 admits a new room only with the owner's sync ticket, sent as x-ticket on the first save */
+    const headers = on.ticket ? { "x-ticket": on.ticket } : {};
+    const res = await fetch(url, { cache: "no-store", headers, ...options });
     if (!res.ok && res.status !== 409 && res.status !== 404) throw new Error("relay " + res.status);
     return res;
   }
-  const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: on.rev, base: on.base, known: on.known })); } catch { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: -1, base: null, known: on.known })); } };
+  const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: on.rev, base: on.base, known: on.known, ticket: on.ticket })); } catch { localStorage.setItem(STORE, JSON.stringify({ code: on.code, rev: -1, base: null, known: on.known, ticket: on.ticket })); } };
 
   const busy = () => held || press || drag || pinch || photoBusy;
   async function waitForHands() { while (busy()) await new Promise(r => setTimeout(r, 150)); }
@@ -83,9 +85,14 @@ const Sync = (() => {
   const photosSafe = () => photosTrusted && !photosBlocked;
   /* round 29: round() reports how it ended: "done" (in step) or "held" (not in step: a refused apply, photos not safe, or a conflict to retry). Only "done" shows Synced. */
   async function round() {
-    const s = on, head = await (await call("")).json();
+    const s = on, first = await call("");
+    /* VDR-02: the relay answers 404 for a room it does not hold yet (or has erased): that means "nothing there", not an error */
+    const head = first.status === 404 ? { rev: 0, photos: [] } : await first.json();
     if (head.rev === 0 && s.joining) { stop(); toast("No drawing found for this code. Check the code."); return "done"; }
-    if (head.rev !== s.rev) {
+    if (head.rev !== s.rev && head.rev === 0) {
+      /* nothing is stored there, so there is nothing to fetch: everything on this device is sent again */
+      s.rev = 0; s.base = null; s.known = [];
+    } else if (head.rev !== s.rev) {
       const res = await call("/drawing");
       if (res.ok) {
         const theirs = await open(await res.arrayBuffer());
@@ -112,7 +119,13 @@ const Sync = (() => {
     const there = new Set(head.photos), here = new Set(photos.map(p => p.id)), known = new Set(s.known);
     let changed = false;
     for (const id of there) if (!here.has(id)) {
-      if (known.has(id)) { await call(`/p-${id}`, { method: "DELETE" }); there.delete(id); continue; }
+      if (known.has(id)) {
+        /* VDR-02: the relay deletes only against the latest revision, and a delete moves the revision on */
+        const gone = await call(`/p-${id}?base=${s.rev}`, { method: "DELETE" });
+        if (gone.status === 409) { again = true; return "done"; }   /* the other device saved first: go round again */
+        if (gone.ok) s.rev = (await gone.json()).rev;
+        there.delete(id); continue;
+      }
       const res = await call(`/p-${id}`);
       if (!res.ok) continue;
       const photo = await open(await res.arrayBuffer());
@@ -157,10 +170,11 @@ const Sync = (() => {
     on = { code, ...(await keys(code)), rev: -1, base: null, known: [], joining: false, ...saved };
     show("sending"); listen(); await run();
   }
-  async function start() {
+  /* ticket: the owner's sync ticket. No screen asks for it yet (sync is off); that box is added when sync is switched on. */
+  async function start(ticket) {
     if (!SYNC_ENABLED) return toast("Sync is not available yet. Nothing was changed.");
     const code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => LETTERS[b % LETTERS.length]).join("");
-    await connect(code); if (on) { remember(); panel(); }
+    await connect(code, ticket ? { ticket } : {}); if (on) { remember(); panel(); }
   }
   async function join(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -200,6 +214,7 @@ const Sync = (() => {
     else if (what === "join") await join(document.querySelector("#syncCode").value);
     else if (what === "stop") { stop(); close(); }
   };
+  button.hidden = !SYNC_ENABLED; /* VD-17: no button for a thing that cannot be used yet */
   document.querySelector("header").append(button);
   document.body.append(box);
   show("off");

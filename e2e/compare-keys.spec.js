@@ -68,7 +68,7 @@ test('with the Sync box open, Delete does not remove the selected object (contro
     sel = { t: 'item', id: D.items[0].id };
     draw();
   });
-  await page.locator('#syncButton').click();
+  await page.evaluate(() => document.querySelector('#syncButton').click()); // the button is hidden while sync is off
   await expect(page.locator('#syncBox')).toBeVisible();
   // No click on the page here: the Sync box covers the whole screen and a click outside it closes it.
   await page.keyboard.press('Delete');

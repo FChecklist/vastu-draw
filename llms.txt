@@ -18,6 +18,7 @@
 ## Where it runs
 
 - Phones only, operated by finger. On screens 1000 px wide and more, the app shows a short note instead.
+- Use starts with a one-time sign-in on the phone: an e-mail address and a code sent to it.
 - Drawings and photos stay on the device. The phone-and-laptop sync is not available in this version.
 
 ## Pages
