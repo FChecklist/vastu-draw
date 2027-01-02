@@ -1,4 +1,4 @@
-// Project VDRW. Change CHG-VDRW-20270102-001. The sign-in screen, with the server answers made up here (no e-mail is sent).
+// Project VDRW. Change CHG-VDRW-20270102-002. The sign-in screen, with the server answers made up here (no e-mail is sent).
 const { test, expect } = require('@playwright/test');
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 

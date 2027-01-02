@@ -1,4 +1,4 @@
-/* Project VDRW. Change CHG-VDRW-20270102-001. Date 2027-01-02.
+/* Project VDRW. Change CHG-VDRW-20270102-002. Date 2027-01-02.
    Purpose: sign-in by a one-time code sent to an e-mail address (same rules as the rajatsir.com sign-in).
    What is kept on the server: only keyed hashes (never a readable e-mail address, code or network address), and only for a short time.
    - A code works once, for 15 minutes, and stops working after 5 wrong tries.

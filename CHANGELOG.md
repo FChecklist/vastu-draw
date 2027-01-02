@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-Sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-001. No change to any drawing step, drawing screen, calculation or sync. Not to be released before the server settings in README.md ("Sign-in") are in place and the owner approves the new privacy wording.
+Sign-in by a one-time e-mail code. Change CHG-VDRW-20270102-002. No change to any drawing step, drawing screen, calculation or sync. Not to be released before the server settings in README.md ("Sign-in") are in place and the owner approves the new privacy wording.
 
 - Every user signs in once on a phone with an e-mail address and a 6-digit code. The phone then stays signed in and the app opens without internet as before.
 - Drawings and photos stay on the phone and are not uploaded.
+
+## 1.6.1 - 2027-01-02
+
+Patch: adds llms.txt for AI and search readers (PR 90). Change CHG-VDRW-20270102-001. No drawing step, screen, calculation rule or legal wording changed (only the version stamp on the privacy and terms pages).
 
 ## 1.6.0 - 2026-12-31
 

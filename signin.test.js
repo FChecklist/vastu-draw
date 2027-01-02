@@ -1,4 +1,4 @@
-// Project VDRW. Change CHG-VDRW-20270102-001. Sign-in server rules, with made-up users, a fake mail sender and a database in memory.
+// Project VDRW. Change CHG-VDRW-20270102-002. Sign-in server rules, with made-up users, a fake mail sender and a database in memory.
 // Run: node --test signin.test.js
 const test = require("node:test"), assert = require("node:assert/strict");
 

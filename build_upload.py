@@ -30,7 +30,7 @@ ALLOW_TOP_FILES = ["index.html", "privacy.html", "terms.html", "sample.html", "4
                    "about.js", "app.js", "astro.js", "compare.js", "compass.js", "edit.js", "engine.js", "floors.js", "import.js", "laptop.js", "merge.js",
                    "ocr.js", "icons.js", "quality.js", "guide.js", "flow.js", "phone.js", "photos.js", "pictures.js", "reader.js", "walls.js", "sync.js", "views.js",
                    "sw.js", "pwa.js", "signin.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo-mark.png",
-                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "_headers", "LICENSE"]
+                   "version.json", "VERSION", "robots.txt", "sitemap.xml", "llms.txt", "_headers", "LICENSE"]
 ALLOW_TOP_DIRS = ["models", "vendor"]
 # the files allowed INSIDE those two folders, by name; any other file there (a note, a backup, an old model) is refused
 ALLOW_SUB = {"models": ["det.onnx", "rec.onnx", "dict.json"],

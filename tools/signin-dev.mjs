@@ -1,4 +1,4 @@
-/* Project VDRW. Change CHG-VDRW-20270102-001. Local try of sign-in, never deployed: serves the app on http://localhost:8788,
+/* Project VDRW. Change CHG-VDRW-20270102-002. Local try of sign-in, never deployed: serves the app on http://localhost:8788,
    runs the real sign-in code against a database in memory (Node's own SQLite), and prints the code instead of sending e-mail. */
 import http from "node:http";
 import fs from "node:fs";

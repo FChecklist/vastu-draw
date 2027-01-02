@@ -1,4 +1,4 @@
-/* Project VDRW. Change CHG-VDRW-20270102-001. Date 2027-01-02.
+/* Project VDRW. Change CHG-VDRW-20270102-002. Date 2027-01-02.
    Purpose: the sign-in screen (e-mail, then a one-time code). Once signed in, the phone remembers it, so the app opens at once,
    with or without internet. Drawings and photos are not touched: only the e-mail address and the code are sent.
    This is the app's front door, not a lock on files: the app's files are public and the drawings are already on the phone. */

@@ -1,0 +1,28 @@
+# Vastu Draw
+
+> A browser app for phones that draws floor plans and measures them: areas, compass directions and zones.
+
+## What the app does
+
+- Draws a floor plan by finger: corners, outer wall, open areas, stairs, lift, rooms, doors and windows.
+- Starts from a photo, a PDF or an image of a plan, or from a blank screen. Walls found in a picture are suggestions that the user checks and confirms.
+- Records where North is, as set by the user from a compass, an arrow on the plan or by hand.
+- Shows 16 direction zones, and an optional ring of 12 signs in compass directions, over the confirmed plan.
+- Makes a report of the plan.
+
+## What the app does not do
+
+- It gives no astrology reading.
+- It is not a substitute for advice from a qualified practitioner. Directions and compass readings are estimates to be checked on site.
+
+## Where it runs
+
+- Phones only, operated by finger. On screens 1000 px wide and more, the app shows a short note instead.
+- Use starts with a one-time sign-in on the phone: an e-mail address and a code sent to it.
+- Drawings and photos stay on the device. The phone-and-laptop sync is not available in this version.
+
+## Pages
+
+- [App](https://vastu-draw.pages.dev/)
+- [Privacy notice](https://vastu-draw.pages.dev/privacy)
+- [Terms of use](https://vastu-draw.pages.dev/terms)

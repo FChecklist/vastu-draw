@@ -66,7 +66,7 @@ test("every app file in the upload folder is kept, and nothing else is listed", 
   const r = spawnSync(process.platform === "win32" ? "python" : "python3", ["build_upload.py", "--print-allow"], { cwd: __dirname, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   // not asked for by a page: host settings, search-engine files, the licence note, and the laptop layout that is not loaded
-  const notAsked = ["sw.js", "404.html", "_headers", "robots.txt", "sitemap.xml", "LICENSE", "VERSION", "laptop.css", "laptop.js"];
+  const notAsked = ["sw.js", "404.html", "_headers", "robots.txt", "sitemap.xml", "llms.txt", "LICENSE", "VERSION", "laptop.css", "laptop.js"];
   const expected = r.stdout.split(/\r?\n/).filter(f => f && !notAsked.includes(f)).concat("vendor/LICENSES.txt");
   assert.deepEqual([...shell].sort(), expected.sort());
   shell.forEach(f => assert.ok(fs.existsSync(path.join(__dirname, f)), f));
