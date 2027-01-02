@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Vastu Draw</title><meta name="description" content="Vastu Draw is a free browser tool for drawing floor plans and checking compass directions.">
 <!-- VDRW 1.5.0 (CHG-VDRW-20261228-001): icons and manifest so the app can be installed; pwa.js (last) keeps a copy for use without internet -->
-<meta name="app-version" content="1.8.2">
+<!-- VDRW (CHG-VDRW-20270102-002, 2 Jan 2027): so search engines and shared links show the right address, title and picture -->
+<link rel="canonical" href="https://vastu-draw.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vastu-draw.pages.dev/">
+<meta property="og:title" content="Vastu Draw">
+<meta property="og:description" content="Vastu Draw is a free browser tool for drawing floor plans and checking compass directions.">
+<meta property="og:image" content="https://vastu-draw.pages.dev/icon-512.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Vastu Draw","url":"https://vastu-draw.pages.dev/","description":"Vastu Draw is a free browser tool for drawing floor plans and checking compass directions.","applicationCategory":"DesignApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
+<meta name="app-version" content="1.8.4">
 <meta name="theme-color" content="#14213d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -17,7 +26,7 @@
 <body class="app"><!-- class app: the phones-only rule in app.css applies to this page only, not to privacy, terms, 404 or sample -->
 <!-- V1: shown instead of the app at 1000 px wide and more (app.css), the same width as the Sumeet Vastu app -->
 <div id="desktopNote" class="desktop-note" role="note"><p class="brand-top"><img class="logo" data-mark src="logo-mark.png" alt="" width="52" height="48"><b>Vastu Draw<small class="tag">Step by Step. Do Your Own Astro Vastu.</small></b></p><p><b>Vastu Draw</b></p><p>Vastu Draw is made for phones. Open this page on your phone.</p><p><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p></div>
-<header><img class="logo" data-mark src="logo-mark.png" alt="" width="52" height="48"><b>Vastu Draw<small class="tag">Step by Step. Do Your Own Astro Vastu.</small></b><span>v1.8.2</span><button id="startAgain" data-startagain type="button" hidden>Start again</button><a href="sample.html">Views sample</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="vendor/LICENSES.txt">Open-source notices</a><button id="aboutBtn" data-about="open" type="button" aria-label="About this plan" title="About this plan">About</button></header>
+<header><img class="logo" data-mark src="logo-mark.png" alt="" width="52" height="48"><b>Vastu Draw<small class="tag">Step by Step. Do Your Own Astro Vastu.</small></b><span>v1.8.4</span><button id="startAgain" data-startagain type="button" hidden>Start again</button><a href="sample.html">Views sample</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="vendor/LICENSES.txt">Open-source notices</a><button id="aboutBtn" data-about="open" type="button" aria-label="About this plan" title="About this plan">About</button></header>
 <nav id="steps"></nav>
 <div id="hint"></div>
 <div class="bar" id="tools"></div>

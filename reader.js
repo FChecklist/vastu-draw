@@ -274,18 +274,23 @@
     keep();
 
     const segs = [], texts = [];
+    /* P2-VDR-01: blocks placed inside blocks multiply, so a small file could ask for billions of steps and freeze the page.
+       Every object and every line counts as one step; reading stops at MAX_WORK, far above what a house plan needs. */
+    const MAX_WORK = 2000000, MAX_TEXTS = 20000;
+    let work = 0;
     /* m turns a point of a block into a point of the drawing: [a, b, c, d, e, f] */
     const walk = (ents, m, depth) => {
       const X = (x, y) => m[0] * x + m[2] * y + m[4], Y = (x, y) => m[1] * x + m[3] * y + m[5];
       const grow = Math.hypot(m[0], m[1]);
-      const line = (x1, y1, x2, y2) => { if (segs.length < 80000) segs.push({ x1: X(x1, y1), y1: Y(x1, y1), x2: X(x2, y2), y2: Y(x2, y2) }); };
-      const chain = (p, closed) => { for (let i = 1; i < p.length; i++) line(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y); if (closed && p.length > 2) line(p[p.length - 1].x, p[p.length - 1].y, p[0].x, p[0].y); };
+      const line = (x1, y1, x2, y2) => { work++; if (segs.length < 80000) segs.push({ x1: X(x1, y1), y1: Y(x1, y1), x2: X(x2, y2), y2: Y(x2, y2) }); };
+      const chain = (p, closed) => { for (let i = 1; i < p.length && work < MAX_WORK; i++) line(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y); if (closed && p.length > 2) line(p[p.length - 1].x, p[p.length - 1].y, p[0].x, p[0].y); };
       const arc = (cx, cy, r, from, to) => {
         const sweep = ((to - from) % 360 + 360) % 360 || 360, n = Math.max(2, Math.ceil(sweep / 15));
         chain(Array.from({ length: n + 1 }, (_, i) => { const a = (from + (sweep * i) / n) * Math.PI / 180; return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }; }));
       };
       let poly = null;
       for (const q of ents) {
+        if (++work > MAX_WORK) return;
         const t = q.type;
         if (t === "LINE") line(+q[10], +q[20], +q[11], +q[21]);
         else if (t === "LWPOLYLINE") chain(q.pts, +q[70] & 1);
@@ -294,7 +299,7 @@
         else if (t === "SEQEND" && poly) { chain(poly.pts, poly.closed); poly = null; }
         else if (t === "ARC") arc(+q[10], +q[20], +q[40], +q[50], +q[51]);
         else if (t === "CIRCLE") arc(+q[10], +q[20], +q[40], 0, 360);
-        else if (t === "TEXT" || t === "MTEXT" || t === "ATTRIB") {
+        else if ((t === "TEXT" || t === "MTEXT" || t === "ATTRIB") && texts.length < MAX_TEXTS) {
           /* where the given point sits on the text: ha 0 left, .5 middle, 1 right; va 0 bottom, .5 middle, 1 top */
           let x = +q[10], y = +q[20], ha = 0, va = 0;
           if (t === "MTEXT") { const k = (+q[71] || 1) - 1; ha = (k % 3) / 2; va = 1 - Math.floor(k / 3) / 2; }
