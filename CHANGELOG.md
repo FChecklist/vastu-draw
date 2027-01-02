@@ -1,5 +1,11 @@
 # Version notes
 
+## Unreleased
+
+- VD-02: "My clients" (under the first step and the Report step) keeps jobs on this phone: save, open, copy, delete (asks first). "Start again" says so and keeps the job there first.
+- VD-03: a selected item is resized by a square corner and turned by the round dot; its size is written under it; Undo works.
+- VD-04: the phone Back button goes one step or closes the open sheet; a reload keeps the step and opens the file being read again (answers inside the reader are not kept).
+
 ## 1.6.1 - 2027-01-02
 
 Patch: adds llms.txt for AI and search readers (PR 90). Change CHG-VDRW-20270102-001. No drawing step, screen, calculation rule or legal wording changed (only the version stamp on the privacy and terms pages).
