@@ -1,10 +1,12 @@
 # Version notes
 
-## Unreleased
+## 1.7.0 - 2027-01-02
+
+Minor: saved clients, resize by finger, Back and reload. Change CHG-VDRW-20270102-002. No calculation rule, sync, sign-in or legal wording changed (only the version stamp on the privacy and terms pages).
 
 - VD-02: "My clients" (under the first step and the Report step) keeps jobs on this phone: save, open, copy, delete (asks first). "Start again" says so and keeps the job there first.
 - VD-03: a selected item is resized by a square corner and turned by the round dot; its size is written under it; Undo works.
-- VD-04: the phone Back button goes one step or closes the open sheet; a reload keeps the step and opens the file being read again (answers inside the reader are not kept).
+- VD-04: the phone Back button goes one step or closes the open sheet; a reload keeps the step and opens the file being read again (answers inside the reader are not kept). While a floor is traced, Back goes one tracing screen and a reload keeps it.
 
 ## 1.6.1 - 2027-01-02
 

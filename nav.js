@@ -38,8 +38,12 @@
 
   /* ---- the file being read ---- */
   const upload = (mode, fn) => Clients.run("upload", mode, fn).catch(() => undefined);
-  const keepFile = (file, tries) => upload("readwrite", s => { s.put({ file, tries: tries || 0 }, "file"); });
-  const forget = () => upload("readwrite", s => { s.delete("file"); });
+  /* noted at once, so a reload straight after Cancel does not bring the file back while the store is still deleting it */
+  const OPEN = "vastudraw.reading";
+  const note = on => { try { on ? sessionStorage.setItem(OPEN, "1") : sessionStorage.removeItem(OPEN); } catch {} };
+  const wanted = () => { try { return sessionStorage.getItem(OPEN) === "1"; } catch { return false; } };
+  const keepFile = (file, tries) => note(true) || upload("readwrite", s => { s.put({ file, tries: tries || 0 }, "file"); });
+  const forget = () => note(false) || upload("readwrite", s => { s.delete("file"); });
   const baseOpen = PlanReader.open;
   PlanReader.open = file => { if (file) keepFile(file); baseOpen(file); };
   const reader = document.getElementById("reader");
@@ -50,10 +54,12 @@
 
   addEventListener("load", async () => {
     if (navType !== "reload") { forget(); return; }
+    const reading = wanted();
     let saved = 0; try { saved = +sessionStorage.getItem(STEP) || 0; } catch {}
     if (saved > 0 && Clients.hasWork()) { goingBack = true; try { baseGo(saved); } finally { goingBack = false; } history.replaceState({ vd: stepNo }, ""); }
     const kept = await upload("readonly", s => s.get("file"));
     if (!kept) return;
+    if (!reading) { forget(); return; }
     if (kept.tries >= 2) { forget(); return; } /* a file that keeps failing is not opened for ever */
     await keepFile(kept.file, kept.tries + 1);
     baseOpen(kept.file);
