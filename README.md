@@ -1,5 +1,9 @@
 # Vastu Draw
 
+## Central theme (29 Dec 2026)
+
+VASTU DRAW: An Astro Vastu app which works on the principles of Astro Vastu, where RAJAT AGARWAL teaches Astro Vastu and also gives this app to others to use. Cost is Rs 139 per map per user only.
+
 Room-by-room Vastu drawing app (AstroVastu brand). Not to be confused with the astrovastu.lalkitabhorary.com site. Runs in the browser; drawings and photos stay on the device. The optional phone-and-laptop sync is not yet available in this version; when it is, it encrypts everything on the device before sending.
 
 Live: https://vastu-draw.pages.dev (Cloudflare Pages project `vastu-draw`)
